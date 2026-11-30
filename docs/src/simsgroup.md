@@ -53,3 +53,25 @@ OrbitAl.simsgroup.backtrack
 OrbitAl.simsgroup.subgp_gens
 Base.intersect(::OrbitAl.simsgroup.ASimsGp, ::OrbitAl.simsgroup.ASimsGp)
 ```
+
+---
+
+## Action Homomorphisms
+
+```@docs
+OrbitAl.simsgroup.ActionHom
+OrbitAl.simsgroup.action_hom
+OrbitAl.simsgroup.image
+OrbitAl.simsgroup.preimage
+OrbitAl.simsgroup.kernel
+```
+
+---
+
+## Sylow Subgroups
+
+```@docs
+OrbitAl.simsgroup.minimal_block
+OrbitAl.simsgroup.centralizer
+OrbitAl.simsgroup.sylowSubgroup(::OrbitAl.simsgroup.ASimsGp, ::Int)
+```

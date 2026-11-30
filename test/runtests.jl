@@ -668,6 +668,45 @@ using OrbitAl.simsgroup, OrbitAl.permgroups
     @test size(W ∩ SimsGp(W.gens[1:2], W.one)) == 6
 end
 
+@testset "Action Homomorphisms" begin
+    # S6 on its 15 pairs: faithful
+    S6 = SimsGp(transpositions(6), Perm(6))
+    φ = action_hom(S6, orbit(S6.gens, Set([1, 2]), onSets), onSets)
+    @test size(image(φ)) == 720 && size(kernel(φ)) == 1
+    @test all(g -> preimage(φ, image(φ, g)) == g, [rand(S6) for _ in 1:20])
+    @test isnothing(preimage(φ, Perm(15, [[1, 2]])))   # not induced by S6
+    @test_throws ArgumentError preimage(φ, PermGp([Perm(15, [[1, 2]])], Perm(15)))
+    # S3 x S3 on the orbit {1, 2, 3}
+    H = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 2, 3]]), Perm(6, [[4, 5]]), Perm(6, [[4, 5, 6]])], Perm(6))
+    ψ = action_hom(H, [1, 2, 3], onPoints)
+    @test size(image(ψ)) == 6 && size(kernel(ψ)) == 6
+    @test size(preimage(ψ, PermGp([Perm(3, [[1, 2]])], Perm(3)))) == 12
+    y = rand(image(ψ))
+    @test image(ψ, preimage(ψ, y)) == y
+    # S2 wr S3 on its blocks {1, 2}, {3, 4}, {5, 6}
+    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
+    χ = action_hom(W, orbit(W.gens, Set([1, 2]), onSets), onSets)
+    @test size(W) == 48 && size(image(χ)) == 6 && size(kernel(χ)) == 8
+    @test size(preimage(χ, image(χ))) == 48 && size(preimage(χ, PermGp(Perm(3)))) == 8
+end
+
+@testset "Sylow Subgroups by Reduction" begin
+    pp(N, p) = N % p == 0 ? p * pp(N ÷ p, p) : 1
+    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
+    @test minimal_block(W.gens, 6, 1, 2) == [1, 2] && minimal_block(W.gens, 6, 1, 3) == 1:6
+    M11 = SimsGp(permgroups.m11, Perm(11))
+    for _ in 1:5
+        z = rand(M11)
+        @test size(centralizer(M11, z)) == size(SimsGp(subgp_gens(stabChain(M11), g -> z^g == z), M11.one))
+    end
+    groups = [SimsGp(transpositions(8), Perm(8)), M11, SimsGp(permgroups.m24, Perm(24)),
+              SimsGp(permgroups.cube, Perm(48)), CoxeterGp(cartanMat("E", 8))]
+    for G in groups, p in [2, 3, 5, 7, 11]
+        P = sylowSubgroup(G, p)
+        @test P isa SimsGp && size(P) == pp(size(G), p) && all(g -> g in G, P.gens)
+    end
+end
+
 @testset "Normalizers and Sylow Subgroups" begin
     S6 = PermGp(transpositions(6), Perm(6))
     @test size(PermGp(Perm(6))) == 1 && PermGp(Perm(6)) == PermGp([Perm(6)], Perm(6))
