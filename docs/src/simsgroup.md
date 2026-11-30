@@ -71,7 +71,6 @@ OrbitAl.simsgroup.kernel
 ## Sylow Subgroups
 
 ```@docs
-OrbitAl.simsgroup.minimal_block
 OrbitAl.simsgroup.centralizer
 OrbitAl.simsgroup.sylowSubgroup(::OrbitAl.simsgroup.ASimsGp, ::Int)
 ```

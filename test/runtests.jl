@@ -693,7 +693,6 @@ end
 @testset "Sylow Subgroups by Reduction" begin
     pp(N, p) = N % p == 0 ? p * pp(N ÷ p, p) : 1
     W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
-    @test minimal_block(W.gens, 6, 1, 2) == [1, 2] && minimal_block(W.gens, 6, 1, 3) == 1:6
     M11 = SimsGp(permgroups.m11, Perm(11))
     for _ in 1:5
         z = rand(M11)
@@ -705,6 +704,22 @@ end
         P = sylowSubgroup(G, p)
         @test P isa SimsGp && size(P) == pp(size(G), p) && all(g -> g in G, P.gens)
     end
+end
+
+@testset "Blocks" begin
+    W = PermGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
+    @test minimalBlocks(W, 1, 2) == [[1, 2], [3, 4], [5, 6]]
+    @test minimalBlocks(W, 3, 1) == [[1, 2, 3, 4, 5, 6]]
+    @test minimalBlocks(W, 2, 1) == [[1, 2], [3, 4], [5, 6]]
+    D8 = PermGp([Perm([2, 3, 4, 1]), Perm([3, 2, 1, 4])], Perm(4))
+    @test minimalBlocks(D8, 1, 3) == [[1, 3], [2, 4]] && length(minimalBlocks(D8, 1, 2)) == 1
+    @test blockSystem(D8) == [[2, 4], [1, 3]] && !isPrimitive(D8)
+    @test isnothing(blockSystem(PermGp(transpositions(6), Perm(6)))) && isPrimitive(PermGp(transpositions(6), Perm(6)))
+    @test isPrimitive(SimsGp(permgroups.m24, Perm(24))) && !isPrimitive(W)
+    @test !isPrimitive(PermGp([Perm(6, [[1, 2]]), Perm(6, [[4, 5]])], Perm(6)))   # intransitive
+    E8 = CoxeterGp(cartanMat("E", 8))          # on 240 roots: the pairs {r, -r} are blocks
+    blocks = blockSystem(E8)
+    @test !isnothing(blocks) && all(B -> length(B) == length(blocks[1]), blocks) && 240 % length(blocks) == 0
 end
 
 @testset "Normalizers and Sylow Subgroups" begin

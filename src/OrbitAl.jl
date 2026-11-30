@@ -23,6 +23,7 @@ using .permgroup
 export PermGp, elements, conjClasses, closure, subgroups, subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
 export isPrimePower, zuppos, normalizer, sylowSubgroup
+export minimalBlocks, blockSystem, isPrimitive
 
 include("bfsdfs.jl")
 include("plotting.jl")

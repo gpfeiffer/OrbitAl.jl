@@ -68,6 +68,16 @@ OrbitAl.permgroup.sylowSubgroup
 
 ---
 
+## Blocks
+
+```@docs
+OrbitAl.permgroup.minimalBlocks
+OrbitAl.permgroup.blockSystem
+OrbitAl.permgroup.isPrimitive
+```
+
+---
+
 ## Intersection
 
 ```@docs

@@ -17,6 +17,7 @@ export APermGp, PermGp
 export elements, conjClasses, closure, subgroups, subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
 export isPrimePower, zuppos, normalizer, sylowSubgroup
+export minimalBlocks, blockSystem, isPrimitive
 
 """
     APermGp
@@ -304,6 +305,123 @@ function sylowSubgroup(G::APermGp, p::Int)
         x in P || (P = closure(P, x))      # then <P, x> = P<x> is a p-group
     end
     return P
+end
+
+## blocks of imprimitivity
+"""
+    minimalBlocks(G, a, b)
+
+The finest block system of `G` on the orbit of the point `a` with `a` and
+`b ≠ a` in the same block, as a list of sorted blocks, the block of `a`
+first.  `b` lies in the orbit of `a`.
+
+Atkinson's algorithm: Union-Find joins the classes of `a` and `b`, and then,
+for each pair of classes joined so far, the classes of their images under
+each generator.  With union by size and path halving, this takes almost
+linear time, `O(n k α(n))` for `k` generators on `n` points, as there are
+fewer than `n` joins.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> W = PermGp([Perm([2,1,3,4,5,6]), Perm([3,4,1,2,5,6]), Perm([3,4,5,6,1,2])], Perm(6));
+
+julia> minimalBlocks(W, 1, 2)
+3-element Vector{Vector{Int64}}:
+ [1, 2]
+ [3, 4]
+ [5, 6]
+```
+"""
+function minimalBlocks(G::APermGp, a::Int, b::Int)
+    n = length(G.one.list)
+    parent, weight = collect(1:n), ones(Int, n)
+    function find(x)
+        while parent[x] != x
+            parent[x] = parent[parent[x]]        # path halving
+            x = parent[x]
+        end
+        return x
+    end
+    function unite!(x, y)                        # x, y roots, x != y
+        weight[x] < weight[y] && ((x, y) = (y, x))
+        parent[y] = x
+        weight[x] += weight[y]
+    end
+    unite!(find(a), find(b))
+    queue = [(a, b)]
+    while !isempty(queue)
+        x, y = pop!(queue)
+        for g in G.gens
+            u, v = find(x^g), find(y^g)
+            u == v && continue
+            unite!(u, v)
+            push!(queue, (u, v))
+        end
+    end
+    classes = Dict{Int, Vector{Int}}()
+    for x in orbit(G.gens, a, onPoints)
+        push!(get!(classes, find(x), Int[]), x)
+    end
+    return sort(sort.(collect(values(classes))), by = B -> (a ∉ B, B))
+end
+
+"""
+    blockSystem(G)
+    blockSystem(G, a, stab)
+
+A nontrivial block system of `G` on the orbit of a point `a`, or `nothing`
+if there is none.  The block of `a` and `b` is the same for all `b` in an
+orbit of the stabilizer `G_a`, so it suffices to try one `b` from each such
+suborbit, other than `{a}`: the first `minimalBlocks(G, a, b)` with more than
+one block is returned.  Here `stab` are generators of `G_a`, or of a
+subgroup of `G_a`, whose finer orbits do just as well.  By default, `a` is
+the largest moved point, with the Schreier generators of `G_a`; a group with
+a stabilizer chain uses its first base point instead, and the strong
+generators of `G_a` from the chain.
+"""
+function blockSystem(G::APermGp, a::Int, stab)
+    n = length(G.one.list)
+    parent = collect(1:n)                        # the orbits of ⟨stab⟩, by Union-Find
+    function find(x)
+        while parent[x] != x
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        end
+        return x
+    end
+    for g in stab, x in 1:n
+        u, v = find(x), find(x^g)
+        u == v || (parent[max(u, v)] = min(u, v))
+    end
+    tried = Set{Int}([find(a)])
+    for b in orbit(G.gens, a, onPoints)
+        find(b) in tried && continue
+        push!(tried, find(b))
+        blocks = minimalBlocks(G, a, b)
+        length(blocks) > 1 && return blocks
+    end
+    return nothing
+end
+
+function blockSystem(G::APermGp)
+    is_trivial(G) && return nothing
+    a = last_moved(G)
+    return blockSystem(G, a, unique(orbit_with_stabilizer(G.gens, a, onPoints).stab))
+end
+
+"""
+    isPrimitive(G)
+
+Whether `G` acts primitively on the points it moves: transitively, and with
+no block system but the trivial ones.
+"""
+function isPrimitive(G::APermGp)
+    is_trivial(G) && return false
+    moved = [x for x in eachindex(G.one.list) if any(g -> x^g != x, G.gens)]
+    length(orbit(G.gens, last_moved(G), onPoints)) == length(moved) || return false
+    return isnothing(blockSystem(G))
 end
 
 """
