@@ -668,6 +668,22 @@ using OrbitAl.simsgroup, OrbitAl.permgroups
     @test size(W ∩ SimsGp(W.gens[1:2], W.one)) == 6
 end
 
+@testset "Normalizers and Sylow Subgroups" begin
+    S6 = PermGp(transpositions(6), Perm(6))
+    @test size(PermGp(Perm(6))) == 1 && PermGp(Perm(6)) == PermGp([Perm(6)], Perm(6))
+    s, t = Perm([2, 1, 3, 4, 5, 6]), Perm([1, 2, 4, 3, 5, 6])
+    @test PermGp([s, t], Perm(6)) == PermGp([t, s, s * t], Perm(6))
+    @test hash(PermGp([s, t], Perm(6))) == hash(PermGp([s * t, t], Perm(6)))
+    @test PermGp([s], Perm(6)) != PermGp([t], Perm(6))
+    @test length(orbit_with_stabilizer(S6.gens, PermGp([s], Perm(6)), onPoints).list) == 15
+    @test size(normalizer(S6, PermGp([s], Perm(6)))) == 48
+    for (p, q, np) in [(2, 16, 45), (3, 9, 10), (5, 5, 36)]
+        P = sylowSubgroup(S6, p)
+        @test size(P) == q && size(S6) ÷ size(normalizer(S6, P)) == np
+    end
+    @test size(sylowSubgroup(SimsGp(permgroups.m11, Perm(11)), 2)) == 16
+end
+
 @testset "Words for Elements" begin
     evaluate(G, w) = prod((k > 0 ? G.gens[k] : inv(G.gens[-k]) for k in w); init = G.one)
     S5 = PermGp(transpositions(5), Perm(5))

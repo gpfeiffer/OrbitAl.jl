@@ -10,13 +10,13 @@ module permgroup
 using ..permutation
 using ..orbits
 
-import Base: in, isless, rand, size, ==, ^, intersect
+import Base: in, isless, rand, size, ==, ^, intersect, hash
 import ..permutation: isidentity, last_moved
 
 export APermGp, PermGp
 export elements, conjClasses, closure, subgroups, subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
-export isPrimePower, zuppos
+export isPrimePower, zuppos, normalizer, sylowSubgroup
 
 """
     APermGp
@@ -52,6 +52,13 @@ struct PermGp <: APermGp
 end
 
 """
+    PermGp(one)
+
+The trivial group, with no generators and identity element `one`.
+"""
+PermGp(one::Perm) = PermGp(Perm[], one)
+
+"""
     elements(group)
 
 Return all elements of `group` as a sorted vector.
@@ -59,7 +66,16 @@ Return all elements of `group` as a sorted vector.
 elements(group::APermGp) = sort(orbit(group.gens, group.one, onRight))
 
 ## equality, comparison
-==(group::APermGp, other::APermGp) = elements(group) == elements(other)
+"""
+    group == other
+
+Two groups are equal if each contains the generators of the other, by
+membership tests: no elements are listed.  Equal groups have the same order,
+and so the same `hash`.  This makes groups usable as points of
+`orbit_with_stabilizer`, e.g., under conjugation.
+"""
+==(group::APermGp, other::APermGp) = all(in(other), group.gens) && all(in(group), other.gens)
+hash(group::APermGp, h::UInt) = hash(size(group), h)
 isless(group::APermGp, other::APermGp) = elements(group) < elements(other)
 
 """
@@ -76,7 +92,7 @@ onGroups(x, a) = closure(x, a)
 Return all subgroups of `group` as a vector of `PermGp` values,
 computed by orbit enumeration under the closure action.
 """
-subgroups(group) = orbit(elements(group), PermGp([], group.one), onGroups)
+subgroups(group) = orbit(elements(group), PermGp(group.one), onGroups)
 
 ## conjugation
 class(group::APermGp, a::Perm) = orbit(group.gens, a, onPoints)
@@ -108,7 +124,7 @@ onSubgpClasses(x, a) = onGroups(x.elts[1], a)^(x.group)
 Return the conjugacy classes of subgroups of `gp` as a vector of `Orbit` objects.
 """
 function subgpClasses(gp::APermGp)
-    orbit(elements(gp), PermGp([], gp.one)^gp, onSubgpClasses)
+    orbit(elements(gp), PermGp(gp.one)^gp, onSubgpClasses)
 end
 
 ## is trivial?
@@ -252,6 +268,45 @@ function wordOfElement(group::PermGp, a::Perm, words = [[k] for k in eachindex(g
 end
 
 """
+    normalizer(G, H)
+
+Return the normalizer of `H` in `G`, as the stabilizer of `H` under
+conjugation, with the Schreier generators from `orbit_with_stabilizer`.
+"""
+function normalizer(G::APermGp, H::APermGp)
+    orb = orbit_with_stabilizer(G.gens, H, onPoints)
+    return PermGp(setdiff(orb.stab, [G.one]), G.one)
+end
+
+"""
+    sylowSubgroup(G, p)
+
+Return a Sylow `p`-subgroup of `G`, grown from the trivial subgroup `P`: as
+long as `p` divides `|G : P|`, and hence `|N_G(P) : P|`, a random element of `N_G(P)` yields a
+`p`-element `x`, and if `x ∉ P` then `P` is replaced by the larger `p`-group
+`⟨P, x⟩ = P⟨x⟩`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> sizeOfGroup(sylowSubgroup(PermGp(transpositions(6), Perm(6)), 2))
+16
+```
+"""
+function sylowSubgroup(G::APermGp, p::Int)
+    P, n = PermGp(G.one), size(G)
+    while (n ÷ size(P)) % p == 0
+        x = rand(normalizer(G, P))
+        k = order(x)
+        while k % p == 0; k ÷= p; end
+        x = x^k                            # a p-element of N_G(P)
+        x in P || (P = closure(P, x))      # then <P, x> = P<x> is a p-group
+    end
+    return P
+end
+
+"""
     isPrimePower(n)
 
 Return `true` if `n > 1` is a power of a single prime, i.e., `n = p^k` for some prime `p`
@@ -321,7 +376,7 @@ julia> elements(K)
 ```
 """
 function intersect(G::APermGp, H::APermGp)
-    K     = PermGp([], G.one)
+    K     = PermGp(G.one)
     list  = [G.one]
     index = Dict(G.one => 1)
     for y in list

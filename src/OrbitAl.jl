@@ -22,7 +22,7 @@ include("permgroup.jl")
 using .permgroup
 export PermGp, elements, conjClasses, closure, subgroups, subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
-export isPrimePower, zuppos
+export isPrimePower, zuppos, normalizer, sylowSubgroup
 
 include("bfsdfs.jl")
 include("plotting.jl")
