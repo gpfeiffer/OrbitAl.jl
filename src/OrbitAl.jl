@@ -18,6 +18,8 @@ export edges_from_images
 export orbit_and_more, orbit_and_data
 export Item, orbit_with_data
 
+include("sparsevec.jl")                  # on-demand, but needed by permgroup
+include("unionfind.jl")
 include("permgroup.jl")
 using .permgroup
 export PermGp, elements, conjClasses, closure, subgroups, subgpClasses
@@ -38,8 +40,6 @@ write_d3_col_edges(args...) = error("write_d3_col_edges needs JSON: `using JSON`
 export plot_edges, write_d3_edges, write_d3_col_edges
 
 # on-demand modules: load with e.g. `using OrbitAl.syt`
-include("sparsevec.jl")
-include("unionfind.jl")
 include("simsgroup.jl")
 include("coxeter.jl")
 include("streets.jl")

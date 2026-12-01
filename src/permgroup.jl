@@ -9,6 +9,7 @@ module permgroup
 
 using ..permutation
 using ..orbits
+using ..unionfind: find, unite!
 
 import Base: in, isless, rand, size, ==, ^, intersect, hash
 import ..permutation: isidentity, last_moved
@@ -315,11 +316,20 @@ The finest block system of `G` on the orbit of the point `a` with `a` and
 `b ≠ a` in the same block, as a list of sorted blocks, the block of `a`
 first.  `b` lies in the orbit of `a`.
 
-Atkinson's algorithm: Union-Find joins the classes of `a` and `b`, and then,
-for each pair of classes joined so far, the classes of their images under
-each generator.  With union by size and path halving, this takes almost
-linear time, `O(n k α(n))` for `k` generators on `n` points, as there are
-fewer than `n` joins.
+Atkinson's algorithm runs an orbit loop over pairs `x => y`, starting from
+`a => b`, with Union-Find deciding what is new: a pair is new unless its
+points are in the same class already, and a new pair joins their classes.
+The pairs in the list form a spanning forest of the partition, so there
+are at most `n` of them, with `2k` calls of `find` each, for `k`
+generators on `n` points.
+
+The Union-Find is that of `unionfind.jl`: `find` follows the parent
+pointers as they are, and the smaller root wins a union, so that a `find`
+may take up to `n` steps.  In practice, the trees stay shallow.  Possible
+improvements are union by size, and path compression or path halving in
+`find`: with any of them, a long path like that of the cycle `x -> x - 1`
+from `a = n` and `b = n - 1` is avoided, and with union by size and either
+of the others, the running time is almost linear, `O(n k α(n))`.
 
 # Examples
 ```jldoctest
@@ -335,34 +345,19 @@ julia> minimalBlocks(W, 1, 2)
 ```
 """
 function minimalBlocks(G::APermGp, a::Int, b::Int)
-    n = length(G.one.list)
-    parent, weight = collect(1:n), ones(Int, n)
-    function find(x)
-        while parent[x] != x
-            parent[x] = parent[parent[x]]        # path halving
-            x = parent[x]
-        end
-        return x
+    parent = collect(domain(G.one))              # Union-Find
+    pairs = [a => b]; unite!(parent, a, b)
+
+    # an orbit loop over pairs
+    for p in pairs, g in G.gens
+        q = onPairs(p, g)
+        unite!(parent, q...) == 0 || push!(pairs, q)    # 0: same class already
     end
-    function unite!(x, y)                        # x, y roots, x != y
-        weight[x] < weight[y] && ((x, y) = (y, x))
-        parent[y] = x
-        weight[x] += weight[y]
-    end
-    unite!(find(a), find(b))
-    queue = [(a, b)]
-    while !isempty(queue)
-        x, y = pop!(queue)
-        for g in G.gens
-            u, v = find(x^g), find(y^g)
-            u == v && continue
-            unite!(u, v)
-            push!(queue, (u, v))
-        end
-    end
+
+    # collect classes
     classes = Dict{Int, Vector{Int}}()
     for x in orbit(G.gens, a, onPoints)
-        push!(get!(classes, find(x), Int[]), x)
+        push!(get!(classes, find(parent, x), Int[]), x)
     end
     return sort(sort.(collect(values(classes))), by = B -> (a ∉ B, B))
 end
@@ -382,23 +377,14 @@ a stabilizer chain uses its first base point instead, and the strong
 generators of `G_a` from the chain.
 """
 function blockSystem(G::APermGp, a::Int, stab)
-    n = length(G.one.list)
-    parent = collect(1:n)                        # the orbits of ⟨stab⟩, by Union-Find
-    function find(x)
-        while parent[x] != x
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        end
-        return x
+    parent = collect(domain(G.one))              # the orbits of ⟨stab⟩, by Union-Find
+    for g in stab, x in eachindex(parent)
+        unite!(parent, x, x^g)
     end
-    for g in stab, x in 1:n
-        u, v = find(x), find(x^g)
-        u == v || (parent[max(u, v)] = min(u, v))
-    end
-    tried = Set{Int}([find(a)])
+    tried = Set{Int}([find(parent, a)])
     for b in orbit(G.gens, a, onPoints)
-        find(b) in tried && continue
-        push!(tried, find(b))
+        find(parent, b) in tried && continue
+        push!(tried, find(parent, b))
         blocks = minimalBlocks(G, a, b)
         length(blocks) > 1 && return blocks
     end
@@ -419,7 +405,7 @@ no block system but the trivial ones.
 """
 function isPrimitive(G::APermGp)
     is_trivial(G) && return false
-    moved = [x for x in eachindex(G.one.list) if any(g -> x^g != x, G.gens)]
+    moved = [x for x in domain(G.one) if any(g -> x^g != x, G.gens)]
     length(orbit(G.gens, last_moved(G), onPoints)) == length(moved) || return false
     return isnothing(blockSystem(G))
 end
