@@ -467,6 +467,18 @@ function sylow_preimage(G, points, under, p)
     return preimage(φ, sylowSubgroup(I, p))
 end
 
+# the orbits of G on the points Ω
+function orbits_of(G, Ω)
+    orbs, seen = Vector{Int}[], Set{Int}()
+    for x in Ω
+        x in seen && continue
+        O = orbit(G.gens, x, onPoints)
+        push!(orbs, O)
+        union!(seen, O)
+    end
+    return orbs
+end
+
 """
     sylowSubgroup(G::ASimsGp, p)
 
@@ -491,18 +503,6 @@ julia> size(sylowSubgroup(M24, 2))
 1024
 ```
 """
-# the orbits of G on the points Ω
-function orbits_of(G, Ω)
-    orbs, seen = Vector{Int}[], Set{Int}()
-    for x in Ω
-        x in seen && continue
-        O = orbit(G.gens, x, onPoints)
-        push!(orbs, O)
-        union!(seen, O)
-    end
-    return orbs
-end
-
 function sylowSubgroup(G::ASimsGp, p::Int)
     N = size(G)
     N % p == 0 || return SimsGp(Perm[], G.one)
