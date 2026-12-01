@@ -406,7 +406,7 @@ julia> tableau_path(paths[2])
 """
 function tableau_path(path)
     tab = Array{Int}[]
-    for i in 1:length(path)
+    for i in eachindex(path)
         r, c = path[i]
         c == 1 && push!(tab, [])
         push!(tab[r], i)
