@@ -279,8 +279,10 @@ using OrbitAl.unionfind
     forest = collect(1:n)
     @test [unite!(forest, i, j) for (i, j) in pairs] == [6, 9, 2, 8, 10, 7, 5]
     @test unite!(forest, 7, 1) == 0
-    classes = [[i for i in 1:n if find(forest, i) == r] for r in 1:n if forest[r] == r]
-    @test classes == [[1, 2, 6, 7], [3, 5, 8], [4, 9, 10]]
+    @test classes(forest) == [[1, 2, 6, 7], [3, 5, 8], [4, 9, 10]]
+    @test classes(forest) == [[i for i in 1:n if find(forest, i) == r] for r in 1:n if forest[r] == r]
+    @test classes(forest, [10, 7, 2, 9]) == [[2, 7], [9, 10]]
+    @test classes(forest, Int[]) == Vector{Int}[]
 
     # linear: x_4 = x_1 + x_3, x_3 = 2 x_2, x_4 + x_5 = x_1
     e(i) = unitVec(Rational{Int}, i)
@@ -720,6 +722,17 @@ end
     E8 = CoxeterGp(cartanMat("E", 8))          # on 240 roots: the pairs {r, -r} are blocks
     blocks = blockSystem(E8)
     @test !isnothing(blocks) && all(B -> length(B) == length(blocks[1]), blocks) && 240 % length(blocks) == 0
+
+    # transitivity on the domain 1:n
+    @test isTransitive(W) && isTransitive(D8) && isTransitive(E8)
+    @test isTransitive(SimsGp(permgroups.m24, Perm(24)))
+    @test !isTransitive(PermGp([Perm(6, [[1, 2]]), Perm(6, [[4, 5]])], Perm(6)))
+    S3 = PermGp([Perm([2, 1, 3, 4]), Perm([2, 3, 1, 4])], Perm(4))     # fixes 4
+    @test !isTransitive(S3) && !isPrimitive(S3)                       # primitive on its support only
+    @test orbitsOfGroup(S3) == [[1, 2, 3], [4]] && orbitsOfGroup(S3, support(S3)) == [[1, 2, 3]]
+    @test !isTransitive(PermGp(Perm[], Perm(2)))                      # trivial on 2 points
+    T1 = PermGp(Perm[], Perm(1))                                      # trivial on 1 point
+    @test isTransitive(T1) && isPrimitive(T1)
 end
 
 @testset "Normalizers and Sylow Subgroups" begin

@@ -9,7 +9,7 @@ module unionfind
 
 using ..sparsevec
 
-export find, find_with_coeffs, unite!, isunit, commutes, echelon!
+export find, find_with_coeffs, unite!, classes, isunit, commutes, echelon!
 
 #############################################################################
 ##
@@ -41,6 +41,40 @@ function unite!(parent::Vector{Int}, i::Int, j::Int)
     i < j || return 0
     parent[j] = i    # the larger root points to the smaller one
     return j
+end
+
+"""
+    classes(parent::Vector{Int}, points = eachindex(parent))
+
+The classes of the forest `parent`, restricted to `points`: each as a sorted
+list, and the lists in order of their smallest elements.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind
+
+julia> parent = collect(1:6);
+
+julia> unite!(parent, 1, 4); unite!(parent, 5, 2); unite!(parent, 4, 6);
+
+julia> classes(parent)
+3-element Vector{Vector{Int64}}:
+ [1, 4, 6]
+ [2, 5]
+ [3]
+
+julia> classes(parent, [6, 5, 4])
+2-element Vector{Vector{Int64}}:
+ [4, 6]
+ [5]
+```
+"""
+function classes(parent::Vector{Int}, points = eachindex(parent))
+    cls = Dict{Int, Vector{Int}}()
+    for x in points
+        push!(get!(cls, find(parent, x), Int[]), x)
+    end
+    return sort!(sort!.(collect(values(cls))))
 end
 
 #############################################################################
