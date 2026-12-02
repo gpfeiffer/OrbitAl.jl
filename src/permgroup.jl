@@ -9,7 +9,7 @@ module permgroup
 
 using ..permutation
 using ..orbits
-using ..unionfind: find, unite!, classes
+using ..unionfind: unite!, classes
 
 import Base: in, isless, rand, size, ==, ^, intersect, hash
 import ..permutation: isidentity, last_moved, degree, domain
@@ -455,8 +455,9 @@ end
 A nontrivial block system of `G` on the orbit of a point `a`, or `nothing`
 if there is none.  The block of `a` and `b` is the same for all `b` in an
 orbit of the stabilizer `G_a`, so it suffices to try one `b` from each such
-suborbit, other than `{a}`: the first `minimalBlocks(G, a, b)` with more than
-one block is returned.  Here `stab` are generators of `G_a`, or of a
+suborbit, other than `{a}`: its smallest point, the root of its tree when
+Union-Find computes the suborbits.  The first `minimalBlocks(G, a, b)` with
+more than one block is returned.  Here `stab` are generators of `G_a`, or of a
 subgroup of `G_a`, whose finer orbits do just as well.  By default, `a` is
 the largest moved point, with the Schreier generators of `G_a`; a group with
 a stabilizer chain uses its first base point instead, and the strong
@@ -467,10 +468,8 @@ function blockSystem(G::APermGp, a::Int, stab)
     for g in stab, x in eachindex(parent)
         unite!(parent, x, x^g)
     end
-    tried = Set{Int}([find(parent, a)])
     for b in orbitl(G.gens, a, onPoints)
-        find(parent, b) in tried && continue
-        push!(tried, find(parent, b))
+        b != a && parent[b] == b || continue     # one root per suborbit, not {a}
         blocks = minimalBlocks(G, a, b)
         length(blocks) > 1 && return blocks
     end
