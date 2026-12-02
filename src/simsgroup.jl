@@ -14,10 +14,10 @@ module simsgroup
 
 import Base: intersect
 
-import ..permutation: Perm, isidentity, last_moved, domain, order
+import ..permutation: Perm, isidentity, last_moved, degree, domain, order
 import ..orbits: orbit, onPoints, onSets
 import ..unionfind: find, unite!
-import ..permgroup: APermGp, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem
+import ..permgroup: APermGp, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support, orbitsOfGroup
 
 export ASimsGp, SimsGp, stabChain
 export Link, sift, add!, schreier_sims, base, strong_gens
@@ -357,7 +357,7 @@ julia> size(image(φ)), size(kernel(φ))
 ```
 """
 function action_hom(G::APermGp, points, under)
-    n, m = length(G.one.list), length(points)
+    n, m = degree(G), length(points)
     index = Dict(x => i for (i, x) in enumerate(points))
     images = [Perm([index[under(x, g)] for x in points]) for g in G.gens]
     D = [diagonal(g, y, n) for (g, y) in zip(G.gens, images)]
@@ -424,9 +424,6 @@ end
 
 ppart(n, p) = n % p == 0 ? p * ppart(n ÷ p, p) : one(n)
 
-# the points moved by G
-support(G) = sort(unique(i for g in G.gens for i in eachindex(g.list) if i^g != i))
-
 # a block system from the chain: the first base point a, and G_a from the next link
 function blockSystem(G::ASimsGp)
     chain = stabChain(G)
@@ -467,18 +464,6 @@ function sylow_preimage(G, points, under, p)
     return preimage(φ, sylowSubgroup(I, p))
 end
 
-# the orbits of G on the points Ω
-function orbits_of(G, Ω)
-    orbs, seen = Vector{Int}[], Set{Int}()
-    for x in Ω
-        x in seen && continue
-        O = orbit(G.gens, x, onPoints)
-        push!(orbs, O)
-        union!(seen, O)
-    end
-    return orbs
-end
-
 """
     sylowSubgroup(G::ASimsGp, p)
 
@@ -508,8 +493,7 @@ function sylowSubgroup(G::ASimsGp, p::Int)
     N % p == 0 || return SimsGp(Perm[], G.one)
     N == ppart(N, p) && return SimsGp(G.gens, G.one)
 
-    Ω = support(G)
-    orbs = orbits_of(G, Ω)
+    orbs = orbitsOfGroup(G, support(G))
     if length(orbs) > 1                              # 1. intransitive
         for O in orbs
             H = sylow_preimage(G, O, onPoints, p)

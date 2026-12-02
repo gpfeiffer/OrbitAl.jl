@@ -9,16 +9,16 @@ module permgroup
 
 using ..permutation
 using ..orbits
-using ..unionfind: find, unite!
+using ..unionfind: find, unite!, classes
 
 import Base: in, isless, rand, size, ==, ^, intersect, hash
-import ..permutation: isidentity, last_moved
+import ..permutation: isidentity, last_moved, degree, domain
 
 export APermGp, PermGp
 export elements, conjClasses, closure, subgroups, subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
 export isPrimePower, zuppos, normalizer, sylowSubgroup
-export minimalBlocks, blockSystem, isPrimitive
+export support, orbitsOfGroup, isTransitive, minimalBlocks, blockSystem, isPrimitive
 
 """
     APermGp
@@ -134,6 +134,93 @@ is_trivial(group::APermGp) = all(isidentity, group.gens)
 
 ## largest moved point
 last_moved(group::APermGp) = max(last_moved.(group.gens)...)
+
+"""
+    degree(G::APermGp)
+
+The degree `n` of `G`, the number of points on which its elements act.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> degree(PermGp([Perm([2, 1, 3])], Perm(3)))
+3
+```
+"""
+degree(G::APermGp) = degree(G.one)
+
+"""
+    domain(G::APermGp)
+
+The domain `1:n` of `G`, the points on which its elements act.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> domain(PermGp([Perm([2, 1, 3])], Perm(3)))
+1:3
+```
+"""
+domain(G::APermGp) = domain(G.one)
+
+"""
+    support(G)
+
+The points moved by `G`, in increasing order.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> support(PermGp([Perm([1, 3, 2, 4, 6, 5])], Perm(6)))
+4-element Vector{Int64}:
+ 2
+ 3
+ 5
+ 6
+```
+"""
+support(G::APermGp) = [x for x in domain(G) if any(g -> x^g != x, G.gens)]
+
+"""
+    orbitsOfGroup(G, Ω = domain(G))
+
+The orbits of `G` on the points of `Ω`, one for each orbit that meets `Ω`,
+in the order of their first points in `Ω`.  Each orbit is a list as
+returned by `orbit`.  By default, `Ω` is the whole domain, and each fixed
+point is an orbit of length 1; with `Ω = support(G)`, the fixed points are
+left out.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> G = PermGp([Perm([2, 3, 1, 4, 6, 5])], Perm(6));
+
+julia> orbitsOfGroup(G)
+3-element Vector{Vector{Int64}}:
+ [1, 2, 3]
+ [4]
+ [5, 6]
+
+julia> orbitsOfGroup(G, support(G))
+2-element Vector{Vector{Int64}}:
+ [1, 2, 3]
+ [5, 6]
+```
+"""
+function orbitsOfGroup(G::APermGp, Ω = domain(G))
+    orbs, seen = Vector{Int}[], Set{Int}()
+    for x in Ω
+        x in seen && continue
+        O = orbit(G.gens, x, onPoints)
+        push!(orbs, O)
+        union!(seen, O)
+    end
+    return orbs
+end
 
 """
     sizeOfGroup(group::PermGp)
@@ -345,7 +432,7 @@ julia> minimalBlocks(W, 1, 2)
 ```
 """
 function minimalBlocks(G::APermGp, a::Int, b::Int)
-    parent = collect(domain(G.one))              # Union-Find
+    parent = collect(domain(G))                  # Union-Find
     pairs = [a => b]; unite!(parent, a, b)
 
     # an orbit loop over pairs
@@ -354,12 +441,8 @@ function minimalBlocks(G::APermGp, a::Int, b::Int)
         unite!(parent, q...) == 0 || push!(pairs, q)    # 0: same class already
     end
 
-    # collect classes
-    classes = Dict{Int, Vector{Int}}()
-    for x in orbit(G.gens, a, onPoints)
-        push!(get!(classes, find(parent, x), Int[]), x)
-    end
-    return sort(sort.(collect(values(classes))), by = B -> (a ∉ B, B))
+    # the classes on the orbit of a, the block of a first
+    return sort(classes(parent, orbit(G.gens, a, onPoints)), by = B -> (a ∉ B, B))
 end
 
 """
@@ -377,7 +460,7 @@ a stabilizer chain uses its first base point instead, and the strong
 generators of `G_a` from the chain.
 """
 function blockSystem(G::APermGp, a::Int, stab)
-    parent = collect(domain(G.one))              # the orbits of ⟨stab⟩, by Union-Find
+    parent = collect(domain(G))                  # the orbits of ⟨stab⟩, by Union-Find
     for g in stab, x in eachindex(parent)
         unite!(parent, x, x^g)
     end
@@ -398,17 +481,32 @@ function blockSystem(G::APermGp)
 end
 
 """
+    isTransitive(G)
+
+Whether `G` acts transitively on its domain `1:n`: whether the orbit of `1`
+is all of it.  Fixed points count, so a group with a fixed point is
+transitive only if `n = 1`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> isTransitive(PermGp([Perm([2, 3, 4, 1])], Perm(4)))
+true
+
+julia> isTransitive(PermGp([Perm([2, 3, 1, 4])], Perm(4)))
+false
+```
+"""
+isTransitive(G::APermGp) = length(orbit(G.gens, 1, onPoints)) == degree(G)
+
+"""
     isPrimitive(G)
 
-Whether `G` acts primitively on the points it moves: transitively, and with
-no block system but the trivial ones.
+Whether `G` acts primitively on its domain `1:n`: transitively, and with no
+block system but the trivial ones.
 """
-function isPrimitive(G::APermGp)
-    is_trivial(G) && return false
-    moved = [x for x in domain(G.one) if any(g -> x^g != x, G.gens)]
-    length(orbit(G.gens, last_moved(G), onPoints)) == length(moved) || return false
-    return isnothing(blockSystem(G))
-end
+isPrimitive(G::APermGp) = isTransitive(G) && isnothing(blockSystem(G))
 
 """
     isPrimePower(n)

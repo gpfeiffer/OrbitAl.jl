@@ -68,6 +68,18 @@ OrbitAl.permgroup.sylowSubgroup
 
 ---
 
+## Orbits
+
+```@docs
+OrbitAl.permutation.degree(::OrbitAl.permgroup.APermGp)
+OrbitAl.permutation.domain(::OrbitAl.permgroup.APermGp)
+OrbitAl.permgroup.support
+OrbitAl.permgroup.orbitsOfGroup
+OrbitAl.permgroup.isTransitive
+```
+
+---
+
 ## Blocks
 
 ```@docs
