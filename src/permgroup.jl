@@ -212,12 +212,15 @@ julia> orbitsOfGroup(G, support(G))
 ```
 """
 function orbitsOfGroup(G::APermGp, Ω = domain(G))
-    orbs, seen = Vector{Int}[], Set{Int}()
+    orbs, seen = Vector{Int}[], falses(degree(G))    # one bit vector for all orbits
     for x in Ω
-        x in seen && continue
-        O = orbit(G.gens, x, onPoints)
+        seen[x] && continue
+        O = [x]; seen[x] = true                      # as orbitl(G.gens, x, onPoints)
+        for y in O, g in G.gens
+            z = y^g
+            seen[z] || (seen[z] = true; push!(O, z))
+        end
         push!(orbs, O)
-        union!(seen, O)
     end
     return orbs
 end
@@ -442,7 +445,7 @@ function minimalBlocks(G::APermGp, a::Int, b::Int)
     end
 
     # the classes on the orbit of a, the block of a first
-    return sort(classes(parent, orbit(G.gens, a, onPoints)), by = B -> (a ∉ B, B))
+    return sort(classes(parent, orbitl(G.gens, a, onPoints)), by = B -> (a ∉ B, B))
 end
 
 """
@@ -465,7 +468,7 @@ function blockSystem(G::APermGp, a::Int, stab)
         unite!(parent, x, x^g)
     end
     tried = Set{Int}([find(parent, a)])
-    for b in orbit(G.gens, a, onPoints)
+    for b in orbitl(G.gens, a, onPoints)
         find(parent, b) in tried && continue
         push!(tried, find(parent, b))
         blocks = minimalBlocks(G, a, b)
@@ -498,7 +501,7 @@ julia> isTransitive(PermGp([Perm([2, 3, 1, 4])], Perm(4)))
 false
 ```
 """
-isTransitive(G::APermGp) = length(orbit(G.gens, 1, onPoints)) == degree(G)
+isTransitive(G::APermGp) = length(orbitl(G.gens, 1, onPoints)) == degree(G)
 
 """
     isPrimitive(G)

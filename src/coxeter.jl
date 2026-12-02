@@ -535,7 +535,7 @@ one per conjugacy class.
 """
 function coxeterConjugacyClasses(W)
     onMinReps(x, a) = coxeterMinRep(W, x * a)
-    return orbitl(reflections(W), W.one, onMinReps)
+    return orbitl(reflections(W), W.one, onMinReps; progress = true)
 end
 
 end # module

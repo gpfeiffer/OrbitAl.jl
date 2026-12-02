@@ -58,23 +58,28 @@ function orbit(aaa, x, under::Function)
 end
 
 """
-    orbitl(aaa, x, under)
+    orbitl(aaa, x, under; progress = false)
 
-Like `orbit`, but uses a `Dict` for O(1) membership testing instead of
-linear search. Prints a dot to stdout for each new element discovered.
-Returns the list of orbit elements.
+Like `orbit`, the same list in the same order, but uses a `Dict` for O(1)
+membership testing instead of linear search, so it takes linear time.  With
+`progress = true`, prints a dot to stdout for each new element discovered.
 
 # Examples
 ```jldoctest
 julia> using OrbitAl
 
 julia> orbitl([Perm([2,1])], 1, onPoints)
+2-element Vector{Int64}:
+ 1
+ 2
+
+julia> orbitl([Perm([2,1])], 1, onPoints; progress = true)
 .2-element Vector{Int64}:
  1
  2
 ```
 """
-function orbitl(aaa, x, under::Function)
+function orbitl(aaa, x, under::Function; progress::Bool = false)
     list = [x]
     index = Dict(x => 1)
     for y in list
@@ -82,7 +87,7 @@ function orbitl(aaa, x, under::Function)
             z = under(y, a)
             get!(index, z) do
                 push!(list, z)
-                print(".")
+                progress && print(".")
                 length(list)
             end
         end

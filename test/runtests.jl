@@ -110,6 +110,13 @@ using OrbitAl.orbits
     @test length(o) == 3
     o = orbit(aaa, aaa[1], *)
     @test length(o) == 6
+
+    # orbitl agrees with orbit, order included
+    for n in [1, 5, 30, 200], k in 0:3, _ in 1:5
+        aaa = [shuffle!(Perm(n)) for _ in 1:k]
+        x = rand(1:n)
+        @test orbitl(aaa, x, onPoints) == orbit(aaa, x, onPoints)
+    end
 end
 
 @testset "Orbit with Kids" begin

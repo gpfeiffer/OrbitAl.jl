@@ -15,7 +15,7 @@ module simsgroup
 import Base: intersect
 
 import ..permutation: Perm, isidentity, last_moved, degree, domain, order
-import ..orbits: orbit, onPoints, onSets
+import ..orbits: orbit, orbitl, onPoints, onSets
 import ..unionfind: find, unite!
 import ..permgroup: APermGp, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support, orbitsOfGroup
 
@@ -443,7 +443,7 @@ image of the base point `b` before it: all other branches are pruned.
 function centralizer(G::ASimsGp, z::Perm)
     bs = Int[]
     for x in eachindex(z.list)
-        x^z == x || x in bs || append!(bs, orbit([z], x, onPoints))
+        x^z == x || x in bs || append!(bs, orbitl([z], x, onPoints))
     end
     chain = schreier_sims(G.gens, G.one; base = bs)
     bs = base(chain)
@@ -516,7 +516,7 @@ function sylowSubgroup(G::ASimsGp, p::Int)
         ppart(size(C), p) == ppart(N, p) || continue
         size(C) < N && return sylowSubgroup(C, p)
         # z is central: the kernel on the cycles of z is a p-group
-        φ = action_hom(G, unique(Set(orbit([z], i, onPoints)) for i in eachindex(z.list)), onSets)
+        φ = action_hom(G, unique(Set(orbitl([z], i, onPoints)) for i in eachindex(z.list)), onSets)
         return preimage(φ, sylowSubgroup(image(φ), p))
     end
 end
