@@ -500,31 +500,58 @@ function parabolicComplement(W, J)
     return gens
 end
 
+##  the conjugates of x by cyclic shifts that do not increase the length,
+##  after first going down to a shorter conjugate where there is one.  The
+##  length of s y s needs no counting, only the descents of y at s: s is a
+##  descent on one side if y sends the root a_s to a negative root, on the
+##  other if y^-1 does.  With one of them, s y s has the length of y; with
+##  both, it is shorter, unless y a_s = -a_s and s y s = y; with neither, it
+##  is longer, or y again.  The inverses are kept along with the elements.
 function minLenCons(W, x)
+    N = W.data[:N]
     list = [x]
+    invs = [inv(x)]
     seen = Set(list)                   # the elements seen so far
-    lx = coxeterLength(W, x)
     for (i, y) in enumerate(list)
-        for s in W.gens
-            z = y^s
-            lz = coxeterLength(W, z)
-            lz < lx && return minLenCons(W, z) # recurse!
-            lz > lx && continue
-            z in seen || begin
-                push!(list, z)
-                push!(seen, z)
+        yi = invs[i]
+        for (s, g) in enumerate(W.gens)    # first a shorter conjugate, if any
+            y.list[s] > N && yi.list[s] > N && y.list[s] != s + N &&
+                return minLenCons(W, y^g)   # recurse!
+        end
+        for (s, g) in enumerate(W.gens)    # then the conjugates of equal length
+            if (y.list[s] > N) != (yi.list[s] > N)
+                z = y^g
+                z in seen || begin
+                    push!(list, z)
+                    push!(invs, yi^g)
+                    push!(seen, z)
+                end
             end
         end
     end
     return list
 end
 
-function coxeterMinRep(W, w)
+##  the canonical representative of the class of w: the smallest element of
+##  the cyclic shift class of a minimal length conjugate whose support is
+##  the smallest subset of its shape.  `cache` maps each element of each
+##  such shift class searched so far to its smallest element: all of them
+##  have the same shift class, so the same answer, and the search is skipped.
+function coxeterMinRep(W, w, cache = Dict{Perm,Perm}())
     v = first(minLenCons(W, w))
     K = unique(sort(coxeterWord(W, v)))    # the support of v, as a sorted tuple
     shape = shape_with_transversal(W, K)
     (L, j) = findmin(shape.list)
-    return minimum(minLenCons(W, v^shape.reps[j]))
+    u = v^shape.reps[j]
+    m = get(cache, u, nothing)
+    isnothing(m) || return m
+    list = minLenCons(W, u)
+    m = minimum(list)
+    for x in list
+        cache[x] = m
+    end
+    cache[u] = m
+    return m
 end
 
 """
@@ -534,7 +561,8 @@ Return a list of minimum-length conjugacy class representatives in `W`,
 one per conjugacy class.
 """
 function coxeterConjugacyClasses(W; progress = true)
-    onMinReps(x, a) = coxeterMinRep(W, x * a)
+    cache = Dict{Perm,Perm}()
+    onMinReps(x, a) = coxeterMinRep(W, x * a, cache)
     return orbitl(reflections(W), W.one, onMinReps; progress)
 end
 
