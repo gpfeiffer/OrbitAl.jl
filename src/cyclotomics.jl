@@ -248,7 +248,7 @@ function toBase!(res, n)
             c = res[k+1]
             (iszero(c) || !isbad(k, p, q, w)) && continue
             res[k+1] = zero(c)
-            for j in 1:(p == 2 ? 1 : p - 1)        # E(n)^k = -sum E(n)^(k+jn/p)
+            for j in 1:p-1   # E(n)^k = -sum E(n)^(k+jn/p)
                 l = mod(k + j * (n ÷ p), n)
                 res[l+1] = sub(res[l+1], c)
             end
@@ -259,44 +259,40 @@ end
 
 ##  the cyclotomic in res, in the basis of Q(E(n)), in its smallest field
 function reduce!(res, n)
-    T = eltype(res)
-    nz = [k for k in 0:n-1 if !iszero(res[k+1])]
-    isempty(nz) && return Cyc(1, Int[], T[])
-
     # all exponents divisible by g: E(n)^(g i) = E(n/g)^i.  This is the only
     # way out for a prime whose square divides n, and for 2.
-    g = foldl(gcd, nz; init = n)
-    if g > 1
-        n ÷= g
-        res = [res[g*i+1] for i in 0:n-1]
-        nz = nz .÷ g
+    g = n
+    for k in 1:n-1
+        iszero(res[k+1]) || (g = gcd(g, k))
     end
-
-    # for a squarefree n, the sum of the basis is mu(n), a rational
-    pq = primePowers(n)
-    if all(q == p for (p, q) in pq) && length(nz) == prod(p - 1 for (p, q) in pq; init = 1)
-        c = res[nz[1]+1]
-        all(==(c), res[k+1] for k in nz) &&
-            return Cyc(isodd(length(pq)) ? -c : c)
+    if g > 1
+        res, n = res[1:g:end], n ÷ g
     end
 
     # an odd prime p with p^2 not dividing n: if the coefficients are constant
     # on each class {i + j n/p : j = 1..p-1}, i = 0 mod p, then the class sums
     # to -E(n)^i, which is E(n/p)^(i/p): the inverse of toBase!
-    for (p, q) in pq
-        (p == 2 || q != p || length(nz) % (p - 1) != 0) && continue
-        m = n ÷ p
-        ok = all(i -> all(==(res[mod(i + m, n)+1]), (res[mod(i + j*m, n)+1] for j in 2:p-1)),
-                 0:p:n-1)
-        ok || continue
-        res = [-res[mod(p*i + m, n)+1] for i in 0:m-1]
-        n = m
-        nz = [k for k in 0:n-1 if !iszero(res[k+1])]
+    for (p, q) in primePowers(n)
+        p > 2 && q == p && collapsible(res, n, p) || continue
+        res, n = collapse(res, n, p), n ÷ p
     end
 
-    n == 1 && return Cyc(res[1])
-    return Cyc(n, nz, [res[k+1] for k in nz])
+    nz = findall(!iszero, res)
+    return Cyc(n, nz .- 1, res[nz])
 end
+
+##  are the coefficients constant on the classes {i + j n/p : j = 1..p-1}?
+function collapsible(res, n, p)
+    count(!iszero, res) % (p - 1) == 0 || return false     # terms come in classes
+    m = n ÷ p
+    for i in 0:p:n-1, j in 2:p-1
+        res[mod(i + j*m, n)+1] == res[mod(i + m, n)+1] || return false
+    end
+    return true
+end
+
+##  each class sums to -E(n)^i = -E(n/p)^(i/p)
+collapse(res, n, p) = [-res[mod(p*i + n ÷ p, n)+1] for i in 0:n÷p-1]
 
 ##  a dense buffer for Q(E(n)), with x embedded via E(m)^i = E(n)^(i n/m)
 function buffer(T, n, x::Cyc)
