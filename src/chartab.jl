@@ -33,12 +33,13 @@
 ##
 module chartab
 
-export CharTable, charTable
+export CharTable, charTable, galoisClasses
 
 using ..permutation
 using ..orbits
 using ..permgroup
 using ..cyclotomics
+import ..cyclotomics: unitGens
 
 import Base: show
 
@@ -70,7 +71,9 @@ element.  It keeps all elements of `G` in a dictionary, so it is for groups
 of moderate size: ``M_{12}``, of order 95040, takes about a second.
 
 The classes are named as in GAP, by the element order and a letter; the
-characters are sorted by degree.
+characters are sorted by degree.  Only one character per Galois class is
+lifted to cyclotomics; the others are its orbit under `galois` (see
+[`galoisClasses`](@ref)).
 
 # Examples
 ```jldoctest
@@ -125,15 +128,70 @@ function charTable(G)
     end
     sort!(chis)
 
-    irrs = Matrix{Cyc{Int}}(undef, r, r)
-    for (i, chi) in enumerate(chis), k in 1:r
-        m = ords[k]
-        z = powermod(g, (p - 1) ÷ m, p)                # E(m) mod p
-        mult = [mod(invmod(m, p) * sum(chi[pw[k][l+1]] * powermod(z, -a*l, p) for l in 0:m-1), p)
-                for a in 0:m-1]
-        irrs[i, k] = sum(mult[a+1] * E(m)^a for a in 0:m-1)
+    # lift one character per Galois class; the others are its Galois orbit,
+    # under the units mod e acting by galois on the values
+    rows = Dict{Vector{Int}, Vector{Cyc{Int}}}()      # mod p => lifted
+    for chi in chis
+        haskey(rows, chi) && continue
+        row = [lift(chi, pw[k], ords[k], g, p) for k in 1:r]
+        for x in orbitl(unitGens(e), row, (x, j) -> galois.(x, j))
+            rows[modp.(x, g, p)] = x
+        end
     end
+    length(rows) == r || error("the Galois orbits do not match the characters mod $p")
+    irrs = permutedims(reduce(hcat, [rows[chi] for chi in chis]))
     return CharTable(G, reps, lens, ords, irrs)
+end
+
+##  the value chi(z) for z of order m with power map pw (z^l in class pw[l+1])
+##  from the multiplicities mod p of its eigenvalues E(m)^a, E(m) = g^((p-1)/m)
+function lift(chi, pw, m, g, p)
+    z = powermod(g, (p - 1) ÷ m, p)
+    mult = [mod(invmod(m, p) * sum(chi[pw[l+1]] * powermod(z, -a*l, p) for l in 0:m-1), p)
+            for a in 0:m-1]
+    return sum(mult[a+1] * E(m)^a for a in 0:m-1)
+end
+
+##  the image mod p of a cyclotomic, with E(c) = g^((p-1)/c)
+modp(x::Cyc, g, p) =
+    mod(sum(c * powermod(g, (p - 1) ÷ conductor(x) * e, p) for (e, c) in zip(x.exps, x.cofs); init = 0), p)
+
+"""
+    galoisClasses(t::CharTable)
+
+The Galois classes of the irreducible characters of `t`: the orbits of the
+Galois group of ``\\mathbb{Q}(E(e))``, ``e`` the exponent of the group,
+acting on the rows by `galois`, as lists of row numbers, by `orbitl` with
+generators of the units mod ``e``.  `charTable` computes one character per
+class and gets the others as its Galois orbit.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.chartab
+
+julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[]));
+
+julia> galoisClasses(charTable(A5))
+4-element Vector{Vector{Int64}}:
+ [1]
+ [2, 3]
+ [4]
+ [5]
+```
+"""
+function galoisClasses(t::CharTable)
+    rows = [t.irrs[i, :] for i in axes(t.irrs, 1)]
+    row = Dict(x => i for (i, x) in enumerate(rows))
+    gens = unitGens(foldl(lcm, t.ords))
+    seen = falses(length(rows))
+    res = Vector{Int}[]
+    for i in eachindex(rows)
+        seen[i] && continue
+        orb = sort([row[x] for x in orbitl(gens, rows[i], (x, j) -> galois.(x, j))])
+        seen[orb] .= true
+        push!(res, orb)
+    end
+    return res
 end
 
 ##  the conjugacy classes of G, each as the orbit of its first element, in

@@ -781,6 +781,14 @@ using OrbitAl.chartab
                   for k in 1:r, l in 1:r)
     end
 
+    # Galois classes: C5 x C8 has 40 linear characters, in classes by the order
+    # of the character, phi(d) of each order d | 40
+    C = PermGp([Perm(13, [[1, 2, 3, 4, 5]]), Perm(13, [collect(6:13)])], Perm(13, Vector{Int}[]))
+    t = charTable(C)
+    @test sort(length.(galoisClasses(t))) == sort([count(k -> Base.gcd(k, d) == 1, 1:d) for d in 1:40 if 40 % d == 0])
+    @test all(length(c) == 1 for c in galoisClasses(charTable(sym(6))))     # S6 is rational
+    @test galoisClasses(charTable(groups[6])) == [[1], [2, 3], [4], [5]]     # A5
+
     # the degrees of S6 and M11
     @test sort(Int.(charTable(sym(6)).irrs[:, 1])) == [1, 1, 5, 5, 5, 5, 9, 9, 10, 10, 16]
     t = charTable(groups[end])

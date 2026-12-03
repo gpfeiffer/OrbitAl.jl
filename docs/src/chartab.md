@@ -20,6 +20,12 @@ exponent of the group, where all the character values live in
 ``\frac1m \sum_l \chi(z^l) E(m)^{-al}`` of the eigenvalues ``E(m)^a`` of
 ``z``, small integers computed modulo ``p``.
 
+Only one character in each Galois class is lifted: the Galois group of
+``\mathbb{Q}(E(e))``, ``e`` the exponent, acts on the characters by
+[`galois`](@ref OrbitAl.cyclotomics.galois) on their values, and the other
+characters of the class are the orbit of the lifted one, by `orbitl` with
+generators of the units mod ``e``.
+
 J. D. Dixon, High speed computation of group characters, *Numer. Math.*
 **10** (1967) 446–450.
 
@@ -40,4 +46,5 @@ X.5   3  -1   1   0  -1
 ```@docs
 OrbitAl.chartab.CharTable
 OrbitAl.chartab.charTable
+OrbitAl.chartab.galoisClasses
 ```
