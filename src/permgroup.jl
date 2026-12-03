@@ -106,17 +106,50 @@ subgpClass(gp::APermGp, subgp::APermGp) = orbit(gp.gens, subgp, onPoints)
 ^(subgp::APermGp, group::APermGp) = Orbit(group, sort(subgpClass(group, subgp)))
 
 ## conjugacy classes
-onClasses(x, a) = (x.elts[1] * a)^(x.group)
+
+##  the conjugacy classes of gp as lists of elements, each starting with its
+##  representative, the identity first, and a dictionary that maps each
+##  element to the number of its class: one pass along the elements (by
+##  orbitl with onRight), where each element not yet in a class starts a new
+##  one, its orbit under conjugation.  Linear in the order of gp.
+function elementClasses(gp::APermGp)
+    cls = Vector{Perm}[]
+    class = Dict{Perm,Int}()
+    for x in orbitl(gp.gens, gp.one, onRight)
+        haskey(class, x) && continue
+        push!(cls, orbitl(gp.gens, x, onPoints))
+        for y in cls[end]
+            class[y] = length(cls)
+        end
+    end
+    return cls, class
+end
 
 """
     conjClasses(gp)
 
-Return the conjugacy classes of `gp` as a vector of `Orbit` objects,
-each containing the elements of one class.
+Return the conjugacy classes of `gp` as a vector of `Orbit` objects, each
+containing the (sorted) elements of one class, the class of the identity
+first.  It makes one pass along the elements of `gp`, where each element
+not yet in a class starts a new one, its orbit under conjugation, and so
+takes time linear in the order of `gp`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> S4 = PermGp([Perm(4, [[1, 2]]), Perm(4, [[1, 2, 3, 4]])], Perm(4));
+
+julia> [(size(c), order(c.elts[1])) for c in conjClasses(S4)]
+5-element Vector{Tuple{Int64, Int64}}:
+ (1, 1)
+ (6, 2)
+ (6, 4)
+ (8, 3)
+ (3, 2)
+```
 """
-function conjClasses(gp::APermGp)
-    orbit(orbitx(gp.gens, copy(gp.gens), onPoints), gp.one^gp, onClasses)
-end
+conjClasses(gp::APermGp) = [Orbit(gp, sort(c)) for c in first(elementClasses(gp))]
 
 onSubgpClasses(x, a) = onGroups(x.elts[1], a)^(x.group)
 

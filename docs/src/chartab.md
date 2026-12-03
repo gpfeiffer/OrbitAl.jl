@@ -3,18 +3,22 @@
 !!! note
     This is an on-demand module. Load it with `using OrbitAl.chartab`.
 
-The character table of a permutation group, by Dixon's method.  The class
-sums span the centre of the group algebra, and an irreducible character
-``\chi`` acts on it by its central character
+The character table of a permutation group, by the Dixon-Schneider
+method.  The class sums span the centre of the group algebra, and an
+irreducible character ``\chi`` acts on it by its central character
 ``\omega_k = h_k \chi(z_k)/\chi(1)``, where ``z_k`` is a representative and
-``h_k`` the length of the ``k``-th class.  The vectors ``\omega`` are the
-common eigenvectors of the class matrices
-``M_j = (a_{jkl})``, ``a_{jkl} = \#\{x \in C_j : x^{-1} z_l \in C_k\}``.
+``h_k`` the length of the ``k``-th class.  With the class matrices
+``M_j = (a_{jkl})_{kl}``, ``a_{jkl} = \#\{x \in C_j : x^{-1} z_l \in C_k\}``,
+and ``j'`` the class of the inverses of ``C_j``, the relation
+``a_{jkl} h_l = a_{j'lk} h_k`` gives ``\chi M_j = \omega_{j'} \chi``: the
+characters themselves are the common row eigenvectors of the class matrices.
 
 Dixon's idea is to find them modulo a prime ``p \equiv 1`` modulo the
 exponent of the group, where all the character values live in
-``\mathbb{F}_p``.  The degree ``\chi(1)`` follows from
-``\sum_k \omega_k \omega_{k'}/h_k = |G|/\chi(1)^2``, and each value
+``\mathbb{F}_p``.  The space is split by the eigenspaces of one class
+matrix after another, until all pieces are lines.  An eigenvector ``v``
+with ``v_1 = 1`` is ``\chi/\chi(1)``, and the degree follows from the norm,
+``\sum_k h_k v_k v_{k'} = |G|/\chi(1)^2``.  Each value
 ``\chi(z)``, for ``z`` of order ``m``, is lifted to a cyclotomic
 (see [Cyclotomic Numbers](cyclotomics.md)) from the multiplicities
 ``\frac1m \sum_l \chi(z^l) E(m)^{-al}`` of the eigenvalues ``E(m)^a`` of
@@ -28,6 +32,9 @@ generators of the units mod ``e``.
 
 J. D. Dixon, High speed computation of group characters, *Numer. Math.*
 **10** (1967) 446–450.
+
+G. J. A. Schneider, Dixon's character table algorithm revisited,
+*J. Symbolic Comput.* **9** (1990) 601–606.
 
 ```jldoctest
 julia> using OrbitAl, OrbitAl.chartab
@@ -47,4 +54,5 @@ X.5   3  -1   1   0  -1
 OrbitAl.chartab.CharTable
 OrbitAl.chartab.charTable
 OrbitAl.chartab.galoisClasses
+OrbitAl.chartab.rationalClasses
 ```

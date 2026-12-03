@@ -761,6 +761,20 @@ end
 
 using OrbitAl.chartab
 @testset "Character Tables" begin
+    # the characteristic polynomial mod p, against determinants by Laplace
+    detmod(A, p) = size(A, 1) == 1 ? mod(A[1, 1], p) :
+        mod(sum((-1)^(j+1) * A[1, j] * detmod(A[2:end, setdiff(1:size(A, 1), j)], p)
+                for j in axes(A, 1)), p)
+    let p = 13, I = OrbitAl.chartab.I
+        for n in 1:5, _ in 1:20
+            A = rand(0:p-1, n, n)
+            rand(Bool) && (A[rand(1:n), :] .= 0)
+            c = OrbitAl.chartab.charpoly_mod(A, p)
+            @test length(c) == n + 1 &&
+                all(OrbitAl.chartab.evalpoly_mod(c, x, p) == detmod(x * I(n) - A, p) for x in 0:p-1)
+        end
+    end
+
     sym(n) = PermGp([Perm(n, [[1, 2]]), Perm(n, [collect(1:n)])], Perm(n, Vector{Int}[]))
     groups = [sym(n) for n in 2:6]
     push!(groups, PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[])))
@@ -788,6 +802,18 @@ using OrbitAl.chartab
     @test sort(length.(galoisClasses(t))) == sort([count(k -> Base.gcd(k, d) == 1, 1:d) for d in 1:40 if 40 % d == 0])
     @test all(length(c) == 1 for c in galoisClasses(charTable(sym(6))))     # S6 is rational
     @test galoisClasses(charTable(groups[6])) == [[1], [2, 3], [4], [5]]     # A5
+    @test rationalClasses(charTable(groups[6])) == [[1], [2], [3, 4], [5]]   # A5
+    # rational classes: g ~ h iff <g> and <h> are conjugate; in an abelian
+    # group these are the cyclic subgroups, phi(d) elements for each order d.
+    # Brauer's permutation lemma: as many as Galois classes of characters.
+    @test sort(length.(rationalClasses(t))) == sort(length.(galoisClasses(t)))
+    for G in groups
+        t = charTable(G)
+        @test length(rationalClasses(t)) == length(galoisClasses(t))
+        @test all(allequal(t.ords[c]) for c in rationalClasses(t))
+        # j maps the class of g to that of g^j: the class sizes agree
+        @test all(allequal(t.lens[c]) for c in rationalClasses(t))
+    end
 
     # the degrees of S6 and M11
     @test sort(Int.(charTable(sym(6)).irrs[:, 1])) == [1, 1, 5, 5, 5, 5, 9, 9, 10, 10, 16]

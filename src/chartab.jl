@@ -3,43 +3,52 @@
 #A  chartab.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Character tables of permutation groups, by Dixon's method
+#C  Character tables of permutation groups, by the Dixon-Schneider method
 ##
 ##  The class sums C_j span the centre of the group algebra, with
 ##
 ##      C_j C_k = sum_l a_jkl C_l,   a_jkl = #{x in C_j : x^-1 z_l in C_k},
 ##
 ##  for a representative z_l of class l.  An irreducible character chi acts on
-##  the centre by the central character w_k = h_k chi(z_k) / chi(1), h_k the
-##  class length, so w_j w_k = sum_l a_jkl w_l: the vector w is a common
-##  eigenvector of the class matrices M_j = (a_jkl)_kl, with eigenvalue w_j,
-##  and the common eigenspaces are lines.
+##  the centre by the central character w_j = h_j chi(z_j) / chi(1), h_j the
+##  class length, so w_j w_k = sum_l a_jkl w_l.  Counting triples gives
+##  a_jkl h_l = a_j'lk h_k (j' the class of z_j^-1), and so
+##
+##      w_j' chi(z_k) = sum_l chi(z_l) a_jlk:
+##
+##  the character chi itself is a common row eigenvector of the class matrices
+##  M_j = (a_jkl)_kl (Schneider), with eigenvalue w_j', and the common
+##  eigenspaces are lines.
 ##
 ##  Dixon: all this works mod a prime p = 1 mod the exponent e of the group,
 ##  where the e-th roots of unity, and so the character values, live in GF(p).
-##  Split the space by the eigenspaces of M_1, M_2, ... in turn, normalize w
-##  by w_1 = 1 (class 1 is the identity), get chi(1) from
+##  Split the space by the eigenspaces of M_1, M_2, ... in turn, normalize the
+##  eigenvector v by v_1 = 1 (class 1 is the identity), so v = chi / chi(1),
+##  and get chi(1) from the norm
 ##
-##      sum_k w_k w_k' / h_k = |G| / chi(1)^2      (k' the class of z_k^-1)
+##      sum_k h_k v_k v_k' = |G| / chi(1)^2.
 ##
-##  and chi(z_k) = w_k chi(1) / h_k.  For z of order m, the eigenvalue E(m)^a
+##  For z of order m, the eigenvalue E(m)^a
 ##  of z has multiplicity (1/m) sum_l chi(z^l) E(m)^(-a l), a small integer,
 ##  which is computed mod p with E(m) = g^((p-1)/m) for a primitive root g,
 ##  and chi(z) = sum_a mult_a E(m)^a.  With p > 2 sqrt|G|, chi(1) is the
 ##  smaller of the two square roots, and all multiplicities are < p.
 ##
-##  Reference: J. D. Dixon, High speed computation of group characters,
+##  References: J. D. Dixon, High speed computation of group characters,
 ##  Numer. Math. 10 (1967) 446-450.
+##  G. J. A. Schneider, Dixon's character table algorithm revisited,
+##  J. Symbolic Comput. 9 (1990) 601-606.
 ##
 module chartab
 
-export CharTable, charTable, galoisClasses
+export CharTable, charTable, galoisClasses, rationalClasses
 
 using ..permutation
 using ..orbits
 using ..permgroup
 using ..cyclotomics
 import ..cyclotomics: unitGens
+import ..permgroup: elementClasses
 
 import Base: show
 
@@ -63,12 +72,12 @@ end
 """
     charTable(G)
 
-The character table of the permutation group `G`, by Dixon's method: the
-central characters are the common eigenvectors of the class matrices mod a
-prime ``p \\equiv 1`` modulo the exponent of `G`, and the character values
-are lifted to cyclotomics from the multiplicities of the eigenvalues of each
-element.  It keeps all elements of `G` in a dictionary, so it is for groups
-of moderate size: ``M_{12}``, of order 95040, takes about a second.
+The character table of the permutation group `G`, by the Dixon-Schneider
+method: the characters are the common row eigenvectors of the class matrices
+mod a prime ``p \\equiv 1`` modulo the exponent of `G`, and the character
+values are lifted to cyclotomics from the multiplicities of the eigenvalues
+of each element.  It keeps all elements of `G` in a dictionary, so it is for
+groups of moderate size: ``M_{12}``, of order 95040, takes under a second.
 
 The classes are named as in GAP, by the element order and a letter; the
 characters are sorted by degree.  Only one character per Galois class is
@@ -94,7 +103,7 @@ julia> t = charTable(A5); t.lens, t.ords
 ```
 """
 function charTable(G)
-    cls, class = classes(G)
+    cls, class = elementClasses(G)
     reps = [c[1] for c in cls]
     lens = length.(cls)
     ords = order.(reps)
@@ -103,15 +112,12 @@ function charTable(G)
     e = foldl(lcm, ords)
     p = first(q for q in e+1:e:typemax(Int) if isprime(q) && q^2 > 4n)
 
-    # the class matrices M[j][k, l] = a_jkl
-    M = [zeros(Int, r, r) for _ in 1:r]
-    for j in 1:r, l in 1:r, x in cls[j]
-        M[j][class[inv(x) * reps[l]], l] += 1
-    end
-
-    # split the space into the common eigenspaces, as bases (columns) B
+    # split the space into the common eigenspaces, as bases (columns) B, by
+    # one class matrix after another, each built only when it is needed
+    # (class 1 is the identity, whose matrix splits nothing)
     spaces = [Matrix{Int}(I(r))]
-    for m in M
+    for j in 2:r
+        m = classMatrix(j, cls, class, reps)
         spaces = [S for B in spaces for S in eigenspaces(m, B, p)]
         all(B -> size(B, 2) == 1, spaces) && break
     end
@@ -121,10 +127,10 @@ function charTable(G)
     g = primitiveRoot(p)
     chis = Vector{Int}[]
     for B in spaces
-        w = mod.(B[:, 1] * invmod(B[1, 1], p), p)
-        s = mod(sum(w[k] * w[pw[k][end]] * invmod(lens[k], p) for k in 1:r), p)
-        d = sqrtmod(mod(n * invmod(s, p), p), p)
-        push!(chis, [mod(w[k] * d * invmod(lens[k], p), p) for k in 1:r])
+        v = mod.(B[:, 1] * invmod(B[1, 1], p), p)        # chi / chi(1)
+        s = mod(sum(lens[k] * v[k] * v[pw[k][end]] for k in 1:r), p)
+        d = sqrtmod(mod(n * invmod(s, p), p), p)         # chi(1)
+        push!(chis, mod.(d * v, p))
     end
     sort!(chis)
 
@@ -141,6 +147,17 @@ function charTable(G)
     length(rows) == r || error("the Galois orbits do not match the characters mod $p")
     irrs = permutedims(reduce(hcat, [rows[chi] for chi in chis]))
     return CharTable(G, reps, lens, ords, irrs)
+end
+
+##  the class matrix M_j, transposed: m[l, k] = a_jkl, so that the characters
+##  are its column eigenvectors
+function classMatrix(j, cls, class, reps)
+    r = length(cls)
+    m = zeros(Int, r, r)
+    for l in 1:r, x in cls[j]
+        m[l, class[inv(x) * reps[l]]] += 1
+    end
+    return m
 end
 
 ##  the value chi(z) for z of order m with power map pw (z^l in class pw[l+1])
@@ -179,52 +196,78 @@ julia> galoisClasses(charTable(A5))
  [5]
 ```
 """
-function galoisClasses(t::CharTable)
-    rows = [t.irrs[i, :] for i in axes(t.irrs, 1)]
-    row = Dict(x => i for (i, x) in enumerate(rows))
-    gens = unitGens(foldl(lcm, t.ords))
-    seen = falses(length(rows))
+galoisClasses(t::CharTable) = galoisOrbits(eachrow(t.irrs), t.ords)
+
+"""
+    rationalClasses(t::CharTable)
+
+The rational classes of the group of `t`: the orbits of the Galois group of
+``\\mathbb{Q}(E(e))``, ``e`` the exponent of the group, on the conjugacy
+classes, as lists of class numbers.  The unit ``j`` mod ``e`` maps the class
+of ``g`` to the class of ``g^j``; as ``\\chi(g^j)`` is `galois(χ(g), j)`
+and the columns of the table are distinct, this is `galois` acting on the
+columns.  Two elements are in the same rational class iff they generate
+conjugate cyclic subgroups.  By Brauer's permutation lemma there are as
+many rational classes as Galois classes of characters (see
+[`galoisClasses`](@ref)).
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.chartab
+
+julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[]));
+
+julia> rationalClasses(charTable(A5))
+4-element Vector{Vector{Int64}}:
+ [1]
+ [2]
+ [3, 4]
+ [5]
+```
+"""
+rationalClasses(t::CharTable) = galoisOrbits(eachcol(t.irrs), t.ords)
+
+##  the orbits of the units mod the exponent on the vectors vs (the rows or
+##  the columns of a table), acting by galois on the values, as lists of
+##  positions, by orbitl
+function galoisOrbits(vs, ords)
+    vs = collect.(vs)
+    pos = Dict(v => i for (i, v) in enumerate(vs))
+    gens = unitGens(foldl(lcm, ords))
+    seen = falses(length(vs))
     res = Vector{Int}[]
-    for i in eachindex(rows)
+    for i in eachindex(vs)
         seen[i] && continue
-        orb = sort([row[x] for x in orbitl(gens, rows[i], (x, j) -> galois.(x, j))])
+        orb = sort([pos[v] for v in orbitl(gens, vs[i], (v, j) -> galois.(v, j))])
         seen[orb] .= true
         push!(res, orb)
     end
     return res
 end
 
-##  the conjugacy classes of G, each as the orbit of its first element, in
-##  the order found along the elements, and the class number of each element
-function classes(G)
-    cls = Vector{Perm}[]
-    class = Dict{Perm,Int}()
-    for x in orbitl(G.gens, G.one, onRight)
-        haskey(class, x) && continue
-        push!(cls, orbitl(G.gens, x, onPoints))
-        for y in cls[end]
-            class[y] = length(cls)
-        end
-    end
-    return cls, class
-end
-
 ##  the basis (as columns) of each eigenspace of the matrix m on the column
-##  space of B, which m leaves invariant, mod p
+##  space of B, which m leaves invariant, mod p: with m B = B A, only the
+##  roots of the characteristic polynomial of the small matrix A are
+##  eigenvalues, and the eigenvectors of A give those of m
 function eigenspaces(m, B, p)
-    size(B, 2) == 1 && return [B]
+    d = size(B, 2)
+    d == 1 && return [B]
+    R = hcat(B, mod.(m * B, p))
+    rref_mod!(R, p)                      # B has full rank: R[1:d, :] = [1 | A]
+    A = R[1:d, d+1:end]
+    c = charpoly_mod(A, p)
     res = Matrix{Int}[]
-    mB = mod.(m * B, p)
     for λ in 0:p-1
-        N = nullspace_mod(mod.(mB - λ * B, p), p)
-        isempty(N) || push!(res, mod.(B * N, p))
+        iszero(evalpoly_mod(c, λ, p)) || continue
+        N = nullspace_mod(A - λ * I(d), p)
+        push!(res, mod.(B * N, p))
     end
     return res
 end
 
-##  a basis (as columns) of the null space of A mod p
-function nullspace_mod(A, p)
-    A = mod.(A, p)
+##  reduce A mod p to reduced row echelon form, in place; the pivot columns
+function rref_mod!(A, p)
+    A .= mod.(A, p)
     r, c = size(A)
     piv = Int[]
     row = 1
@@ -241,6 +284,14 @@ function nullspace_mod(A, p)
         push!(piv, j)
         row += 1
     end
+    return piv
+end
+
+##  a basis (as columns) of the null space of A mod p
+function nullspace_mod(A, p)
+    A = mod.(A, p)
+    piv = rref_mod!(A, p)
+    c = size(A, 2)
     free = setdiff(1:c, piv)
     N = zeros(Int, c, length(free))
     for (f, col) in enumerate(free)
@@ -251,6 +302,45 @@ function nullspace_mod(A, p)
     end
     return N
 end
+
+##  the characteristic polynomial det(x - A) of a square matrix A mod p, as
+##  its coefficients, constant term first: reduce A to upper Hessenberg form
+##  H by similarity, then expand det(x - H) along the last column,
+##      P_k = (x - H[k, k]) P_{k-1} - sum_{i<k} H[i, k] H[i+1, i] ... H[k, k-1] P_{i-1}
+function charpoly_mod(A, p)
+    H = mod.(A, p)
+    n = size(H, 1)
+    for k in 2:n-1
+        i = findfirst(i -> H[i, k-1] != 0, k:n)
+        isnothing(i) && continue
+        i += k - 1
+        if i != k
+            H[[i, k], :] = H[[k, i], :]
+            H[:, [i, k]] = H[:, [k, i]]
+        end
+        t = invmod(H[k, k-1], p)
+        for i in k+1:n
+            u = mod(H[i, k-1] * t, p)
+            iszero(u) && continue
+            H[i, :] = mod.(H[i, :] - u * H[k, :], p)    # row i -= u row k
+            H[:, k] = mod.(H[:, k] + u * H[:, i], p)    # col k += u col i
+        end
+    end
+    P = [[1]]
+    for k in 1:n
+        q = vcat(0, P[k]) - H[k, k] * vcat(P[k], 0)    # (x - H[k, k]) P_{k-1}
+        t = 1
+        for i in k-1:-1:1
+            t = mod(t * H[i+1, i], p)
+            q[1:i] -= mod(H[i, k] * t, p) * P[i]
+        end
+        push!(P, mod.(q, p))
+    end
+    return P[end]
+end
+
+##  the value of the polynomial with coefficients c (constant first) at x mod p
+evalpoly_mod(c, x, p) = foldr((a, s) -> mod(s * x + a, p), c; init = 0)
 
 I(r) = [i == j ? 1 : 0 for i in 1:r, j in 1:r]
 isprime(n) = n > 1 && all(n % d != 0 for d in 2:isqrt(n))
