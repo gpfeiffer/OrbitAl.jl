@@ -227,13 +227,21 @@ julia> subsets([1, 2])
 """
 subsets(set) = orbit(set, set, takeAway)
 
-##  partitions of n as takeAway orbit of composition classes
+##  partitions of n, recursion-free, as `partitions` in Pfeiffer (1994)
 """
     partitions(n)
 
-Enumerate all integer partitions of `n` as an orbit under a partition-removal
-action. Returns a vector of non-increasing integer vectors in lexicographic
-order (all-ones partition first, single-part partition last).
+All integer partitions of `n`, as non-increasing integer vectors in
+lexicographic order (the all-ones partition first, `[n]` last), as GAP's
+`Partitions(n)`.  `partitions(0)` is `[Int[]]`, the empty partition.
+
+No recursion: the partitions of ``k`` with largest part at most ``m`` are those
+with largest part at most ``m - 1`` together with ``m`` followed by the
+partitions of ``k - m`` with largest part at most ``m``.  These lists are
+built up for ``m ≤ n/2``, and a partition of ``n`` is a first part ``k``
+followed by a partition of ``n - k`` from them.  After the function
+`partitions` of G. Pfeiffer, Character tables of Weyl groups in GAP,
+Bayreuther Math. Schr. 47 (1994) 165–222.
 
 # Examples
 ```jldoctest
@@ -249,11 +257,31 @@ julia> partitions(4)
 ```
 """
 function partitions(n::Int)
-    function takeAwayPartition(com::Vector{Int}, a::Int)
-        com = compositionSubset(n, takeAway(subsetComposition(n, com), a))
-        return sort(com, rev=true)
+    n == 0 && return [Int[]]
+    # the partitions m followed by t
+    prepend(m, t) = (s = Vector{Int}(undef, length(t) + 1); s[1] = m; copyto!(s, 2, t, 1, length(t)); s)
+
+    # pm[k]: the partitions of k with largest part at most m, for k <= n - m
+    pm = [Vector{Int}[] for _ in 1:n-1]
+    for m in 1:n÷2
+        push!(pm[m], [m])
+        for k in m+1:n-m
+            for t in pm[k-m]
+                push!(pm[k], prepend(m, t))
+            end
+        end
     end
-    reverse(orbit(1:n-1, [n], takeAwayPartition))  # canonical order
+
+    # a first part k, then a partition of n - k, whose parts are at most k
+    res = Vector{Int}[]
+    sizehint!(res, sum(length, pm; init = 0) + 1)
+    for k in 1:n-1
+        for t in pm[n-k]
+            push!(res, prepend(k, t))
+        end
+    end
+    push!(res, [n])
+    return res
 end
 
 #############################################################################

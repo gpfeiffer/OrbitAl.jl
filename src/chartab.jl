@@ -61,7 +61,9 @@ The character table of a permutation group `group`, with the conjugacy
 classes in the order in which they are found (the identity first), given by
 their representatives `reps`, their lengths `lens` and the element orders
 `ords`, and the irreducible characters `irrs`, a matrix of cyclotomics with a
-row for each character, sorted by degree.
+row for each character, sorted by degree.  The labels `classnames` and
+`charnames` are used for printing; by default, the classes are named as in
+GAP, by the element order and a letter, and the characters `X.1`, `X.2`, ….
 """
 struct CharTable
     group
@@ -69,7 +71,13 @@ struct CharTable
     lens::Vector{Int}
     ords::Vector{Int}
     irrs::Matrix{Cyc{Int}}
+    classnames::Vector{String}
+    charnames::Vector{String}
 end
+
+##  by default, the classes are named as in GAP, and the characters X.1, X.2, ...
+CharTable(group, reps, lens, ords, irrs) =
+    CharTable(group, reps, lens, ords, irrs, gapClassNames(ords), ["X.$i" for i in axes(irrs, 1)])
 
 """
     charTable(G)
@@ -380,19 +388,19 @@ end
 
 ##  GAP's class names: the element order, and a letter by position among
 ##  the classes of that order
-function classNames(t::CharTable)
+function gapClassNames(ords)
     seen = Dict{Int,Int}()
     return [begin
                 seen[m] = get(seen, m, 0) + 1
                 string(m, Char('a' + seen[m] - 1))
             end
-            for m in t.ords]
+            for m in ords]
 end
 
 function show(io::IO, t::CharTable)
     r = size(t.irrs, 1)
-    vals = permutedims(hcat(classNames(t), [string.(t.irrs[i, :]) for i in 1:r]...))
-    labs = ["", ("X.$i" for i in 1:r)...]
+    vals = permutedims(hcat(t.classnames, [string.(t.irrs[i, :]) for i in 1:r]...))
+    labs = ["", t.charnames...]
     wd = [maximum(length, vals[:, k]) for k in axes(vals, 2)]
     for i in axes(vals, 1)
         i > 1 && println(io)

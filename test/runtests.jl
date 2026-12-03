@@ -845,6 +845,30 @@ using OrbitAl.chartab
     end
 end
 
+@testset "Symmetric Groups" begin
+    using OrbitAl.charsym, OrbitAl.syt
+    @test betaSet([4, 2, 1]) == [1, 3, 6]
+    for n in 1:7
+        t = charTableSymmetric(n)
+        X, h = Int.(t.irrs), t.lens
+        N, r = factorial(n), length(h)
+        ps = partitions(n)
+        @test sum(h) == N && t.ords == lcm.(ps) && shape.(t.reps) == ps
+        @test X[1, :] == ones(Int, r) && X[:, 1] == hookFormula.(reverse(ps))
+        @test all(X[i, c] == charValue(reverse(ps)[i], ps[c]) for i in 1:r, c in 1:r)
+        @test all(sum(h[k] * X[i, k] * X[j, k] for k in 1:r) == (i == j ? N : 0) for i in 1:r, j in 1:r)
+        @test all(sum(X[i, k] * X[i, l] for i in 1:r) == (k == l ? N ÷ h[k] : 0) for k in 1:r, l in 1:r)
+        # the same characters as by Dixon's method, with the columns matched by cycle type
+        if n >= 2
+            d = charTable(PermGp([Perm(n, [[1, 2]]), Perm(n, [collect(1:n)])], Perm(n)))
+            col = [findfirst(==(shape(z)), ps) for z in d.reps]
+            @test sort([Int.(d.irrs[i, :]) for i in 1:r]) == sort([X[i, col] for i in 1:r])
+        end
+    end
+    @test charValue([3, 1, 1], [5]) == 1 && charValue([3, 1, 1], [3, 1, 1]) == 0
+    @test length(charTableSymmetric(12).lens) == 77
+end
+
 @testset "MeatAxe" begin
     # left null spaces: d A = 0, one vector for each row that is not new,
     # and rank A = rank A^T
