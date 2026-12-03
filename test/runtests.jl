@@ -290,6 +290,7 @@ using OrbitAl.unionfind
     @test classes(forest) == [[i for i in 1:n if find(forest, i) == r] for r in 1:n if forest[r] == r]
     @test classes(forest, [10, 7, 2, 9]) == [[2, 7], [9, 10]]
     @test classes(forest, Int[]) == Vector{Int}[]
+    @test [findfirst(c -> i in c, classes(forest)) for i in 1:n] == classNumbers(forest)
 
     # linear: x_4 = x_1 + x_3, x_3 = 2 x_2, x_4 + x_5 = x_1
     e(i) = unitVec(Rational{Int}, i)
@@ -820,6 +821,28 @@ using OrbitAl.chartab
     t = charTable(groups[end])
     @test Int.(t.irrs[:, 1]) == [1, 10, 10, 10, 11, 16, 16, 44, 45, 55]
     @test sort(t.ords) == [1, 2, 3, 4, 5, 6, 8, 8, 11, 11]
+
+    # a SimsGp numbers its elements by its stabilizer chain: a bijection,
+    # inverse to `element`, and the same classes as without the chain
+    E, element, stabChain = OrbitAl.simsgroup.ChainIndex, OrbitAl.simsgroup.element, OrbitAl.simsgroup.stabChain
+    for G in groups
+        Q = OrbitAl.simsgroup.SimsGp(G.gens, G.one)
+        if !isnothing(stabChain(Q))
+            idx = E(stabChain(Q), length(Q.one.list))
+            N = Int(size(Q))
+            @test [idx(element(idx, i, Q.one)) for i in 1:N] == 1:N
+            @test length(Set(element(idx, i, Q.one) for i in 1:N)) == N
+            @test OrbitAl.simsgroup.elements(idx, Q.one) == [element(idx, i, Q.one) for i in 1:N]
+        end
+        cls, class = OrbitAl.permgroup.elementClasses(Q)
+        @test sort(sort.(cls)) == sort(sort.(first(OrbitAl.permgroup.elementClasses(G))))
+        @test all(class[x] == k for (k, c) in enumerate(cls) for x in c)
+        # the same table, up to the order of the classes
+        t, u = charTable(G), charTable(Q)
+        @test sort(t.lens) == sort(u.lens) && sort(t.ords) == sort(u.ords)
+        @test sort([sort(string.(t.irrs[i, :])) for i in axes(t.irrs, 1)]) ==
+              sort([sort(string.(u.irrs[i, :])) for i in axes(u.irrs, 1)])
+    end
 end
 
 @testset "MeatAxe" begin

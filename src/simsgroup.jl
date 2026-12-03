@@ -12,12 +12,12 @@
 ##
 module simsgroup
 
-import Base: intersect
+import Base: intersect, getindex
 
 import ..permutation: Perm, isidentity, last_moved, degree, domain, order
 import ..orbits: orbit, orbitl, onPoints, onSets
 import ..unionfind: find, unite!
-import ..permgroup: APermGp, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support, orbitsOfGroup
+import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support, orbitsOfGroup
 
 export ASimsGp, SimsGp, stabChain
 export Link, sift, add!, schreier_sims, base, strong_gens
@@ -519,6 +519,133 @@ function sylowSubgroup(G::ASimsGp, p::Int)
         φ = action_hom(G, unique(Set(orbitl([z], i, onPoints)) for i in eachindex(z.list)), onSets)
         return preimage(φ, sylowSubgroup(image(φ), p))
     end
+end
+
+#############################################################################
+##
+##  Numbering the elements by the chain.  With base b_1, ..., b_k and
+##  transversals U_1, ..., U_k, each element is g = u_k ... u_1 for unique
+##  u_i in U_i, and u_i is the transversal element for the image of b_i
+##  under g u_1^-1 ... u_(i-1)^-1 (as `sift` finds it).  The positions of
+##  these images in the orbits are the digits of the number of g, in mixed
+##  radix: no hashing, only k(k+1)/2 point images.
+##
+struct ChainIndex
+    base::Vector{Int}
+    pos::Vector{Vector{Int}}           # pos[i][y]: position of y in orbit i, from 0
+    invs::Vector{Vector{Vector{Int}}}  # invs[i][d+1]: the inverse of u_i(d), as images
+    reps::Vector{Vector{Perm}}         # reps[i][d+1]: u_i(d)
+    strides::Vector{Int}
+end
+
+function ChainIndex(chain, n)
+    base, pos, invs, reps = Int[], Vector{Int}[], Vector{Vector{Int}}[], Vector{Perm}[]
+    link = chain
+    while !isnothing(link)
+        push!(base, link.point)
+        p = fill(-1, n)
+        for (d, y) in enumerate(link.orbit)
+            p[y] = d - 1
+        end
+        push!(pos, p)
+        us = [link.reps[y] for y in link.orbit]
+        push!(reps, us)
+        push!(invs, [invperm(u.list) for u in us])
+        link = link.next
+    end
+    strides = ones(Int, length(base))
+    for i in length(base)-1:-1:1
+        strides[i] = strides[i+1] * length(reps[i+1])
+    end
+    return ChainIndex(base, pos, invs, reps, strides)
+end
+
+##  the number of the element g, from 1
+##  (each digit d_i is found with the earlier ones, so they are kept in a
+##  small buffer)
+function (E::ChainIndex)(g::Perm, ds = zeros(Int, length(E.base)))
+    x = g.list
+    idx = 1
+    @inbounds for i in eachindex(E.base)
+        y = x[E.base[i]]
+        for j in 1:i-1                                    # y^(u_1^-1 ... u_(i-1)^-1)
+            y = E.invs[j][ds[j]+1][y]
+        end
+        ds[i] = E.pos[i][y]
+        idx += ds[i] * E.strides[i]
+    end
+    return idx
+end
+
+##  the element with number idx: u_k ... u_1 for its digits
+function element(E::ChainIndex, idx, one::Perm)
+    ds = zeros(Int, length(E.base))
+    idx -= 1
+    for i in eachindex(E.base)                            # d_1 most significant
+        ds[i], idx = divrem(idx, E.strides[i])
+    end
+    g = copy(one.list)
+    h = similar(g)
+    for i in length(E.base):-1:1                          # g = u_k ... u_i
+        u = E.reps[i][ds[i]+1].list
+        @inbounds for k in eachindex(g)
+            h[k] = u[g[k]]
+        end
+        g, h = h, g
+    end
+    return Perm(g)
+end
+
+##  all elements, in the order of their numbers, built in place: with the
+##  first digits fixed, the partial product u_i ... u_1 is kept in a buffer
+##  per level, and each element costs one product, written straight into
+##  the new element.  (Left multiplication: (u a)[k] = a[u[k]].)
+function elements(E::ChainIndex, one::Perm)
+    k = length(E.base)
+    elts = Perm[]
+    sizehint!(elts, prod(length, E.reps))
+    bufs = [similar(one.list) for _ in 1:k-1]
+    function fill(i, a)                       # a = u_(i-1) ... u_1
+        for u in E.reps[i]
+            us = u.list
+            b = i == k ? similar(a) : bufs[i]
+            @inbounds for j in eachindex(b)
+                b[j] = a[us[j]]
+            end
+            i == k ? push!(elts, Perm(b)) : fill(i + 1, b)
+        end
+    end
+    fill(1, one.list)
+    return elts
+end
+
+##  the class numbers of the elements, looked up by their numbers
+struct ClassMap
+    index::ChainIndex
+    number::Vector{Int}
+    ds::Vector{Int}
+end
+getindex(c::ClassMap, g::Perm) = c.number[c.index(g, c.ds)]
+
+"""
+    elementClasses(G::ASimsGp)
+
+The conjugacy classes of `G` and the class number of each element, as for
+any permutation group, but with the elements numbered by the stabilizer
+chain of `G` (`ChainIndex`) instead of a dictionary: listing them takes no
+search, and finding the number of an element, such as a conjugate, takes
+no hashing, only a few point images.  The class map is a `ClassMap`, which
+looks up the class number of an element by its number.
+"""
+function elementClasses(G::ASimsGp)
+    chain = stabChain(G)
+    isnothing(chain) && return [[G.one]], Dict(G.one => 1)
+    E = ChainIndex(chain, length(G.one.list))
+    elts = elements(E, G.one)
+
+    ds = zeros(Int, length(E.base))
+    cls, number = conjugacyClasses(elts, G.gens, x -> E(x, ds))
+    return cls, ClassMap(E, number, ds)
 end
 
 end # module

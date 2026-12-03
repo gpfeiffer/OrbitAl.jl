@@ -9,7 +9,7 @@ module unionfind
 
 using ..sparsevec
 
-export find, find_with_coeffs, unite!, classes, isunit, commutes, echelon!
+export find, find_with_coeffs, unite!, classes, classNumbers, isunit, commutes, echelon!
 
 #############################################################################
 ##
@@ -75,6 +75,42 @@ function classes(parent::Vector{Int}, points = eachindex(parent))
         push!(get!(cls, find(parent, x), Int[]), x)
     end
     return sort!(sort!.(collect(values(cls))))
+end
+
+"""
+    classNumbers(parent::Vector{Int})
+
+The number of the class of each point in the forest `parent`, the classes
+numbered from 1 in the order of their smallest elements, in one pass: as
+roots are smallest, each class is numbered when its root is reached.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind
+
+julia> parent = collect(1:6);
+
+julia> unite!(parent, 1, 4); unite!(parent, 5, 2); unite!(parent, 4, 6);
+
+julia> classNumbers(parent)
+6-element Vector{Int64}:
+ 1
+ 2
+ 3
+ 1
+ 2
+ 1
+```
+"""
+function classNumbers(parent::Vector{Int})
+    number = zeros(Int, length(parent))
+    c = 0
+    for i in eachindex(parent)
+        r = find(parent, i)
+        r == i && (c += 1; number[i] = c)
+        number[i] = number[r]
+    end
+    return number
 end
 
 #############################################################################

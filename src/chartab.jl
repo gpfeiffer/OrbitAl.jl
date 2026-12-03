@@ -22,8 +22,10 @@
 ##
 ##  Dixon: all this works mod a prime p = 1 mod the exponent e of the group,
 ##  where the e-th roots of unity, and so the character values, live in GF(p).
-##  Split the space by the eigenspaces of M_1, M_2, ... in turn, normalize the
-##  eigenvector v by v_1 = 1 (class 1 is the identity), so v = chi / chi(1),
+##  Split the space by the eigenspaces of the class matrices, piece by piece
+##  (Schneider): on a piece of dimension d, M_j acts through d rows of M_j,
+##  so only those are computed, and the 1-dimensional pieces are done.
+##  Normalize the eigenvector v by v_1 = 1 (class 1 is the identity), so v = chi / chi(1),
 ##  and get chi(1) from the norm
 ##
 ##      sum_k h_k v_k v_k' = |G| / chi(1)^2.
@@ -76,8 +78,10 @@ The character table of the permutation group `G`, by the Dixon-Schneider
 method: the characters are the common row eigenvectors of the class matrices
 mod a prime ``p \\equiv 1`` modulo the exponent of `G`, and the character
 values are lifted to cyclotomics from the multiplicities of the eigenvalues
-of each element.  It keeps all elements of `G` in a dictionary, so it is for
-groups of moderate size: ``M_{12}``, of order 95040, takes under a second.
+of each element.  It keeps all elements of `G` in memory, so it is for
+groups of moderate size: ``J_1``, of order 175560, takes under two seconds,
+and under one as a `SimsGp`, whose elements are numbered by its stabilizer
+chain instead of a dictionary.
 
 The classes are named as in GAP, by the element order and a letter; the
 characters are sorted by degree.  Only one character per Galois class is
@@ -112,16 +116,28 @@ function charTable(G)
     e = foldl(lcm, ords)
     p = first(q for q in e+1:e:typemax(Int) if isprime(q) && q^2 > 4n)
 
-    # split the space into the common eigenspaces, as bases (columns) B, by
-    # one class matrix after another, each built only when it is needed
-    # (class 1 is the identity, whose matrix splits nothing)
-    spaces = [Matrix{Int}(I(r))]
-    for j in 2:r
-        m = classMatrix(j, cls, class, reps)
-        spaces = [S for B in spaces for S in eigenspaces(m, B, p)]
-        all(B -> size(B, 2) == 1, spaces) && break
+    # split the space into the common eigenspaces, piece by piece: a piece
+    # is a basis B (columns) in column echelon form, with pivot rows P, and
+    # the index i of the next class to try on it, the classes ordered by
+    # length (class 1 is the identity, whose matrix splits nothing).  The
+    # classes before i are constant on the piece, so its parts go on from
+    # i + 1.  M_j acts on the piece by A = (M_j B)[P, :] = M_j[P, :] B, so
+    # only the rows P of M_j are needed, d of them for a piece of dimension d.
+    js = sort(2:r, by = j -> lens[j])
+    spaces = Matrix{Int}[]
+    todo = [(Matrix{Int}(I(r)), collect(1:r), 1)]
+    while !isempty(todo)
+        B, P, i = pop!(todo)
+        if size(B, 2) == 1
+            push!(spaces, B)
+            continue
+        end
+        i <= length(js) || error("the eigenspaces do not split")
+        A = mod.(classRows(js[i], P, cls, class, reps) * B, p)
+        for N in eigenspaces(A, p)
+            push!(todo, (colEchelon(B * N, p)..., i + 1))
+        end
     end
-    length(spaces) == r || error("the eigenspaces do not split")
 
     pw = [[class[reps[k]^l] for l in 0:ords[k]-1] for k in 1:r]   # power maps
     g = primitiveRoot(p)
@@ -149,13 +165,23 @@ function charTable(G)
     return CharTable(G, reps, lens, ords, irrs)
 end
 
-##  the class matrix M_j, transposed: m[l, k] = a_jkl, so that the characters
-##  are its column eigenvectors
-function classMatrix(j, cls, class, reps)
-    r = length(cls)
-    m = zeros(Int, r, r)
-    for l in 1:r, x in cls[j]
-        m[l, class[inv(x) * reps[l]]] += 1
+##  the rows ls of the class matrix M_j, transposed: m[l, k] = a_jkl, so that
+##  the characters are its column eigenvectors.  Each product x^-1 z_l is
+##  written into one buffer, which is only looked up in class: since x^-1
+##  maps x(k) to k, x^-1 z_l maps x(k) to z_l(k), and no inverse is needed.
+function classRows(j, ls, cls, class, reps)
+    m = zeros(Int, length(ls), length(cls))
+    buf = Perm(similar(reps[1].list))
+    y = buf.list
+    for (i, l) in enumerate(ls)
+        z = reps[l].list
+        for x in cls[j]
+            xs = x.list
+            @inbounds for k in eachindex(xs)
+                y[xs[k]] = z[k]
+            end
+            m[i, class[buf]] += 1
+        end
     end
     return m
 end
@@ -245,24 +271,21 @@ function galoisOrbits(vs, ords)
     return res
 end
 
-##  the basis (as columns) of each eigenspace of the matrix m on the column
-##  space of B, which m leaves invariant, mod p: with m B = B A, only the
-##  roots of the characteristic polynomial of the small matrix A are
-##  eigenvalues, and the eigenvectors of A give those of m
-function eigenspaces(m, B, p)
-    d = size(B, 2)
-    d == 1 && return [B]
-    R = hcat(B, mod.(m * B, p))
-    rref_mod!(R, p)                      # B has full rank: R[1:d, :] = [1 | A]
-    A = R[1:d, d+1:end]
+##  the bases (as columns) of the eigenspaces of the square matrix A mod p:
+##  only the roots of its characteristic polynomial are eigenvalues
+function eigenspaces(A, p)
+    d = size(A, 1)
+    d == 1 && return [ones(Int, 1, 1)]
     c = charpoly_mod(A, p)
-    res = Matrix{Int}[]
-    for λ in 0:p-1
-        iszero(evalpoly_mod(c, λ, p)) || continue
-        N = nullspace_mod(A - λ * I(d), p)
-        push!(res, mod.(B * N, p))
-    end
-    return res
+    return [nullspace_mod(A - λ * I(d), p) for λ in 0:p-1 if iszero(evalpoly_mod(c, λ, p))]
+end
+
+##  the same column space as B, in reduced column echelon form mod p, and
+##  its pivot rows P, where B[P, :] is the identity
+function colEchelon(B, p)
+    R = permutedims(B)
+    P = rref_mod!(R, p)
+    return permutedims(R[1:length(P), :]), P
 end
 
 ##  reduce A mod p to reduced row echelon form, in place; the pivot columns
