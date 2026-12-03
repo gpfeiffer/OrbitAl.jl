@@ -62,4 +62,5 @@ OrbitAl.coxeter.coxeterNumber
 OrbitAl.coxeter.shape
 OrbitAl.coxeter.shapes
 OrbitAl.coxeter.coxeterConjugacyClasses
+OrbitAl.coxeter.classReps(::OrbitAl.coxeter.ACoxeterGp)
 ```

@@ -937,6 +937,33 @@ end
         z = rand(M11)
         @test size(centralizer(M11, z)) == size(SimsGp(subgp_gens(stabChain(M11), g -> z^g == z), M11.one))
     end
+    # conjugators: z^h == g for conjugates, nothing for non-conjugates
+    for _ in 1:5
+        z, x = rand(M11), rand(M11)
+        h = conjugator(M11, z, z^x)
+        @test !isnothing(h) && h in M11 && z^h == z^x
+    end
+    A5 = SimsGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5))
+    @test isnothing(conjugator(A5, Perm(5, [[1, 2, 3, 4, 5]]), Perm(5, [[1, 3, 5, 2, 4]])))   # 5a, 5b
+    # class representatives without the elements, against elementClasses
+    for G in [A5, M11, SimsGp(permgroups.m12, Perm(12)), SimsGp(transpositions(6), Perm(6))]
+        c = classReps(G)
+        cls, class = OrbitAl.permgroup.elementClasses(G)
+        ks = [class[z] for z in c.reps]
+        @test isidentity(c.reps[1]) && allunique(ks) && length(ks) == length(cls)
+        @test all(length(cls[k]) == l for (k, l) in zip(ks, c.lens))
+        @test all(size(C) * l == size(G) && z in C for (z, l, C) in zip(c.reps, c.lens, c.cents))
+    end
+    # a Coxeter group: minimal length representatives, the same classes
+    for (t, n) in [("A", 4), ("B", 3), ("D", 4), ("F", 4)]
+        W = CoxeterGp(cartanMat(t, n))
+        c, d = classReps(W), invoke(classReps, Tuple{OrbitAl.simsgroup.ASimsGp}, W)
+        cls, class = OrbitAl.permgroup.elementClasses(W)
+        @test sort([class[w] for w in c.reps]) == 1:length(cls)
+        @test sort(c.lens) == sort(d.lens) && sum(c.lens) == size(W)
+        # no element of a class is shorter than its representative
+        @test all(minimum(x -> coxeterLength(W, x), cls[class[w]]) == coxeterLength(W, w) for w in c.reps)
+    end
     groups = [SimsGp(transpositions(8), Perm(8)), M11, SimsGp(permgroups.m24, Perm(24)),
               SimsGp(permgroups.cube, Perm(48)), CoxeterGp(cartanMat("E", 8))]
     for G in groups, p in [2, 3, 5, 7, 11]

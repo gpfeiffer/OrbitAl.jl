@@ -72,5 +72,7 @@ OrbitAl.simsgroup.kernel
 
 ```@docs
 OrbitAl.simsgroup.centralizer
+OrbitAl.simsgroup.conjugator
+OrbitAl.simsgroup.classReps
 OrbitAl.simsgroup.sylowSubgroup(::OrbitAl.simsgroup.ASimsGp, ::Int)
 ```

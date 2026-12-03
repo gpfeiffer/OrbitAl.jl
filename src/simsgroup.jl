@@ -14,7 +14,7 @@ module simsgroup
 
 import Base: intersect, getindex
 
-import ..permutation: Perm, isidentity, last_moved, degree, domain, order
+import ..permutation: Perm, isidentity, last_moved, degree, domain, order, shape, cycles
 import ..orbits: orbit, orbitl, onPoints, onSets
 import ..unionfind: find, unite!
 import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support, orbitsOfGroup
@@ -23,7 +23,7 @@ export ASimsGp, SimsGp, stabChain
 export Link, sift, add!, schreier_sims, base, strong_gens
 export backtrack, subgp_gens
 export ActionHom, action_hom, image, preimage, kernel
-export centralizer
+export centralizer, conjugator, classReps
 
 """
     Link(point, id, next = nothing)
@@ -220,13 +220,18 @@ function backtrack(chain, id, accept, prune = (g, i) -> true)
     return (found = found, nodes = nodes)
 end
 
-# the first leaf with `accept` below the node g at depth i - 1, or nothing
-function first_leaf(link, g, i, accept, prune)    # g fixes the images of b_1, ..., b_{i-1}
+# the first leaf with `accept` below the node g at depth i - 1, or nothing.
+# `forced(g, i)`, if not 0, is the only image of b_i allowed: as the node
+# h = u g below g maps b_i to y^g for u in the transversal with b_i^u = y,
+# that is the single point y = forced^(g^-1), if it is in the orbit.
+function first_leaf(link, g, i, accept, prune, forced = (g, i) -> 0)
     isnothing(link) && return accept(g) ? g : nothing
-    for y in link.orbit
+    t = forced(g, i)
+    ys = t == 0 ? link.orbit : (y = findfirst(==(t), g.list); haskey(link.reps, y) ? (y,) : ())
+    for y in ys
         h = link.reps[y] * g
         prune(h, i) || continue
-        f = first_leaf(link.next, h, i + 1, accept, prune)
+        f = first_leaf(link.next, h, i + 1, accept, prune, forced)
         isnothing(f) || return f
     end
     return nothing
@@ -242,9 +247,9 @@ a point already in the orbit of the base point under the generators found so
 far needs no search.  `accept` must define a subgroup, and `prune` must not
 skip a node with an element of ``K`` below it.
 """
-function subgp_gens(link, accept, prune = (g, i) -> true, i = 1)
+function subgp_gens(link, accept, prune = (g, i) -> true, i = 1, forced = (g, i) -> 0)
     isnothing(link) && return Perm[]
-    gens = subgp_gens(link.next, accept, prune, i + 1)     # generators of K^(i+1)
+    gens = subgp_gens(link.next, accept, prune, i + 1, forced)     # generators of K^(i+1)
 
     # the orbits of the generators found so far, by Union-Find
     parent = collect(domain(link.reps[link.point]))
@@ -259,7 +264,7 @@ function subgp_gens(link, accept, prune = (g, i) -> true, i = 1)
         find(parent, y) == find(parent, link.point) && continue
         t = link.reps[y]
         prune(t, i) || continue
-        g = first_leaf(link.next, t, i + 1, accept, prune)
+        g = first_leaf(link.next, t, i + 1, accept, prune, forced)
         isnothing(g) || begin
             push!(gens, g)
             adjoin!(g)
@@ -440,18 +445,131 @@ search through a stabilizer chain of `G` whose base runs along the cycles of
 all points `b`, so that the image of a base point `b^z` is determined by the
 image of the base point `b` before it: all other branches are pruned.
 """
-function centralizer(G::ASimsGp, z::Perm)
-    bs = Int[]
-    for x in eachindex(z.list)
-        x^z == x || x in bs || append!(bs, orbitl([z], x, onPoints))
+function centralizer(G::ASimsGp, z::Perm, (chain, bs, pairs) = cycleBase(G, z))
+    prune(h, i) = all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^z, pairs)
+    return SimsGp(subgp_gens(chain, g -> z^g == z, prune, 1, forcing(bs, pairs, z)), G.one)
+end
+
+# with b_i = b_j^z, j < i, the image of b_i under h with z^h = g is
+# (b_j^h)^g: `forced` for `first_leaf`
+function forcing(bs, pairs, g)
+    pre = zeros(Int, length(bs))
+    for (j, k) in pairs
+        j < k && (pre[k] = j)
     end
+    return (h, i) -> pre[i] == 0 ? 0 : (bs[pre[i]]^h)^g
+end
+
+# a stabilizer chain of G with its base bs along the cycles of z, the longest
+# first, and the pairs (j, k) of base points with b_k = b_j^z.  The base
+# starts with as many points as a base of G has, as a longer one makes
+# Schreier-Sims slow; it is extended as needed.
+function cycleBase(G::ASimsGp, z::Perm)
+    bs = reduce(vcat, sort(filter(c -> length(c) > 1, cycles(z)), by = length, rev = true); init = Int[])
+    bs = bs[1:min(end, length(base(stabChain(G))))]
     chain = schreier_sims(G.gens, G.one; base = bs)
     bs = base(chain)
     pos = Dict(b => i for (i, b) in enumerate(bs))
-    # base points j < k with b_k = b_j^z
     pairs = [(j, pos[bs[j]^z]) for j in eachindex(bs) if haskey(pos, bs[j]^z)]
-    prune(h, i) = all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^z, pairs)
-    return SimsGp(subgp_gens(chain, g -> z^g == z, prune), G.one)
+    return chain, bs, pairs
+end
+
+# the length of the cycle of each point under z
+function cycleLengths(z::Perm)
+    lens = zeros(Int, length(z.list))
+    for c in cycles(z), x in c
+        lens[x] = length(c)
+    end
+    return lens
+end
+
+"""
+    conjugator(G, z, g)
+
+An element `h` of `G` with `z^h == g`, or `nothing` if `z` and `g` are not
+conjugate in `G`, by backtrack search as for `centralizer`, through a chain
+whose base runs along the cycles of `z`: as `(b^z)^h = (b^h)^g`, the image
+of a base point `b^z` is determined by the image of `b`, and `b` must go
+to a point on a cycle of the same length under `g`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> A4 = SimsGp([Perm(4, [[1, 2, 3]]), Perm(4, [[2, 3, 4]])], Perm(4));
+
+julia> z = Perm(4, [[1, 2, 3]]);
+
+julia> g = z^Perm(4, [[2, 3, 4]])
+Perm([3, 2, 4, 1])
+
+julia> h = conjugator(A4, z, g); z^h == g
+true
+
+julia> conjugator(A4, z, Perm(4, [[1, 3, 2]]))    # inverse, not conjugate in A4
+```
+"""
+function conjugator(G::ASimsGp, z::Perm, g::Perm, (chain, bs, pairs) = cycleBase(G, z))
+    shape(z) == shape(g) || return nothing
+    lz, lg = cycleLengths(z), cycleLengths(g)
+    prune(h, i) = lz[bs[i]] == lg[bs[i]^h] &&
+        all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^g, pairs)
+    return first_leaf(chain, G.one, 1, h -> z^h == g, prune, forcing(bs, pairs, g))
+end
+
+"""
+    classReps(G::ASimsGp)
+
+Representatives of the conjugacy classes of `G`, found without listing the
+elements: random elements (uniform, from the stabilizer chain) and their
+powers, each tested for conjugacy with the representatives of the same
+cycle shape found so far by [`conjugator`](@ref), until the class lengths
+``|G : C_G(z)|`` add up to ``|G|``.  Returns the representatives `reps`,
+sorted by element order, the identity first, their class lengths `lens`
+and their centralizers `cents`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> S5 = SimsGp([Perm(5, [[1, 2]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5));
+
+julia> c = classReps(S5); sort(c.lens)
+7-element Vector{Int64}:
+  1
+ 10
+ 15
+ 20
+ 20
+ 24
+ 30
+```
+"""
+function classReps(G::ASimsGp)
+    N = size(G)
+    reps, shapes, bases, cents = Perm[], Vector{Int}[], [], SimsGp[]
+    total = big(0)
+    function consider(g)        # a new class?
+        s = shape(g)
+        for i in eachindex(reps)
+            shapes[i] == s && !isnothing(conjugator(G, reps[i], g, bases[i])) && return false
+        end
+        cb = cycleBase(G, g)
+        C = centralizer(G, g, cb)
+        push!(reps, g); push!(shapes, s); push!(bases, cb); push!(cents, C)
+        total += N ÷ size(C)
+        return true
+    end
+    consider(G.one)
+    while total < N
+        g = randomGroupElement(G)
+        consider(g) || continue
+        for k in 2:order(g)-1
+            total < N && consider(g^k)
+        end
+    end
+    p = sortperm(eachindex(reps), by = i -> (order(reps[i]), i))
+    return (reps = reps[p], lens = [Int(N ÷ size(cents[i])) for i in p], cents = cents[p])
 end
 
 # the preimage of a Sylow subgroup of the image of G on `points`, or nothing,

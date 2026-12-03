@@ -15,7 +15,7 @@ import Base: ^, size
 import ..permutation: Perm
 import ..permutation: isidentity, last_moved
 import ..permgroup: PermGp
-import ..simsgroup: ASimsGp, stabChain, schreier_sims
+import ..simsgroup: ASimsGp, stabChain, schreier_sims, classReps, centralizer
 
 export coxeterGraph, coxeterMat, cartanMat, CoxeterGp, coxeterConjugacyClasses
 export coxeterLength, coxeterWord, permCoxeterWord, reflections
@@ -533,9 +533,51 @@ end
 Return a list of minimum-length conjugacy class representatives in `W`,
 one per conjugacy class.
 """
-function coxeterConjugacyClasses(W)
+function coxeterConjugacyClasses(W; progress = true)
     onMinReps(x, a) = coxeterMinRep(W, x * a)
-    return orbitl(reflections(W), W.one, onMinReps; progress = true)
+    return orbitl(reflections(W), W.one, onMinReps; progress)
+end
+
+"""
+    classReps(W::ACoxeterGp)
+
+The conjugacy classes of the Coxeter group `W` as for any `ASimsGp`, but
+with representatives of minimal length, from
+[`coxeterConjugacyClasses`](@ref), instead of random ones: the
+representatives `reps`, sorted by element order, the identity first, their
+class lengths `lens` and their centralizers `cents`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.coxeter, OrbitAl.simsgroup
+
+julia> W = CoxeterGp(cartanMat("A", 3));
+
+julia> c = classReps(W);
+
+julia> [coxeterWord(W, w) for w in c.reps]
+5-element Vector{Vector{Int64}}:
+ []
+ [1]
+ [1, 3]
+ [2, 1]
+ [3, 2, 1]
+
+julia> c.lens        # the class lengths
+5-element Vector{Int64}:
+ 1
+ 6
+ 3
+ 8
+ 6
+```
+"""
+function classReps(W::ACoxeterGp)
+    reps = collect(coxeterConjugacyClasses(W; progress = false))
+    sort!(reps, by = w -> (order(w), coxeterLength(W, w)))
+    cents = [centralizer(W, w) for w in reps]
+    N = size(W)
+    return (reps = reps, lens = [Int(N ÷ size(C)) for C in cents], cents = cents)
 end
 
 end # module
