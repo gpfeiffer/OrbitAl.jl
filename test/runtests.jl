@@ -723,6 +723,35 @@ using OrbitAl.cyclotomics
     @test_throws DivideError inv(zero(E(3)))
 end
 
+using OrbitAl.chartab
+@testset "Character Tables" begin
+    sym(n) = PermGp([Perm(n, [[1, 2]]), Perm(n, [collect(1:n)])], Perm(n, Vector{Int}[]))
+    groups = [sym(n) for n in 2:6]
+    push!(groups, PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[])))
+    push!(groups, PermGp([Perm(7, [collect(1:7)])], Perm(7, Vector{Int}[])))
+    push!(groups, PermGp(OrbitAl.permgroups.m11, Perm(11, Vector{Int}[])))
+    for G in groups
+        t = charTable(G)
+        X, h = t.irrs, t.lens
+        N, r = sum(h), length(h)
+        @test N == size(G)
+        @test isidentity(t.reps[1]) && all(X[1, :] .== 1)
+        @test sum(Int(X[i, 1])^2 for i in 1:r) == N
+        @test issorted(Int.(X[:, 1]))
+        # both orthogonality relations, exactly
+        @test all(sum(h[k] * X[i, k] * conj(X[j, k]) for k in 1:r) == (i == j ? N : 0)
+                  for i in 1:r, j in 1:r)
+        @test all(sum(X[i, k] * conj(X[i, l]) for i in 1:r) == (k == l ? N ÷ h[k] : 0)
+                  for k in 1:r, l in 1:r)
+    end
+
+    # the degrees of S6 and M11
+    @test sort(Int.(charTable(sym(6)).irrs[:, 1])) == [1, 1, 5, 5, 5, 5, 9, 9, 10, 10, 16]
+    t = charTable(groups[end])
+    @test Int.(t.irrs[:, 1]) == [1, 10, 10, 10, 11, 16, 16, 44, 45, 55]
+    @test sort(t.ords) == [1, 2, 3, 4, 5, 6, 8, 8, 11, 11]
+end
+
 @testset "MeatAxe" begin
     # left null spaces: d A = 0, one vector for each row that is not new,
     # and rank A = rank A^T

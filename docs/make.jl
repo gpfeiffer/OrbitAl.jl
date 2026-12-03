@@ -7,6 +7,7 @@ using OrbitAl.coset
 using OrbitAl.involution
 using OrbitAl.modn
 using OrbitAl.cyclotomics
+using OrbitAl.chartab
 using OrbitAl.sparsevec
 using OrbitAl.unionfind
 using OrbitAl.hecke
@@ -18,7 +19,7 @@ using OrbitAl.vectorenum
 makedocs(
     sitename = "OrbitAl.jl",
     modules = [OrbitAl, OrbitAl.coxeter, OrbitAl.simsgroup, OrbitAl.syt, OrbitAl.coset, OrbitAl.involution,
-               OrbitAl.modn, OrbitAl.cyclotomics, OrbitAl.sparsevec, OrbitAl.unionfind, OrbitAl.hecke, OrbitAl.streets, OrbitAl.palg, OrbitAl.linear, OrbitAl.enumerator, OrbitAl.vectorenum],
+               OrbitAl.modn, OrbitAl.cyclotomics, OrbitAl.chartab, OrbitAl.sparsevec, OrbitAl.unionfind, OrbitAl.hecke, OrbitAl.streets, OrbitAl.palg, OrbitAl.linear, OrbitAl.enumerator, OrbitAl.vectorenum],
     checkdocs = :none,
     doctest = true,
     format = Documenter.HTML(),
@@ -36,6 +37,7 @@ makedocs(
             "Involutions" => "involution.md",
             "Modular Arithmetic" => "modn.md",
             "Cyclotomic Numbers" => "cyclotomics.md",
+            "Character Tables" => "chartab.md",
             "Sparse Vectors" => "sparsevec.md",
             "Union-Find" => "unionfind.md",
             "Hecke Algebras" => "hecke.md",
