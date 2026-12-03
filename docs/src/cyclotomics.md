@@ -14,9 +14,17 @@ and ``i = aq + b(n/q)``, ``b`` is not in
 * ``[q/2 \,..\, q-1] \bmod q``, if ``p = 2``,
 * ``[-(q/p-1)/2 \,..\, (q/p-1)/2] \bmod q``, if ``p`` is odd.
 
-A root outside the basis is rewritten without polynomial arithmetic, by
-``E(n)^k = -E(n)^{k+n/2}`` for ``p = 2``, and
-``E(n)^k = -\sum_{j=1}^{p-1} E(n)^{k + jn/p}`` for odd ``p``.
+Writing a cyclotomic in this basis is a **linear Union-Find** (see
+[Union-Find](unionfind.md)).  The roots are the positions, and the relations
+``\sum_{j=0}^{p-1} E(n)^{i + jn/p} = 0``, one for each prime ``p`` dividing
+``n`` and each coset of ``\langle n/p \rangle`` in ``\mathbb{Z}/n``, are
+solved for the roots outside the basis, which become inactive.  A root
+``E(n)^k`` outside the basis because of ``p`` has the parent
+``E(n)^k = -\sum_{j=1}^{p-1} E(n)^{k + jn/p}``, whose roots are in the
+basis as far as ``p`` is concerned and, for every other prime, exactly where
+``E(n)^k`` is.  So each step of `find` removes a prime, `find` stops in any
+order, all pivots are ``-1``, and the parents need not be stored: they are
+computed, without polynomial arithmetic.
 
 Each cyclotomic is then kept in the smallest field ``\mathbb{Q}(E(n))``
 that contains it; that ``n`` is its [`conductor`](@ref

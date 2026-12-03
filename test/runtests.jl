@@ -723,6 +723,42 @@ using OrbitAl.cyclotomics
     @test_throws DivideError inv(zero(E(3)))
 end
 
+##  the parent table of the Zumbroich basis, computed: position k+1 is E(n)^k,
+##  inactive iff it is dead for some prime, with the parent of the first one
+struct ZumbroichParent <: AbstractDict{Int, SparseVec{Int}}
+    n::Int
+end
+deadprime(z::ZumbroichParent, k) = findfirst(((p, q, w),) -> OrbitAl.cyclotomics.isdead(k, p, q, w),
+                                             OrbitAl.cyclotomics.pqw(z.n))
+Base.haskey(z::ZumbroichParent, i::Int) = !isnothing(deadprime(z, i - 1))
+function Base.getindex(z::ZumbroichParent, i::Int)
+    p = OrbitAl.cyclotomics.pqw(z.n)[deadprime(z, i - 1)][1]
+    ls = sort(collect(OrbitAl.cyclotomics.parent(z.n, i - 1, p)))
+    return SparseVec(ls .+ 1, fill(-1, p - 1))
+end
+
+@testset "Cyclotomic Numbers: linear Union-Find" begin
+    C = OrbitAl.cyclotomics
+    for n in 1:200
+        z = ZumbroichParent(n)
+        # the active positions are the Zumbroich basis
+        @test [k for k in 0:n-1 if !haskey(z, k + 1)] == zumbroichBase(n)
+        # findroot is find on one root, find! is find on a dense vector
+        @test all(0:n-1) do k
+            v = OrbitAl.unionfind.find(z, SparseVec([k + 1], [1]))
+            pos, ls = C.findroot(n, k)
+            v.poss .- 1 == ls && all(==(pos ? 1 : -1), v.vals)
+        end
+        x = [mod(7k^2 + 3k, 11) - 5 for k in 0:n-1]
+        v = OrbitAl.unionfind.find(z, SparseVec(x))
+        @test C.find!(copy(x), n) == [v[i] for i in 1:n]
+    end
+    # inverses that overflow Rational{Int} are redone over Rational{BigInt}
+    x = E(3) + 2E(25)^2 - Cyc(1//3) * E(75)^7 + 1
+    @test x * inv(x) == 1
+    @test eltype(inv(x).cofs) == Rational{BigInt}
+end
+
 using OrbitAl.chartab
 @testset "Character Tables" begin
     sym(n) = PermGp([Perm(n, [[1, 2]]), Perm(n, [collect(1:n)])], Perm(n, Vector{Int}[]))

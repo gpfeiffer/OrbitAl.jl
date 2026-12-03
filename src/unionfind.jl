@@ -99,18 +99,23 @@ right for fields; coefficient types with non-units add their own method.
 isunit(c) = !iszero(c)
 
 ##  the index k of the last inactive position v.poss[k] of v, or 0
-lastDead(parent::Dict, v::SparseVec) =
+lastDead(parent::AbstractDict, v::SparseVec) =
     something(findlast(i -> haskey(parent, i), v.poss), 0)
 
 """
-    find(parent::Dict, v::SparseVec)
+    find(parent::AbstractDict, v::SparseVec)
 
 The canonical form of `v` modulo the relations in `parent`: the unique vector
 in `v + U` that involves active positions only, where `U` is the subspace
 (or submodule) spanned by the relations, provided that `unite!` could solve
 each of them.
+
+`find` uses only `haskey(parent, i)` (is position `i` inactive?) and
+`parent[i]`, so `parent` can be any `AbstractDict`, also one that computes
+its entries instead of storing them: the Zumbroich basis of
+[cyclotomics](@ref OrbitAl.cyclotomics.zumbroichBase) is such a table.
 """
-function find(parent::Dict, v::SparseVec)
+function find(parent::AbstractDict, v::SparseVec)
     while (k = lastDead(parent, v)) > 0
         i, c = v.poss[k], v.vals[k]
         v = drop(v, i) + c * parent[i]             # replace e_i by parent[i]

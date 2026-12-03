@@ -6,29 +6,50 @@
 #C  Cyclotomic numbers in the Zumbroich basis, after GAP's src/cyclotom.c
 #C  (Martin Schönert) and lib/fldabnum.gi (ZumbroichBase)
 ##
-##  A cyclotomic is a Q-linear combination of roots of unity E(n)^i.  The
-##  roots E(n)^i, 0 <= i < n, span Q(E(n)), of dimension phi(n), so they are
-##  dependent.  The Zumbroich basis takes the E(n)^i such that for every
-##  prime p | n, with q the p-part of n, the residue b of i in
+##  A cyclotomic is a Q-linear combination of roots of unity E(n)^k.  The n
+##  roots E(n)^k, 0 <= k < n, span Q(E(n)), of dimension phi(n), subject to
+##  the relations
 ##
-##      i = a q + b (n/q),   a mod n/q,  b mod q        (CRT, gcd(q, n/q) = 1)
+##      E(n)^i + E(n)^(i + n/p) + ... + E(n)^(i + (p-1) n/p) = 0,
 ##
-##  is NOT in the "bad" set
+##  one for each prime p | n and each coset of <n/p> in Z/n (as 1 + E(p) +
+##  ... + E(p)^(p-1) = 0).  Writing a cyclotomic in a basis is a linear
+##  Union-Find (see unionfind.jl): the roots are the positions, each relation
+##  is solved for one of its positions, which becomes inactive, with the rest
+##  of the relation as its parent, and `find` replaces inactive positions by
+##  their parents until only active ones are left: a basis.
+##
+##  The Zumbroich basis is the choice of active positions: E(n)^k such that,
+##  for every prime p | n, with q the p-part of n, the coordinate b of k in
+##
+##      k = a q + b (n/q),   a mod n/q,  b mod q        (CRT, gcd(q, n/q) = 1)
+##
+##  is not in the "dead" set
 ##
 ##      B_2 = [q/2 .. q-1],         p = 2,
 ##      B_p = [-(q/p-1)/2 .. (q/p-1)/2]  mod q,   p odd.
 ##
-##  These are phi(n) roots, an integral basis, and the bad roots can be
-##  rewritten into good ones without polynomial arithmetic, by
+##  For a dead position k, and any prime p it is dead for, the relation
+##  through k can be solved for E(n)^k: its parent is
 ##
-##      E(n)^k = -E(n)^(k + n/2)                                (p = 2)
-##      E(n)^k = -sum_{j=1}^{p-1} E(n)^(k + j n/p)             (p odd)
+##      E(n)^k = -sum_{j=1}^{p-1} E(n)^(k + j n/p),
 ##
-##  `toBase!`, one prime after the other, 2 first (the terms these create are
-##  good for p, and good for the earlier primes too).  A cyclotomic is then
-##  kept in the smallest field Q(E(n)) that contains it, `reduce!`, so its
-##  representation (n, exponents, coefficients) is unique and `==` is
-##  structural.  The conductor n is never 2 mod 4.
+##  and these positions are active for p, and active or dead for every other
+##  prime p' exactly as k is, since n/p = 0 mod q' leaves b' unchanged.  So
+##  each step of `find` drops a prime from the dead primes of a position:
+##  `find` stops, in any order, and with the pivots all -1, it works over Z,
+##  and no relation is ever combined with another (no `unite!`, no
+##  `echelon!`).  The parents are not stored: `isdead` and `parent` compute
+##  them.  `findroot` is `find` on one root, fully path-compressed: the sum
+##  over all dead primes at once, as Jean Michel's `Elist` in
+##  CyclotomicNumbers.jl, and remembered.  `find!` is `find` on a dense
+##  vector, prime by prime, as GAP's `ConvertToBase`.
+##
+##  A cyclotomic is kept in the smallest field Q(E(n)) that contains it,
+##  `lower`, so its representation (n, exponents, coefficients) is unique and
+##  `==` is structural.  The conductor n is never 2 mod 4.  `collapse` runs a
+##  parent step backwards: a parent with a constant coefficient is replaced by
+##  the dead root it stands for, which lies in a smaller field.
 ##
 ##  Reference: M. Zumbroich, Grundlagen der Kreisteilungskörper und deren
 ##  Implementation in CAS, Diplomarbeit, RWTH Aachen, 1989.
@@ -38,6 +59,8 @@ module cyclotomics
 export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, conductor, isrational, galois, zumbroichBase, coefficients
 
 import Base: +, -, *, /, //, ^, ==, inv, zero, one, iszero, isone, conj, hash, show
+
+using ..orbits: orbitl
 
 ##  the rational numbers, as coefficients: GAP's IsRat
 const Rat = Union{Integer, Rational}
@@ -184,20 +207,28 @@ function primePowers(n)
     return pq
 end
 
-##  is E(n)^k not in the basis because of the prime p with p-part q?
-##  w = (n/q)^-1 mod q turns k mod q into the CRT coordinate b
-function isbad(k, p, q, w)
+##  the primes of n, with their p-parts q and w = (n/q)^-1 mod q, which turns
+##  k mod q into the CRT coordinate b; remembered
+const PQW = Dict{Int, Vector{NTuple{3, Int}}}()
+pqw(n) = get!(() -> [(p, q, invmod(n ÷ q, q)) for (p, q) in primePowers(n)], PQW, n)
+
+##  is the position E(n)^k dead for the prime p with p-part q?
+function isdead(k, p, q, w)
     b = mod(k * w, q)
     p == 2 && return b >= q ÷ 2
     h = (q ÷ p - 1) ÷ 2
     return b <= h || b >= q - h
 end
 
+##  the parent of the position k, dead for p: E(n)^k = -sum of these roots
+parent(n, k, p) = (mod(k + j * (n ÷ p), n) for j in 1:p-1)
+
 """
     zumbroichBase(n)
 
 The exponents `i` in `0:n-1` for which `E(n)^i` is in the Zumbroich basis
-of ``\\mathbb{Q}(E(n))``: those such that, for each prime `p` dividing `n`,
+of ``\\mathbb{Q}(E(n))``, the active positions of the linear Union-Find that
+writes a cyclotomic in this basis: those such that, for each prime `p` dividing `n`,
 with `q` the `p`-part of `n` and ``i = aq + b(n/q)``, `b` mod `q` is not in
 ``[q/2 .. q-1]`` if `p = 2`, and not in ``[-(q/p-1)/2 .. (q/p-1)/2]`` if
 `p` is odd.  There are ``\\varphi(n)`` of them, as in GAP's
@@ -223,8 +254,8 @@ julia> length(zumbroichBase(45))
 ```
 """
 function zumbroichBase(n)
-    pqw = [(p, q, invmod(n ÷ q, q)) for (p, q) in primePowers(n)]
-    return [k for k in 0:n-1 if !any(isbad(k, p, q, w) for (p, q, w) in pqw)]
+    ts = pqw(n)
+    return [k for k in 0:n-1 if !any(isdead(k, p, q, w) for (p, q, w) in ts)]
 end
 
 ##  the coefficient arithmetic, where an Int must not wrap (a Rational{Int}
@@ -238,70 +269,154 @@ mul(a, b) = a * b
 
 #############################################################################
 ##
-##  The dense buffer res[k+1] holds the coefficient of E(n)^k, for 0 <= k < n.
+##  find: write a sum of terms c E(n)^k, any k, in the Zumbroich basis.
 ##
-##  rewrite the roots that are not in the basis, prime by prime
-function toBase!(res, n)
-    for (p, q) in primePowers(n)
-        w = invmod(n ÷ q, q)
+##  `find` on the root E(n)^k, as (sign, active positions): with the parent
+##  steps for all its dead primes p_1, ..., p_r at once, E(n)^k is (-1)^r
+##  times the sum of E(n)^(k + j_1 n/p_1 + ... + j_r n/p_r), 1 <= j_i < p_i.
+##  The fully compressed path, remembered.
+const FOUND = Dict{Tuple{Int, Int}, Tuple{Bool, Vector{Int}}}()
+function findroot(n, k)
+    get!(FOUND, (n, k)) do
+        exps, pos = [k], true
+        for (p, q, w) in pqw(n)
+            isdead(k, p, q, w) || continue
+            exps = [l for e in exps for l in parent(n, e, p)]
+            pos = !pos
+        end
+        return pos, sort!(exps)
+    end
+end
+
+##  `find` on the dense vector acc over the positions 0:n-1, in place: prime
+##  by prime, each dead position is replaced by its parent, whose positions
+##  are active for p and so are not visited again
+function find!(acc, n)
+    for (p, q, w) in pqw(n)
         for k in 0:n-1
-            c = res[k+1]
-            (iszero(c) || !isbad(k, p, q, w)) && continue
-            res[k+1] = zero(c)
-            for j in 1:p-1   # E(n)^k = -sum E(n)^(k+jn/p)
-                l = mod(k + j * (n ÷ p), n)
-                res[l+1] = sub(res[l+1], c)
+            c = acc[k+1]
+            (iszero(c) || !isdead(k, p, q, w)) && continue
+            acc[k+1] = zero(c)
+            for l in parent(n, k, p)
+                acc[l+1] = sub(acc[l+1], c)
             end
         end
     end
-    return res
+    return acc
 end
 
-##  the cyclotomic in res, in the basis of Q(E(n)), in its smallest field
-function reduce!(res, n)
+##  the dense vector of the sum of the terms (k, c), found: add them up first,
+##  then find, so that each dead position is replaced once
+function dense(::Type{T}, n, terms) where T
+    acc = zeros(T, n)
+    for (k, c) in terms
+        acc[k+1] = add(acc[k+1], c)
+    end
+    return find!(acc, n)
+end
+
+##  the sum of the terms (k, c), at most len of them (a hint), found and in
+##  its smallest field.  Many terms: on a dense vector; few: root by root.
+function cyclotomic(::Type{T}, n, terms, len) where T
+    if 4len >= n
+        acc = dense(T, n, terms)
+        nz = findall(!iszero, acc)
+        return lower(n, nz .- 1, acc[nz])
+    end
+    exps, cofs = Int[], T[]
+    for (k, c) in terms
+        pos, ls = findroot(n, k)
+        for l in ls
+            push!(exps, l)
+            push!(cofs, pos ? c : sub(zero(c), c))
+        end
+    end
+    return lower(n, merge(exps, cofs)...)
+end
+
+##  sort by exponent, add the coefficients of equal exponents, drop zeros
+function merge(exps, cofs)
+    ts = sort!(collect(zip(exps, cofs)); by = first)
+    es, cs = Int[], eltype(cofs)[]
+    for (e, c) in ts
+        if !isempty(es) && es[end] == e
+            cs[end] = add(cs[end], c)
+        else
+            !isempty(cs) && iszero(cs[end]) && (pop!(es); pop!(cs))
+            push!(es, e); push!(cs, c)
+        end
+    end
+    !isempty(cs) && iszero(cs[end]) && (pop!(es); pop!(cs))
+    return es, cs
+end
+
+##  the sum of two sorted term lists, by a linear merge, without zeros
+function merge2(::Type{T}, xe, xc, ye, yc) where T
+    es = Vector{Int}(undef, length(xe) + length(ye))
+    cs = Vector{T}(undef, length(es))
+    i = j = k = 0
+    while i < length(xe) || j < length(ye)
+        if j == length(ye) || (i < length(xe) && xe[i+1] < ye[j+1])
+            i += 1; e, c = xe[i], T(xc[i])
+        elseif i == length(xe) || ye[j+1] < xe[i+1]
+            j += 1; e, c = ye[j], T(yc[j])
+        else
+            i += 1; j += 1; e, c = xe[i], add(T(xc[i]), T(yc[j]))
+            iszero(c) && continue
+        end
+        k += 1; es[k] = e; cs[k] = c
+    end
+    return resize!(es, k), resize!(cs, k)
+end
+
+##  the cyclotomic sum c E(n)^e over the sorted basis exponents e and nonzero
+##  coefficients c, in its smallest field
+function lower(n, exps, cofs)
     # all exponents divisible by g: E(n)^(g i) = E(n/g)^i.  This is the only
     # way out for a prime whose square divides n, and for 2.
-    g = n
-    for k in 1:n-1
-        iszero(res[k+1]) || (g = gcd(g, k))
-    end
+    g = foldl(gcd, exps; init = n)
     if g > 1
-        res, n = res[1:g:end], n ÷ g
+        exps, n = exps .÷ g, n ÷ g
     end
 
-    # an odd prime p with p^2 not dividing n: if the coefficients are constant
-    # on each class {i + j n/p : j = 1..p-1}, i = 0 mod p, then the class sums
-    # to -E(n)^i, which is E(n/p)^(i/p): the inverse of toBase!
-    for (p, q) in primePowers(n)
-        p > 2 && q == p && collapsible(res, n, p) || continue
-        res, n = collapse(res, n, p), n ÷ p
+    # an odd prime p with p^2 not dividing n: if the terms are parents of
+    # dead roots, with constant coefficients, collapse them to those roots
+    for (p, q, _) in pqw(n)
+        p > 2 && q == p && length(exps) % (p - 1) == 0 || continue
+        c = collapse(n, p, exps, cofs)
+        isnothing(c) && continue
+        (exps, cofs), n = c, n ÷ p
     end
-
-    nz = findall(!iszero, res)
-    return Cyc(n, nz .- 1, res[nz])
+    return Cyc(n, exps, cofs)
 end
 
-##  are the coefficients constant on the classes {i + j n/p : j = 1..p-1}?
-function collapsible(res, n, p)
-    count(!iszero, res) % (p - 1) == 0 || return false     # terms come in classes
+##  `collapse` runs a parent step backwards.  For p with p^2 not dividing n, a
+##  position i = 0 mod p is dead for p (b = 0), with parent the class
+##  {i + j m : j = 1..p-1}, m = n/p, of active positions.  The class of an
+##  active position e is its residue r mod m, and its dead root is
+##  i = r + m s0, s0 = -r m^-1 mod p.  If the terms are whole classes with
+##  constant coefficients c, each class is replaced by -c E(n)^i =
+##  -c E(m)^(i/p).  Each class is checked at its smallest member, by binary
+##  search.  Nothing if the terms are not whole classes.
+function collapse(n, p, exps, cofs)
     m = n ÷ p
-    for i in 0:p:n-1, j in 2:p-1
-        res[mod(i + j*m, n)+1] == res[mod(i + m, n)+1] || return false
+    u = invmod(m, p)
+    es, cs = Int[], eltype(cofs)[]
+    for (i, e) in enumerate(exps)
+        r, c = mod(e, m), cofs[i]
+        s0 = mod(-r * u, p)
+        e == (s0 == 0 ? r + m : r) || continue          # not the smallest member
+        for s in 0:p-1
+            (s == s0 || r + m * s == e) && continue
+            j = searchsortedfirst(exps, r + m * s)
+            j <= length(exps) && exps[j] == r + m * s && cofs[j] == c || return nothing
+        end
+        push!(es, (r + m * s0) ÷ p)
+        push!(cs, sub(zero(c), c))
     end
-    return true
-end
-
-##  each class sums to -E(n)^i = -E(n/p)^(i/p)
-collapse(res, n, p) = [-res[mod(p*i + n ÷ p, n)+1] for i in 0:n÷p-1]
-
-##  a dense buffer for Q(E(n)), with x embedded via E(m)^i = E(n)^(i n/m)
-function buffer(T, n, x::Cyc)
-    res = zeros(T, n)
-    f = n ÷ x.n
-    for (e, c) in zip(x.exps, x.cofs)
-        res[e*f+1] = add(res[e*f+1], c)
-    end
-    return res
+    length(es) * (p - 1) == length(exps) || return nothing
+    perm = sortperm(es)
+    return es[perm], cs[perm]
 end
 
 #############################################################################
@@ -333,19 +448,17 @@ julia> E(5) + E(5)^2 + E(5)^3 + E(5)^4
 """
 function E(n::Int)
     n >= 1 || throw(ArgumentError("E(n) needs n >= 1"))
-    res = zeros(Int, n); res[mod(1, n)+1] = 1
-    return reduce!(toBase!(res, n), n)
+    return cyclotomic(Int, n, ((mod(1, n), 1),), 1)
 end
 
 function +(x::Cyc, y::Cyc)
     T = promote_type(eltype(x.cofs), eltype(y.cofs))
+    x.n == y.n && return lower(x.n, merge2(T, x.exps, x.cofs, y.exps, y.cofs)...)
     n = lcm(x.n, y.n)
-    res = buffer(T, n, x)
-    f = n ÷ y.n
-    for (e, c) in zip(y.exps, y.cofs)
-        res[e*f+1] = add(res[e*f+1], c)
-    end
-    return reduce!(toBase!(res, n), n)
+    fx, fy = n ÷ x.n, n ÷ y.n
+    terms = Iterators.flatten((((e * fx, T(c)) for (e, c) in zip(x.exps, x.cofs)),
+                               ((e * fy, T(c)) for (e, c) in zip(y.exps, y.cofs))))
+    return cyclotomic(T, n, terms, length(x.exps) + length(y.exps))
 end
 
 -(x::Cyc) = Cyc(x.n, x.exps, [sub(zero(c), c) for c in x.cofs])
@@ -356,12 +469,9 @@ function *(x::Cyc, y::Cyc)
     (x.n == 1 || y.n == 1) && return scale(x.n == 1 ? x : y, x.n == 1 ? y : x)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
-    res = zeros(T, n)
-    for (e, c) in zip(x.exps, x.cofs), (f, d) in zip(y.exps, y.cofs)
-        k = mod(e * fx + f * fy, n)
-        res[k+1] = add(res[k+1], mul(T(c), T(d)))
-    end
-    return reduce!(toBase!(res, n), n)
+    terms = ((mod(e * fx + f * fy, n), mul(T(c), T(d)))
+             for (e, c) in zip(x.exps, x.cofs) for (f, d) in zip(y.exps, y.cofs))
+    return cyclotomic(T, n, terms, length(x.exps) * length(y.exps))
 end
 
 ##  r x for a rational r = Cyc(1, ...)
@@ -397,11 +507,8 @@ true
 """
 function galois(x::Cyc, k::Int)
     x.n == 1 && return x
-    res = zeros(eltype(x.cofs), x.n)
-    for (e, c) in zip(x.exps, x.cofs)
-        res[mod(e * k, x.n)+1] = add(res[mod(e * k, x.n)+1], c)
-    end
-    return reduce!(toBase!(res, x.n), x.n)
+    terms = ((mod(e * k, x.n), c) for (e, c) in zip(x.exps, x.cofs))
+    return cyclotomic(eltype(x.cofs), x.n, terms, length(x.exps))
 end
 
 conj(x::Cyc) = galois(x, -1)
@@ -410,9 +517,12 @@ conj(x::Cyc) = galois(x, -1)
     inv(x::Cyc)
 
 The inverse of `x`: the product `prd` of the distinct Galois conjugates of
-`x` other than `x`, over the rational `x * prd`.  It is computed over
-`Rational{BigInt}`, since the norm of a small cyclotomic integer already
-overflows `Int64`.
+`x` other than `x`, over the rational `x * prd`.  The conjugates are the
+orbit of `x` under the Galois group, by `orbitl` with generators of the unit
+group mod the conductor.  The norm of a small
+cyclotomic integer can overflow `Int64`, so the result has coefficients in
+`Rational{BigInt}`; it is computed over `Rational{Int}` first, and over
+`Rational{BigInt}` only if that overflows.
 
 # Examples
 ```jldoctest
@@ -428,12 +538,43 @@ julia> inv(E(7) + E(7)^2 + E(7)^4)
 function inv(x::Cyc)
     iszero(x) && throw(DivideError())
     x.n == 1 && return Cyc(1 // x.cofs[1])
-    x = Cyc{Rational{BigInt}}(x)                    # the norm grows fast
-    others = filter(!=(x), unique([galois(x, k) for k in 2:x.n-1 if gcd(k, x.n) == 1]))
+    if !(eltype(x.cofs) <: Union{BigInt, Rational{BigInt}})
+        try
+            return Cyc{Rational{BigInt}}(invconj(Cyc{Rational{Int}}(x)))
+        catch e
+            e isa OverflowError || rethrow()
+        end
+    end
+    return invconj(Cyc{Rational{BigInt}}(x))       # the norm grows fast
+end
+
+function invconj(x::Cyc)
+    others = orbitl(unitGens(x.n), x, galois)[2:end]   # the conjugates, x first
     prd = foldl(*, others; init = one(x))
     nrm = x * prd                                   # the norm of x over Q
     nrm.n == 1 || error("not rational: $nrm")
     return scale(Cyc(1 // nrm.cofs[1]), prd)
+end
+
+##  generators of the unit group (Z/n)^*, the Galois group of Q(E(n)): for
+##  each prime power q exactly dividing n, generators of (Z/q)^*, lifted to
+##  units = 1 mod n/q: a primitive root for odd q (one mod p that stays
+##  primitive mod p^2), -1 for q = 4, and -1 and 5 for q = 8, 16, ...
+function unitGens(n)
+    gens = Int[]
+    for (p, q) in primePowers(n)
+        lift(g) = mod(1 + (n ÷ q) * mod((g - 1) * invmod(n ÷ q, q), q), n)
+        if p == 2
+            q >= 4 && push!(gens, lift(q - 1))
+            q >= 8 && push!(gens, lift(5))
+        else
+            g = first(g for g in 2:p
+                      if all(powermod(g, (p - 1) ÷ r, p) != 1 for (r, _) in primePowers(p - 1)))
+            q > p && powermod(g, p - 1, p^2) == 1 && (g += p)
+            push!(gens, lift(g))
+        end
+    end
+    return gens
 end
 
 /(x::Cyc, y::Cyc) = x * inv(y)
@@ -481,11 +622,7 @@ function atlas(name, n::Integer, k::Int)
     n >= 1 && mod(n, k) == 1 ||
         throw(ArgumentError("$name(n) needs n >= 1 with n = 1 mod $k, not $n"))
     n == 1 && return Cyc(0)
-    res = zeros(Int, n)
-    for j in 1:n-1
-        res[powermod(j, k, n)+1] += 1
-    end
-    x = reduce!(toBase!(res, n), n)
+    x = cyclotomic(Int, n, ((powermod(j, k, n), 1) for j in 1:n-1), n)
     all(c -> mod(c, k) == 0, x.cofs) ||
         throw(ArgumentError("$name($n): the sum divided by $k is not a cyclotomic integer"))
     return Cyc(x.n, x.exps, x.cofs .÷ k)
@@ -642,7 +779,8 @@ julia> coefficients(Cyc(1), 3)
 """
 function coefficients(x::Cyc, n::Int)
     n % x.n == 0 || throw(ArgumentError("$(x.n) does not divide $n"))
-    return toBase!(buffer(eltype(x.cofs), n, x), n)
+    f = n ÷ x.n
+    return dense(eltype(x.cofs), n, ((e * f, c) for (e, c) in zip(x.exps, x.cofs)))
 end
 
 ##  as GAP prints it
