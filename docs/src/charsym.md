@@ -23,6 +23,16 @@ all partitions of ``m ≤ n``, and the columns are built as the partitions
 are, by adding a largest part.  The result is a
 [`CharTable`](@ref OrbitAl.chartab.CharTable), labelled by partitions.
 
+[`charTableAlternating`](@ref) derives the table of the alternating group
+``A_n`` from that of ``S_n``.  A class of even permutations splits in ``A_n``
+exactly when its parts are distinct and odd.  Of two associated partitions
+``α ≠ α'`` the characters restrict to the same irreducible character; for a
+self-associated ``α`` the restriction splits into ``χ^{α±}``, with half the
+values of ``χ^α`` except on the two classes labelled by the diagonal hook
+lengths ``h`` of ``α``, where they are ``-ε b_N`` and ``ε (1 + b_N)``, with
+``ε = χ^α(h)``, ``N = \prod h_i`` and the ATLAS irrationality ``b_N``
+(James and Kerber, 2.5.13).
+
 G. Pfeiffer, Character tables of Weyl groups in GAP, *Bayreuther Math.
 Schr.* **47** (1994) 165–222.
 
@@ -30,4 +40,5 @@ Schr.* **47** (1994) 165–222.
 OrbitAl.charsym.betaSet
 OrbitAl.charsym.charValue
 OrbitAl.charsym.charTableSymmetric
+OrbitAl.charsym.charTableAlternating
 ```

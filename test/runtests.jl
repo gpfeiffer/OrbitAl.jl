@@ -867,6 +867,25 @@ end
     end
     @test charValue([3, 1, 1], [5]) == 1 && charValue([3, 1, 1], [3, 1, 1]) == 0
     @test length(charTableSymmetric(12).lens) == 77
+
+    # alternating groups: against Dixon, classes matched by conjugacy in the group
+    import OrbitAl.permgroup: elementClasses
+    for n in 3:7
+        t = charTableAlternating(n)
+        N, r, X = factorial(n) ÷ 2, length(t.lens), t.irrs
+        @test sum(t.lens) == N && size(X) == (r, r) && all(isone, X[1, :])
+        @test all(sum(t.lens[k] * X[i, k] * conj(X[j, k]) for k in 1:r) == Cyc{Int}(i == j ? N : 0) for i in 1:r, j in 1:r)
+        d = charTable(t.group)
+        _, class = elementClasses(t.group)
+        col = [findfirst(z -> class[z] == class[x], d.reps) for x in t.reps]
+        @test allunique(col) && t.lens == d.lens[col] && t.ords == d.ords[col]
+        @test Set(eachrow(X)) == Set(eachrow(d.irrs[:, col]))
+    end
+    # A5 as GAP's CharacterTable("Alternating", 5), + and - included
+    t = charTableAlternating(5)
+    @test t.classnames == ["11111", "221", "311", "5+", "5-"] && t.charnames == ["5", "41", "32", "311+", "311-"]
+    @test t.irrs[4, 4:5] == [-E(5) - E(5)^4, -E(5)^2 - E(5)^3] && t.irrs[5, 4:5] == [-E(5)^2 - E(5)^3, -E(5) - E(5)^4]
+    @test length(charTableAlternating(12).lens) == 43
 end
 
 @testset "MeatAxe" begin
