@@ -104,6 +104,7 @@ end
 Cyc(x::Rat) = iszero(x) ? Cyc(1, Int[], typeof(x)[]) : Cyc(1, [0], [x])
 Cyc{T}(x::Rat) where T = Cyc(T(x))
 Cyc{T}(x::Cyc) where T = Cyc(x.n, x.exps, T.(x.cofs))
+Cyc{T}(x::Cyc{T}) where T = x
 
 """
     conductor(x::Cyc)
@@ -274,19 +275,23 @@ mul(a, b) = a * b
 ##  `find` on the root E(n)^k, as (sign, active positions): with the parent
 ##  steps for all its dead primes p_1, ..., p_r at once, E(n)^k is (-1)^r
 ##  times the sum of E(n)^(k + j_1 n/p_1 + ... + j_r n/p_r), 1 <= j_i < p_i.
-##  The fully compressed path, remembered.
-const FOUND = Dict{Tuple{Int, Int}, Tuple{Bool, Vector{Int}}}()
-function findroot(n, k)
-    get!(FOUND, (n, k)) do
-        exps, pos = [k], true
-        for (p, q, w) in pqw(n)
-            isdead(k, p, q, w) || continue
-            exps = [l for e in exps for l in parent(n, e, p)]
-            pos = !pos
-        end
-        return pos, sort!(exps)
+##  The fully compressed path, remembered in a table per n (found(n)), so
+##  that a sum or product looks up its field once.
+const FOUND = Dict{Int, Vector{Tuple{Bool, Vector{Int}}}}()
+const NOTYET = (true, Int[])            # no root finds to the empty sum
+found(n) = get!(() -> fill(NOTYET, n), FOUND, n)
+function findroot(tbl, n, k)
+    r = tbl[k+1]
+    isempty(r[2]) || return r
+    exps, pos = [k], true
+    for (p, q, w) in pqw(n)
+        isdead(k, p, q, w) || continue
+        exps = [l for e in exps for l in parent(n, e, p)]
+        pos = !pos
     end
+    return tbl[k+1] = (pos, sort!(exps))
 end
+findroot(n, k) = findroot(found(n), n, k)
 
 ##  `find` on the dense vector acc over the positions 0:n-1, in place: prime
 ##  by prime, each dead position is replaced by its parent, whose positions
@@ -318,37 +323,54 @@ end
 ##  the sum of the terms (k, c), at most len of them (a hint), found and in
 ##  its smallest field.  Many terms: on a dense vector; few: root by root.
 function cyclotomic(::Type{T}, n, terms, len) where T
-    if 4len >= n
-        acc = dense(T, n, terms)
-        nz = findall(!iszero, acc)
-        return lower(n, nz .- 1, acc[nz])
-    end
-    exps, cofs = Int[], T[]
+    4len >= n && return fromdense!(dense(T, n, terms), n)
+    tbl, ts = found(n), Tuple{Int, T}[]
     for (k, c) in terms
-        pos, ls = findroot(n, k)
-        for l in ls
-            push!(exps, l)
-            push!(cofs, pos ? c : sub(zero(c), c))
-        end
+        addroot!(ts, tbl, n, k, c)
     end
-    return lower(n, merge(exps, cofs)...)
+    return lower(n, compact!(ts)...)
 end
 
-##  sort by exponent, add the coefficients of equal exponents, drop zeros
-function merge(exps, cofs)
-    ts = sort!(collect(zip(exps, cofs)); by = first)
-    es, cs = Int[], eltype(cofs)[]
+##  the nonzero entries of the dense vector acc, found, in the smallest field
+function fromdense!(acc, n)
+    find!(acc, n)
+    es = Vector{Int}(undef, count(!iszero, acc))
+    cs = Vector{eltype(acc)}(undef, length(es))
+    j = 0
+    for i in 1:n
+        iszero(acc[i]) && continue
+        j += 1; es[j] = i - 1; cs[j] = acc[i]
+    end
+    return lower(n, es, cs)
+end
+
+##  push the terms of c E(n)^k, found, to the term list ts
+function addroot!(ts, tbl, n, k, c)
+    pos, ls = findroot(tbl, n, k)
+    d = pos ? c : sub(zero(c), c)
+    for l in ls
+        push!(ts, (l, d))
+    end
+end
+
+##  sort the term list by exponent, add the coefficients of equal exponents,
+##  drop zeros: the sorted exponents and coefficients
+function compact!(ts::Vector{Tuple{Int, T}}) where T
+    sort!(ts; by = first)
+    es, cs = Vector{Int}(undef, length(ts)), Vector{T}(undef, length(ts))
+    k = 0
     for (e, c) in ts
-        if !isempty(es) && es[end] == e
-            cs[end] = add(cs[end], c)
+        if k > 0 && es[k] == e
+            cs[k] = add(cs[k], c)
         else
-            !isempty(cs) && iszero(cs[end]) && (pop!(es); pop!(cs))
-            push!(es, e); push!(cs, c)
+            k > 0 && iszero(cs[k]) && (k -= 1)
+            k += 1; es[k] = e; cs[k] = c
         end
     end
-    !isempty(cs) && iszero(cs[end]) && (pop!(es); pop!(cs))
-    return es, cs
+    k > 0 && iszero(cs[k]) && (k -= 1)
+    return resize!(es, k), resize!(cs, k)
 end
+
 
 ##  the sum of two sorted term lists, by a linear merge, without zeros
 function merge2(::Type{T}, xe, xc, ye, yc) where T
@@ -401,7 +423,7 @@ end
 function collapse(n, p, exps, cofs)
     m = n ÷ p
     u = invmod(m, p)
-    es, cs = Int[], eltype(cofs)[]
+    k = 0                                               # first check, then build
     for (i, e) in enumerate(exps)
         r, c = mod(e, m), cofs[i]
         s0 = mod(-r * u, p)
@@ -411,10 +433,18 @@ function collapse(n, p, exps, cofs)
             j = searchsortedfirst(exps, r + m * s)
             j <= length(exps) && exps[j] == r + m * s && cofs[j] == c || return nothing
         end
-        push!(es, (r + m * s0) ÷ p)
-        push!(cs, sub(zero(c), c))
+        k += 1
     end
-    length(es) * (p - 1) == length(exps) || return nothing
+    k * (p - 1) == length(exps) || return nothing
+    es, cs = Vector{Int}(undef, k), similar(cofs, k)
+    k = 0
+    for (i, e) in enumerate(exps)
+        r, c = mod(e, m), cofs[i]
+        s0 = mod(-r * u, p)
+        e == (s0 == 0 ? r + m : r) || continue
+        k += 1
+        es[k], cs[k] = (r + m * s0) ÷ p, sub(zero(c), c)
+    end
     perm = sortperm(es)
     return es[perm], cs[perm]
 end
@@ -456,9 +486,16 @@ function +(x::Cyc, y::Cyc)
     x.n == y.n && return lower(x.n, merge2(T, x.exps, x.cofs, y.exps, y.cofs)...)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
-    terms = Iterators.flatten((((e * fx, T(c)) for (e, c) in zip(x.exps, x.cofs)),
-                               ((e * fy, T(c)) for (e, c) in zip(y.exps, y.cofs))))
-    return cyclotomic(T, n, terms, length(x.exps) + length(y.exps))
+    if 4 * (length(x.exps) + length(y.exps)) >= n
+        acc = zeros(T, n)
+        for (e, c) in zip(x.exps, x.cofs); acc[e*fx+1] = add(acc[e*fx+1], T(c)); end
+        for (e, c) in zip(y.exps, y.cofs); acc[e*fy+1] = add(acc[e*fy+1], T(c)); end
+        return fromdense!(acc, n)
+    end
+    tbl, ts = found(n), Tuple{Int, T}[]
+    for (e, c) in zip(x.exps, x.cofs); addroot!(ts, tbl, n, e * fx, T(c)); end
+    for (e, c) in zip(y.exps, y.cofs); addroot!(ts, tbl, n, e * fy, T(c)); end
+    return lower(n, compact!(ts)...)
 end
 
 -(x::Cyc) = Cyc(x.n, x.exps, [sub(zero(c), c) for c in x.cofs])
@@ -469,9 +506,19 @@ function *(x::Cyc, y::Cyc)
     (x.n == 1 || y.n == 1) && return scale(x.n == 1 ? x : y, x.n == 1 ? y : x)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
-    terms = ((mod(e * fx + f * fy, n), mul(T(c), T(d)))
-             for (e, c) in zip(x.exps, x.cofs) for (f, d) in zip(y.exps, y.cofs))
-    return cyclotomic(T, n, terms, length(x.exps) * length(y.exps))
+    if 4 * length(x.exps) * length(y.exps) >= n
+        acc = zeros(T, n)
+        for (e, c) in zip(x.exps, x.cofs), (f, d) in zip(y.exps, y.cofs)
+            k = mod(e * fx + f * fy, n)
+            acc[k+1] = add(acc[k+1], mul(T(c), T(d)))
+        end
+        return fromdense!(acc, n)
+    end
+    tbl, ts = found(n), Tuple{Int, T}[]
+    for (e, c) in zip(x.exps, x.cofs), (f, d) in zip(y.exps, y.cofs)
+        addroot!(ts, tbl, n, mod(e * fx + f * fy, n), mul(T(c), T(d)))
+    end
+    return lower(n, compact!(ts)...)
 end
 
 ##  r x for a rational r = Cyc(1, ...)
