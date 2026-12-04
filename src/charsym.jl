@@ -36,12 +36,12 @@
 ##  or, with the ATLAS irrationality b_N = (-1 + sqrt(e N))/2 for N = prod h,
 ##  -e b_N on the class with the same sign and e (1 + b_N) on the other.
 ##
-##  The wreath product G wr S_n of a group G with r classes (Case B there),
-##  and so the complex reflection group G(r, 1, n) = C_r wr S_n: classes and
-##  characters are labelled by the r-tuples of partitions of n, and a value
-##  chi^alpha(pi) is, for a part k of pi^t, the sum over s of phi_s(g_t) times
-##  the Murnaghan-Nakayama sum over the k-hooks of alpha^s; column by column
-##  as for S_n.
+##  The wreath product G wr S_n of a group G with r classes (Case B of the
+##  reference below), and so the complex reflection group G(r, 1, n) =
+##  C_r wr S_n: classes and characters are labelled by the r-tuples of
+##  partitions of n, and a value chi^alpha(pi) is, for a part k of pi^t, the
+##  sum over s of phi_s(g_t) times the Murnaghan-Nakayama sum over the
+##  k-hooks of alpha^s; column by column as for S_n.
 ##
 ##  Reference: G. Pfeiffer, Character tables of Weyl groups in GAP, Bayreuth.
 ##  Math. Schr. 47 (1994) 165-222: the functions `chi3`, `InductionScheme`,
@@ -106,14 +106,24 @@ charValue(alpha, pi) = mn(betaSet(alpha), pi, 1)
 
 function mn(beta, pi, i)
     i > length(pi) && return 1
-    k = pi[i]
     val = 0
-    for b in beta
-        b >= k && !insorted(b - k, beta) || continue
-        passed = count(c -> b - k < c < b, beta)
-        val += (-1)^passed * mn(sort!(replace(beta, b => b - k)), pi, i + 1)
+    for (sign, gamma) in rimHooks(beta, pi[i])
+        val += sign * mn(gamma, pi, i + 1)
     end
     return val
+end
+
+##  the rim k-hooks of a beta set: (sign, the beta set without the hook);
+##  a k-hook is a bead b with b - k free, the sign (-1)^(beads passed)
+function rimHooks(beta, k)
+    hks = Tuple{Int,Vector{Int}}[]
+    for b in beta
+        bk = b - k                       # the place the bead moves to
+        bk >= 0 && !insorted(bk, beta) || continue
+        sign = (-1)^count(c -> bk < c < b, beta)
+        push!(hks, (sign, sort!(replace(beta, b => bk))))
+    end
+    return hks
 end
 
 ##  a label: the parts written together, or with commas if one has two digits
@@ -148,15 +158,7 @@ function symmetricColumns(n, classes)
         get!(hooks, (m, k)) do
             pos = positions(m - k)
             map(parts[m+1]) do alpha
-                beta = betaSet(alpha)
-                hks = Tuple{Int,Int}[]
-                for b in beta
-                    b >= k && !insorted(b - k, beta) || continue
-                    sign = isodd(count(c -> b - k < c < b, beta)) ? -1 : 1
-                    gamma = sort!(replace(beta, b => b - k))
-                    push!(hks, (sign, pos[partitionOfBeta(gamma)]))
-                end
-                hks
+                [(sign, pos[partitionOfBeta(gamma)]) for (sign, gamma) in rimHooks(betaSet(alpha), k)]
             end
         end
     end
@@ -164,7 +166,7 @@ function symmetricColumns(n, classes)
     # the column of the class pi, from that of pi without its largest part
     cols = Dict{Vector{Int}, Vector{Int}}(Int[] => [1])
     function column(pi)
-        get(cols, pi, nothing) !== nothing && return cols[pi]
+        haskey(cols, pi) && return cols[pi]
         t = column(pi[2:end])
         col = [sum((s * t[j] for (s, j) in hks); init = 0) for hks in kHooks(sum(pi), pi[1])]
         return cols[pi] = col
@@ -270,7 +272,6 @@ function charTableAlternating(n::Int)
     n >= 1 || throw(ArgumentError("charTableAlternating: n must be positive"))
     n == 1 && return charTableSymmetric(1)
     ps = partitions(n)
-    r = length(ps)
     pos = Dict(a => i for (i, a) in enumerate(ps))
 
     # the columns: (class, sign), sign 0 for a class that does not split
@@ -355,15 +356,10 @@ function wreathColumns(phi, n, classes)
             pos = positions(m - k)
             map(tuples[m+1]) do alpha
                 hks = NTuple{3,Int}[]
-                for s in 1:r
-                    beta = betaSet(alpha[s])
-                    for b in beta
-                        b >= k && !insorted(b - k, beta) || continue
-                        sign = isodd(count(c -> b - k < c < b, beta)) ? -1 : 1
-                        gamma = copy(alpha)
-                        gamma[s] = partitionOfBeta(sort!(replace(beta, b => b - k)))
-                        push!(hks, (s, sign, pos[gamma]))
-                    end
+                for s in 1:r, (sign, gamma) in rimHooks(betaSet(alpha[s]), k)
+                    rest = copy(alpha)
+                    rest[s] = partitionOfBeta(gamma)
+                    push!(hks, (s, sign, pos[rest]))
                 end
                 hks
             end
@@ -516,12 +512,14 @@ end
 The character table of the complex reflection group ``G(r, 1, n)``, the
 group of monomial ``n × n`` matrices with `r`-th roots of unity as nonzero
 entries, which is the wreath product ``C_r \\wr S_n``: by
-[`charTableWreathSymmetric`](@ref) from [`charTableCyclic(r)`](@ref charTableCyclic), as in CHEVIE's `CharTable(ComplexReflectionGroup(r, 1, n))`:
-the same classes and characters, in the same order and with the same
-names, and the same values (checked for ``r ≤ 6``, ``n ≤ 6``, up to 400
-classes; for ``n = 1``, CHEVIE names the classes of the cyclic group
-differently).  The reflection character is `[n-1].[1]..`.  The ``i``-th component of a class collects the cycles with cycle
-product ``E(r)^{i-1}``.  The group acts on the ``r n`` points ``(b-1)r + j +
+[`charTableWreathSymmetric`](@ref) from
+[`charTableCyclic(r)`](@ref charTableCyclic), as in CHEVIE's
+`CharTable(ComplexReflectionGroup(r, 1, n))`: the same classes and
+characters, in the same order and with the same names, and the same values
+(checked for ``r ≤ 6``, ``n ≤ 6``, up to 400 classes; for ``n = 1``, CHEVIE
+names the classes of the cyclic group differently).  The reflection
+character is `[n-1].[1]..`.  The ``i``-th component of a class collects the
+cycles with cycle product ``E(r)^{i-1}``.  The group acts on the ``r n`` points ``(b-1)r + j +
 1``, standing for the vector ``E(r)^j e_b``.  ``G(2, 1, n)`` is the Weyl
 group of type ``B_n``.
 
