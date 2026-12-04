@@ -19,9 +19,11 @@
 ##
 ##  The whole table needs no recursion on values: the column of pi in the
 ##  table of S_n is a signed sum of entries of the column of rho in the table
-##  of S_(n-k), as recorded once and for all in the scheme of hooks (which
-##  partitions alpha - R, with which signs).  The columns are built as the
-##  partitions are, by adding a largest part, each column only once.
+##  of S_(n-k), as recorded in the list of k-hooks of the partitions of
+##  m = |pi| (which partitions alpha - R, with which signs), each list made
+##  when a column first needs it.  The columns are built as the partitions
+##  are, by adding a largest part, each column only once, and only those
+##  needed (for A_n, the even classes).
 ##
 ##  The table of A_n follows (Frobenius): a class of A_n is a class of S_n
 ##  of even permutations, and it splits in two exactly when its parts are
@@ -74,24 +76,6 @@ function partitionOfBeta(beta)
     return filter!(>(0), [beta[l+1-i] - (l - i) for i in 1:l])
 end
 
-##  the rim hooks of the partition with beta set beta, in increasing order:
-##  for each hook, its length k, the beta set after moving the bead b to b - k,
-##  and the sign (-1)^leg, the parity of the beads passed
-function rimHooks(beta)
-    hooks = Tuple{Int, Vector{Int}, Int}[]
-    for b in beta
-        sign = 1
-        for j in 1:b
-            if insorted(b - j, beta)
-                sign = -sign
-            else
-                push!(hooks, (j, sort!(replace(beta, b => b - j)), sign))
-            end
-        end
-    end
-    return hooks
-end
-
 """
     charValue(alpha, pi)
 
@@ -139,15 +123,62 @@ function cycleTypePerm(n, pi)
     return Perm(list)
 end
 
+##  the columns of the table of S_n for the given classes (partitions of n),
+##  the rows in the order of partitions(n), by the Murnaghan-Nakayama rule:
+##  the column of pi = (k, rho) from that of rho, by the k-hooks of the
+##  partitions of m = |pi|, each list of hooks computed when first needed
+function symmetricColumns(n, classes)
+    parts = [partitions(m) for m in 0:n]   # parts[m+1]: partitions of m
+    index = Dict{Int, Dict{Vector{Int}, Int}}()
+    positions(m) = get!(() -> Dict(p => i for (i, p) in enumerate(parts[m+1])), index, m)
+
+    # hooks[(m, k)][a]: the (sign, position) of the partitions of m - k left
+    # by removing a rim hook of length k from the a-th partition of m
+    hooks = Dict{Tuple{Int,Int}, Vector{Vector{Tuple{Int,Int}}}}()
+    function kHooks(m, k)
+        get!(hooks, (m, k)) do
+            pos = positions(m - k)
+            map(parts[m+1]) do alpha
+                beta = betaSet(alpha)
+                hks = Tuple{Int,Int}[]
+                for b in beta
+                    b >= k && !insorted(b - k, beta) || continue
+                    sign = isodd(count(c -> b - k < c < b, beta)) ? -1 : 1
+                    gamma = sort!(replace(beta, b => b - k))
+                    push!(hks, (sign, pos[partitionOfBeta(gamma)]))
+                end
+                hks
+            end
+        end
+    end
+
+    # the column of the class pi, from that of pi without its largest part
+    cols = Dict{Vector{Int}, Vector{Int}}(Int[] => [1])
+    function column(pi)
+        get(cols, pi, nothing) !== nothing && return cols[pi]
+        t = column(pi[2:end])
+        col = [sum((s * t[j] for (s, j) in hks); init = 0) for hks in kHooks(sum(pi), pi[1])]
+        return cols[pi] = col
+    end
+
+    return reduce(hcat, [column(pi) for pi in classes])
+end
+
+##  the length n!/z_pi of the class of cycle type pi in S_n, as a BigInt;
+##  the lengths of a list of classes as Ints if n! is one (n <= 20)
+classLength(n, pi) = factorial(big(n)) ÷ prod(k^count(==(k), pi) * factorial(big(count(==(k), pi))) for k in unique(pi))
+classLengths(n, lens) = n <= 20 ? Int.(lens) : lens
+
 """
     charTableSymmetric(n)
 
 The character table of the symmetric group ``S_n``, by the
 Murnaghan-Nakayama formula, column by column: the column of a class with
 largest part ``k`` and the rest ``ρ`` is a signed sum of entries of the
-column of ``ρ`` in the table of ``S_{n-k}``, recorded once in a scheme of the
-rim hooks of all partitions of ``m ≤ n``.  The columns are built as the
-partitions are, by adding a largest part, and each is computed once.
+column of ``ρ`` in the table of ``S_{n-k}``, as recorded in the list of the
+rim ``k``-hooks of the partitions of ``m = |π|``, made when first needed.  The
+columns are built as the partitions are, by adding a largest part, and each
+is computed once.
 
 The classes are in the lexicographic order of
 [`partitions(n)`](@ref OrbitAl.syt.partitions), the identity ``1^n`` first,
@@ -156,7 +187,7 @@ order, the trivial character ``[n]`` first, so that both start as in
 [`charTable`](@ref OrbitAl.chartab.charTable).  (GAP has the characters in
 the order of the classes, the sign first.)  Classes and characters are labelled
 by their partitions.  The group is given by generators only; the class
-lengths are ``n!/z_π``, so ``n ≤ 20``.
+lengths are ``n!/z_π``, `Int`s for ``n ≤ 20`` and `BigInt`s beyond.
 
 # Examples
 ```jldoctest
@@ -172,40 +203,14 @@ julia> charTableSymmetric(4)
 ```
 """
 function charTableSymmetric(n::Int)
-    parts = [partitions(m) for m in 0:n]   # parts[m+1]: partitions of m
-    index = [Dict(p => i for (i, p) in enumerate(ps)) for ps in parts]
-
-    # scheme[m+1][a][k]: the (sign, position) of the partitions of m - k left
-    # by removing a rim hook of length k from the a-th partition of m
-    scheme = [[begin
-                   hks = [Tuple{Int,Int}[] for _ in 1:m]
-                   for (k, gamma, sign) in rimHooks(betaSet(alpha))
-                       push!(hks[k], (sign, index[m-k+1][partitionOfBeta(gamma)]))
-                   end
-                   hks
-               end
-               for alpha in parts[m+1]]
-              for m in 0:n]
-
-    # the column of the class pi, from that of pi without its largest part
-    cols = Dict{Vector{Int}, Vector{Int}}(Int[] => [1])
-    function column(pi)
-        get(cols, pi, nothing) !== nothing && return cols[pi]
-        k, m = pi[1], sum(pi)
-        t = column(pi[2:end])
-        col = [sum((s * t[j] for (s, j) in hks[k]); init = 0) for hks in scheme[m+1]]
-        return cols[pi] = col
-    end
-
-    classes = parts[n+1]
-    M = reduce(hcat, [column(pi) for pi in classes])
+    classes = partitions(n)
+    M = symmetricColumns(n, classes)
     chars = reverse(classes)
     irrs = Cyc{Int}.(M[end:-1:1, :])
 
     one = Perm(n)
     gens = n == 1 ? [one] : [Perm(n, [[1, 2]]), Perm(n, [collect(1:n)])]
-    z(pi) = prod(k^count(==(k), pi) * factorial(big(count(==(k), pi))) for k in unique(pi))
-    lens = [Int(factorial(big(n)) ÷ z(pi)) for pi in classes]
+    lens = classLengths(n, [classLength(n, pi) for pi in classes])
     return CharTable(PermGp(gens, one), [cycleTypePerm(n, pi) for pi in classes], lens,
                      [lcm(pi) for pi in classes], irrs, label.(classes), label.(chars))
 end
@@ -251,41 +256,44 @@ julia> charTableAlternating(5)
 """
 function charTableAlternating(n::Int)
     n >= 1 || throw(ArgumentError("charTableAlternating: n must be positive"))
-    t = charTableSymmetric(n)
-    n == 1 && return t
-    X = Int.(t.irrs)
+    n == 1 && return charTableSymmetric(1)
     ps = partitions(n)
-    chars = reverse(ps)
-    pos = Dict(a => i for (i, a) in enumerate(chars))
+    r = length(ps)
+    pos = Dict(a => i for (i, a) in enumerate(ps))
 
-    # the columns: (class of S_n, sign), sign 0 for a class that does not split
-    cols = Tuple{Int,Int}[]
-    for (c, pi) in enumerate(ps)
-        iseven(n - length(pi)) || continue
+    # the columns: (class, sign), sign 0 for a class that does not split
+    even = filter(pi -> iseven(n - length(pi)), ps)
+    cols = Tuple{Vector{Int},Int}[]
+    for pi in even
         if allunique(pi) && all(isodd, pi)
-            push!(cols, (c, 1), (c, -1))
+            push!(cols, (pi, 1), (pi, -1))
         else
-            push!(cols, (c, 0))
+            push!(cols, (pi, 0))
         end
     end
+    # the values of S_n on the even classes, a row for each partition of n
+    X = symmetricColumns(n, even)
+    col = Dict(pi => j for (j, pi) in enumerate(even))
 
     rows = Vector{Cyc{Int}}[]
     names = String[]
-    for (i, alpha) in enumerate(chars)
+    for alpha in reverse(ps)     # the trivial character first
+        i = pos[alpha]
         beta = conjugatePartition(alpha)
         if beta != alpha
-            pos[beta] > i || continue
-            push!(rows, [Cyc{Int}(X[i, c]) for (c, _) in cols])
+            pos[beta] < i || continue
+            push!(rows, [Cyc{Int}(X[i, col[pi]]) for (pi, _) in cols])
             push!(names, label(alpha))
         else
             h = diagonalHooks(alpha)
             for (r, name) in ((1, "+"), (-1, "-"))
-                row = map(cols) do (c, s)
-                    if s != 0 && ps[c] == h
-                        e, b = X[i, c], EB(prod(h))
-                        r == s ? -e * b : e * (1 + b)
+                row = map(cols) do (pi, s)
+                    x = X[i, col[pi]]
+                    if s != 0 && pi == h
+                        b = EB(prod(h))
+                        r == s ? -x * b : x * (1 + b)
                     else
-                        Cyc{Int}(X[i, c] ÷ 2)
+                        Cyc{Int}(x ÷ 2)
                     end
                 end
                 push!(rows, row)
@@ -297,10 +305,10 @@ function charTableAlternating(n::Int)
     one = Perm(n)
     tau = Perm(n, [[1, 2]])
     gens = n == 2 ? [one] : [Perm(n, [[1, 2, 3]]), Perm(n, [collect(isodd(n) ? (1:n) : (2:n))])]
-    reps = [s == -1 ? t.reps[c]^tau : t.reps[c] for (c, s) in cols]
-    lens = [s == 0 ? t.lens[c] : t.lens[c] ÷ 2 for (c, s) in cols]
-    cnames = [s == 0 ? label(ps[c]) : label(ps[c]) * (s == 1 ? "+" : "-") for (c, s) in cols]
-    return CharTable(PermGp(gens, one), reps, lens, [t.ords[c] for (c, _) in cols],
+    reps = [s == -1 ? cycleTypePerm(n, pi)^tau : cycleTypePerm(n, pi) for (pi, s) in cols]
+    lens = classLengths(n, [s == 0 ? classLength(n, pi) : classLength(n, pi) ÷ 2 for (pi, s) in cols])
+    cnames = [s == 0 ? label(pi) : label(pi) * (s == 1 ? "+" : "-") for (pi, s) in cols]
+    return CharTable(PermGp(gens, one), reps, lens, [lcm(pi) for (pi, _) in cols],
                      permutedims(reduce(hcat, rows)), cnames, names)
 end
 

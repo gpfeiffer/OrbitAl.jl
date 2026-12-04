@@ -64,11 +64,14 @@ their representatives `reps`, their lengths `lens` and the element orders
 row for each character, sorted by degree.  The labels `classnames` and
 `charnames` are used for printing; by default, the classes are named as in
 GAP, by the element order and a letter, and the characters `X.1`, `X.2`, ….
+The class lengths are `Int`s, or `BigInt`s for a group too large for them
+(as the tables of [`charTableSymmetric`](@ref OrbitAl.charsym.charTableSymmetric)
+for ``n > 20``).
 """
-struct CharTable
+struct CharTable{L <: Integer}
     group
     reps::Vector{Perm}
-    lens::Vector{Int}
+    lens::Vector{L}
     ords::Vector{Int}
     irrs::Matrix{Cyc{Int}}
     classnames::Vector{String}

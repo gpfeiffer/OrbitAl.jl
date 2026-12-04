@@ -404,7 +404,7 @@ true
 """
 function hookFormula(lambda)
     cols = [count(>=(j), lambda) for j in 1:lambda[1]]     # the column lengths
-    hooks = prod(lambda[i] - j + cols[j] - i + 1 for i in eachindex(lambda) for j in 1:lambda[i])
+    hooks = prod(big(lambda[i] - j + cols[j] - i + 1) for i in eachindex(lambda) for j in 1:lambda[i])
     return Int(factorial(big(sum(lambda))) ÷ hooks)
 end
 

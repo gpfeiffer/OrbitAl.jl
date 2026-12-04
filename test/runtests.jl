@@ -886,6 +886,15 @@ end
     @test t.classnames == ["11111", "221", "311", "5+", "5-"] && t.charnames == ["5", "41", "32", "311+", "311-"]
     @test t.irrs[4, 4:5] == [-E(5) - E(5)^4, -E(5)^2 - E(5)^3] && t.irrs[5, 4:5] == [-E(5)^2 - E(5)^3, -E(5) - E(5)^4]
     @test length(charTableAlternating(12).lens) == 43
+
+    # beyond n = 20: the class lengths are BigInts
+    t = charTableSymmetric(21)
+    @test eltype(t.lens) == BigInt && sum(t.lens) == factorial(big(21))
+    @test Int.(t.irrs[:, 1]) == hookFormula.(reverse(partitions(21)))
+    X = big.(Int.(t.irrs)); N = factorial(big(21))
+    @test all(sum(t.lens[k] * X[i, k] * X[j, k] for k in axes(X, 2)) == (i == j ? N : 0) for (i, j) in ((1, 1), (2, 2), (400, 400), (1, 2), (300, 301)))
+    t = charTableAlternating(24)
+    @test length(t.lens) == 804 && eltype(t.lens) == BigInt && sum(t.lens) == factorial(big(24)) ÷ 2
 end
 
 @testset "MeatAxe" begin

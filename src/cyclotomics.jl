@@ -73,7 +73,9 @@ A cyclotomic number with coefficients of type `T`, an `Integer` or a
 ``\\mathbb{Q}(E(n))``, and its coefficients on the Zumbroich basis of that
 field, as the sorted exponents `exps` of the roots ``E(n)^i`` and the nonzero
 coefficients `cofs`.  This form is unique, so `==` compares the fields.
-A rational is the case `n = 1`, and `Cyc(x)` makes one.
+A rational is the case `n = 1`, and `Cyc(x)` makes one.  All rationals share
+one vector of exponents, and the integers up to 1024 in absolute value are
+made once, so no function may change the vectors of a `Cyc` in place.
 
 Integer coefficients are checked for overflow; `inv` and `/` compute over
 `Rational{BigInt}`.
@@ -101,7 +103,15 @@ struct Cyc{T <: Rat} <: Number
     cofs::Vector{T}
 end
 
-Cyc(x::Rat) = iszero(x) ? Cyc(1, Int[], typeof(x)[]) : Cyc(1, [0], [x])
+##  Rationals share their exponent vectors, and the small integers are made
+##  once: no function changes the vectors of a Cyc in place.
+const NOEXPS = Int[]
+const EXPS0 = [0]
+const SMALLINTS = 1024
+const SMALLCYCS = [k == 0 ? Cyc(1, NOEXPS, Int[]) : Cyc(1, EXPS0, [k]) for k in -SMALLINTS:SMALLINTS]
+
+Cyc(x::Rat) = iszero(x) ? Cyc(1, NOEXPS, typeof(x)[]) : Cyc(1, EXPS0, [x])
+Cyc(x::Int) = abs(x) <= SMALLINTS ? SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
 Cyc{T}(x::Rat) where T = Cyc(T(x))
 Cyc{T}(x::Cyc) where T = Cyc(x.n, x.exps, T.(x.cofs))
 Cyc{T}(x::Cyc{T}) where T = x
