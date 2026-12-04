@@ -466,13 +466,8 @@ function charTableWreathSymmetric(t::CharTable, n::Int)
         end
         return Perm(img)
     end
-    function blocks(c)                     # the cycle c of blocks
-        img = collect(1:m*n)
-        for (j, b) in enumerate(c), x in 1:m
-            img[point(b, x)] = point(c[mod1(j + 1, length(c))], x)
-        end
-        return Perm(img)
-    end
+    # the cycle c of blocks: m parallel cycles, one for each x in a block
+    blocks(c) = Perm(m * n, [[point(b, x) for b in c] for x in 1:m])
     one = Perm(m * n)
     gens = [block(g) for g in t.group.gens]
     n >= 2 && append!(gens, [blocks([1, 2]), blocks(collect(1:n))])
