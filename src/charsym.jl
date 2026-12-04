@@ -56,7 +56,7 @@ using ..permutation: Perm, degree
 using ..permgroup: PermGp, cyclicGroup, elements
 using ..cyclotomics: Cyc, E, EB
 using ..chartab: CharTable
-using ..syt: partitions, partitionTuples
+using ..syt: partitions, partitionTuples, histogram
 
 """
     betaSet(alpha)
@@ -175,9 +175,13 @@ function symmetricColumns(n, classes)
     return reduce(hcat, [column(pi) for pi in classes])
 end
 
+##  the centralizer order z_pi = prod_k k^a_k a_k! of a permutation of cycle
+##  type pi, as a BigInt
+zOrder(pi) = prod(big(k)^a * factorial(big(a)) for (k, a) in enumerate(histogram(pi)); init = big(1))
+
 ##  the length n!/z_pi of the class of cycle type pi in S_n, as a BigInt;
 ##  the lengths of a list of classes as Ints if n! is one (n <= 20)
-classLength(n, pi) = factorial(big(n)) ÷ prod(k^count(==(k), pi) * factorial(big(count(==(k), pi))) for k in unique(pi))
+classLength(n, pi) = factorial(big(n)) ÷ zOrder(pi)
 classLengths(n, lens) = n <= 20 ? Int.(lens) : lens
 
 """
@@ -434,9 +438,8 @@ function charTableWreathSymmetric(t::CharTable, n::Int)
     # the table head
     NG = sum(t.lens)
     N = big(NG)^n * factorial(big(n))
-    cent(pi) = prod((prod(big(k) * (NG ÷ t.lens[i]) for k in pi[i]; init = big(1)) *
-                     prod(factorial(big(count(==(k), pi[i]))) for k in unique(pi[i]); init = big(1))
-                     for i in 1:r); init = big(1))
+    # the centralizer orders prod_i z_(pi^i) |C_G(g_i)|^l(pi^i)
+    cent(pi) = prod(zOrder(pi[i]) * big(NG ÷ t.lens[i])^length(pi[i]) for i in 1:r)
     lens = [N ÷ cent(pi) for pi in classes]
     N <= typemax(Int) && (lens = Int.(lens))
     ords = [lcm([k * t.ords[i] for i in 1:r for k in pi[i]]) for pi in classes]

@@ -11,7 +11,7 @@ using ..orbits
 
 export newtonDif, newtonSum, newtonDifR, newtonSumR
 export compositionSubset, subsetComposition
-export takeAway, subsets, partitions, partitionTuples, standardYTs, hookFormula, tableau_path
+export takeAway, subsets, partitions, partitionTuples, histogram, standardYTs, hookFormula, tableau_path
 
 #############################################################################
 ##
@@ -347,6 +347,34 @@ function partitionTuples(n::Int, r::Int)
         push!(res, added(empty(), n, i))
     end
     return res
+end
+
+"""
+    histogram(pi)
+
+The histogram of the partition `pi` of `n`: the list ``[a_1, …, a_n]``,
+``a_k`` the number of parts ``k`` of `pi`, which is the exponential notation
+``1^{a_1} 2^{a_2} ⋯ n^{a_n}`` of `pi`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.syt
+
+julia> histogram([3, 1, 1])
+5-element Vector{Int64}:
+ 2
+ 0
+ 1
+ 0
+ 0
+```
+"""
+function histogram(pi)
+    a = zeros(Int, sum(pi; init = 0))
+    for k in pi
+        a[k] += 1
+    end
+    return a
 end
 
 #############################################################################

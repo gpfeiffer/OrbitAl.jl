@@ -39,6 +39,7 @@ OrbitAl.syt.takeAway
 OrbitAl.syt.subsets
 OrbitAl.syt.partitions
 OrbitAl.syt.partitionTuples
+OrbitAl.syt.histogram
 ```
 
 ---
