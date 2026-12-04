@@ -95,7 +95,11 @@ and under one as a `SimsGp`, whose elements are numbered by its stabilizer
 chain instead of a dictionary.
 
 The classes are named as in GAP, by the element order and a letter; the
-characters are sorted by degree.  Only one character per Galois class is
+characters are sorted by degree.  It is displayed as by GAP's `Display`:
+irrational values by names `A`, `B`, … (with `-A`, `/A` for the complex
+conjugate and `*A` for the other conjugate of a quadratic irrationality),
+explained in a legend below the table, by [`quadratic`](@ref
+OrbitAl.cyclotomics.quadratic) where it applies.  Only one character per Galois class is
 lifted to cyclotomics; the others are its orbit under `galois` (see
 [`galoisClasses`](@ref)).
 
@@ -106,12 +110,15 @@ julia> using OrbitAl, OrbitAl.chartab
 julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[]));
 
 julia> charTable(A5)
-     1a  3a              5a              5b  2a
-X.1   1   1               1               1   1
-X.2   3   0    -E(5)-E(5)^4  -E(5)^2-E(5)^3  -1
-X.3   3   0  -E(5)^2-E(5)^3    -E(5)-E(5)^4  -1
-X.4   4   1              -1              -1   0
-X.5   5  -1               0               0   1
+     1a  3a  5a  5b  2a
+X.1   1   1   1   1   1
+X.2   3   0   A  *A  -1
+X.3   3   0  *A   A  -1
+X.4   4   1  -1  -1   0
+X.5   5  -1   0   0   1
+
+A = -E(5)-E(5)^4
+  = (1-Sqrt(5))/2 = -b5
 
 julia> t = charTable(A5); t.lens, t.ords
 ([1, 20, 12, 12, 15], [1, 3, 5, 5, 2])
@@ -400,9 +407,42 @@ function gapClassNames(ords)
             for m in ords]
 end
 
+##  the n-th name A, B, ..., Z, AA, AB, ...
+function irrName(n)
+    name = ""
+    while n > 0
+        name = string(Char('A' + (n - 1) % 26)) * name
+        n = (n - 1) ÷ 26
+    end
+    return name
+end
+
+##  as GAP's CharacterTableDisplayStringEntryDefault: an irrational value is
+##  written as a name for an earlier one (A), its negative (-A), complex
+##  conjugate (/A, -/A) or other quadratic conjugate (*A, -*A), or gets the
+##  next name; irrs holds the named values with their conjugates and stars
+function irrString!(irrs, x)
+    isrational(x) && return string(x)
+    for (i, (y, cy, sy)) in enumerate(irrs)
+        name = irrName(i)
+        x == y && return name
+        x == -y && return "-" * name
+        x == cy && return "/" * name
+        x == -cy && return "-/" * name
+        if sy !== nothing
+            x == sy && return "*" * name
+            x == -sy && return "-*" * name
+        end
+    end
+    push!(irrs, (x, conj(x), starCyc(x)))
+    return irrName(length(irrs))
+end
+
+##  the table as GAP's Display, irrational values by name, with a legend
 function show(io::IO, t::CharTable)
     r = size(t.irrs, 1)
-    vals = permutedims(hcat(t.classnames, [string.(t.irrs[i, :]) for i in 1:r]...))
+    irrs = Tuple{Cyc{Int}, Cyc{Int}, Union{Cyc{Int}, Nothing}}[]
+    vals = permutedims(hcat(t.classnames, [[irrString!(irrs, x) for x in t.irrs[i, :]] for i in 1:r]...))
     labs = ["", t.charnames...]
     wd = [maximum(length, vals[:, k]) for k in axes(vals, 2)]
     for i in axes(vals, 1)
@@ -411,6 +451,12 @@ function show(io::IO, t::CharTable)
         for k in axes(vals, 2)
             print(io, "  ", lpad(vals[i, k], wd[k]))
         end
+    end
+    isempty(irrs) || println(io)
+    for (i, (x, _, _)) in enumerate(irrs)
+        print(io, "\n", irrName(i), " = ", x)
+        q = quadratic(x)
+        q === nothing || print(io, "\n  = ", q.display, " = ", q.atlas)
     end
 end
 

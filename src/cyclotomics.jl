@@ -56,7 +56,7 @@
 ##
 module cyclotomics
 
-export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, conductor, isrational, galois, zumbroichBase, coefficients
+export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, starCyc, quadratic, conductor, isrational, galois, zumbroichBase, coefficients
 
 import Base: +, -, *, /, //, ^, ==, inv, zero, one, iszero, isone, conj, hash, show
 
@@ -804,6 +804,107 @@ true
 ```
 """
 EI(n::Rat) = E(4) * ER(n)
+
+"""
+    starCyc(x)
+
+The other Galois conjugate of `x` if `x` is an irrationality in a quadratic
+field, `nothing` otherwise, as GAP's `StarCyc` (where it is `fail`).  A
+character table display writes it as `*A` for an irrationality named `A`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.cyclotomics
+
+julia> starCyc(EB(5))
+E(5)^2+E(5)^3
+
+julia> starCyc(E(5)) === nothing
+true
+```
+"""
+function starCyc(x::Cyc)
+    x.n == 1 && return nothing
+    orb = orbitl(unitGens(x.n), x, galois)
+    return length(orb) == 2 ? orb[2] : nothing
+end
+
+"""
+    quadratic(x)
+
+For a cyclotomic integer `x` in a quadratic field, as GAP's `Quadratic`: a
+named tuple `(a, b, root, d, atlas, display)` with
+``x = (a + b \\sqrt{root}) / d``, `root` squarefree and `d` 1 or 2, where
+`sqrt(root)` is `ER(root)`; `atlas` writes `x` with the ATLAS
+irrationalities ``b_n``, ``i_n``, ``r_n`` (the shorter form if there are
+two) and `display` as GAP input.  `nothing` if `x` is not a cyclotomic
+integer in a quadratic field.
+
+Found from the trace ``t = x + x^*`` and ``(x - x^*)^2 = f^2 n``, with `n`
+squarefree: ``x = (t ± f \\sqrt n)/2``.  Unlike GAP's, `atlas` never
+contains `+-`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.cyclotomics
+
+julia> quadratic(EB(5))
+(a = -1, b = 1, root = 5, d = 2, atlas = "b5", display = "(-1+Sqrt(5))/2")
+
+julia> quadratic(E(7) + E(7)^2 + E(7)^4).display
+"(-1+Sqrt(-7))/2"
+
+julia> quadratic(2 * E(4)).atlas, quadratic(1 + 3 * ER(5)).atlas, quadratic(-2 + 2 * ER(5)).atlas
+("2i", "1+3r5", "4b5")
+
+julia> quadratic(E(5)) === nothing
+true
+```
+"""
+function quadratic(x::Cyc)
+    all(c -> isinteger(c), x.cofs) || return nothing
+    if x.n == 1
+        a = Int(Integer(x))
+        return (a = a, b = 0, root = 1, d = 1, atlas = string(a), display = string(a))
+    end
+    y = starCyc(x)
+    y === nothing && return nothing
+    t = Int(Integer(x + y))
+    s = x - y
+    D = Int(Integer(s * s))                       # f^2 n, n squarefree
+    f, n = 1, sign(D)
+    for (p, q) in primePowers(abs(D))
+        k = 0
+        while q > 1; q ÷= p; k += 1; end
+        f *= p^(k ÷ 2)
+        isodd(k) && (n *= p)
+    end
+    b = 2 * x == t + f * ER(n) ? f : -f
+    a, d = t, 2
+    if iseven(t) && iseven(b)
+        a, b, d = t ÷ 2, b ÷ 2, 1
+    end
+    sq = string(abs(n))
+    if d == 2                                     # n = 1 mod 4: only b_n
+        c = (a + b) ÷ 2
+        atlas = (c == 0 ? "" : string(c)) *
+                (b == 1 ? (c == 0 ? "" : "+") : b == -1 ? "-" : (c != 0 && b > 0 ? "+" : "") * string(b)) *
+                "b" * sq
+    else
+        atlas = (a == 0 ? "" : string(a)) * (a != 0 && b > 0 ? "+" : "") *
+                (b == 1 ? "" : b == -1 ? "-" : string(b)) *
+                (n > 0 ? "r" * sq : n == -1 ? "i" : "i" * sq)
+        if mod(n - 1, 4) == 0                    # also a + b + 2b b_n
+            atlas2 = (a == -b ? "" : string(a + b) * (b > 0 ? "+" : "")) * string(2b) * "b" * sq
+            length(atlas2) < length(atlas) && (atlas = atlas2)
+        end
+    end
+    display = (a == 0 ? "" : string(a)) *
+              (b == 1 ? (a == 0 ? "" : "+") : b == -1 ? "-" : (a != 0 && b > 0 ? "+" : "") * string(b) * "*") *
+              "Sqrt($n)"
+    d == 2 && (display = (a == 0 ? display : "(" * display * ")") * "/2")
+    return (a = a, b = b, root = n, d = d, atlas = atlas, display = display)
+end
 
 """
     coefficients(x, n)

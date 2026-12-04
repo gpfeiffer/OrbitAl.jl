@@ -246,12 +246,15 @@ other partition of each conjugate pair, the lexicographically smaller.)
 julia> using OrbitAl.charsym
 
 julia> charTableAlternating(5)
-      11111  221  311              5+              5-
-5         1    1    1               1               1
-41        4    0    1              -1              -1
-32        5    1   -1               0               0
-311+      3   -1    0    -E(5)-E(5)^4  -E(5)^2-E(5)^3
-311-      3   -1    0  -E(5)^2-E(5)^3    -E(5)-E(5)^4
+      11111  221  311  5+  5-
+5         1    1    1   1   1
+41        4    0    1  -1  -1
+32        5    1   -1   0   0
+311+      3   -1    0   A  *A
+311-      3   -1    0  *A   A
+
+A = -E(5)-E(5)^4
+  = (1-Sqrt(5))/2 = -b5
 ```
 """
 function charTableAlternating(n::Int)

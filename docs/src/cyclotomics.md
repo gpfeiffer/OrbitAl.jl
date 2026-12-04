@@ -76,5 +76,7 @@ OrbitAl.cyclotomics.isrational
 OrbitAl.cyclotomics.zumbroichBase
 OrbitAl.cyclotomics.coefficients
 OrbitAl.cyclotomics.galois
+OrbitAl.cyclotomics.starCyc
+OrbitAl.cyclotomics.quadratic
 OrbitAl.cyclotomics.inv(::OrbitAl.cyclotomics.Cyc)
 ```
