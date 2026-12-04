@@ -3,7 +3,8 @@
 #A  charsym.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Character tables of symmetric groups, by the Murnaghan-Nakayama formula
+#C  Character tables of symmetric groups and wreath products G wr S_n, by the
+##  Murnaghan-Nakayama formula
 ##
 ##  The classes and the irreducible characters of S_n are both labelled by
 ##  the partitions of n.  For a class pi = (k, rho) with largest part k,
@@ -35,19 +36,27 @@
 ##  or, with the ATLAS irrationality b_N = (-1 + sqrt(e N))/2 for N = prod h,
 ##  -e b_N on the class with the same sign and e (1 + b_N) on the other.
 ##
+##  The wreath product G wr S_n of a group G with r classes (Case B there),
+##  and so the complex reflection group G(r, 1, n) = C_r wr S_n: classes and
+##  characters are labelled by the r-tuples of partitions of n, and a value
+##  chi^alpha(pi) is, for a part k of pi^t, the sum over s of phi_s(g_t) times
+##  the Murnaghan-Nakayama sum over the k-hooks of alpha^s; column by column
+##  as for S_n.
+##
 ##  Reference: G. Pfeiffer, Character tables of Weyl groups in GAP, Bayreuth.
-##  Math. Schr. 47 (1994) 165-222: the functions `chi3`, `InductionScheme`
-##  and `IrrS` there.
+##  Math. Schr. 47 (1994) 165-222: the functions `chi3`, `InductionScheme`,
+##  `IrrS`, `PartitionTuples`, `CentralizerWreath` and `IrrX` there.
 ##
 module charsym
 
 export betaSet, charValue, charTableSymmetric, charTableAlternating
+export charTableWreathSymmetric, charTableCyclic, charTableImprimitive
 
-using ..permutation: Perm
-using ..permgroup: PermGp
-using ..cyclotomics: Cyc, EB
+using ..permutation: Perm, degree
+using ..permgroup: PermGp, cyclicGroup, elements
+using ..cyclotomics: Cyc, E, EB
 using ..chartab: CharTable
-using ..syt: partitions
+using ..syt: partitions, partitionTuples
 
 """
     betaSet(alpha)
@@ -314,5 +323,230 @@ function charTableAlternating(n::Int)
     return CharTable(PermGp(gens, one), reps, lens, [lcm(pi) for (pi, _) in cols],
                      permutedims(reduce(hcat, rows)), cnames, names)
 end
+
+##  -- wreath products G wr S_n --
+
+##  a label for a tuple of partitions, as CHEVIE's: the components joined by
+##  dots, the empty partition as nothing, e.g. "21..1"
+tupleLabel(tup) = join([isempty(p) ? "" : label(p) for p in tup], ".")
+
+##  the columns of the table of G wr S_n for the given classes (r-tuples of
+##  partitions of n), the rows in the order of partitionTuples(n, r), by the
+##  Murnaghan-Nakayama rule for wreath products: for a class pi with a part
+##  k in its t-th component, and rho = pi without it,
+##
+##      chi^alpha(pi) = sum_s phi_s(g_t) sum (-1)^l(R) chi^(alpha - R)(rho),
+##
+##  the inner sum over the rim k-hooks R of alpha^s.  Here phi[s, t] is the
+##  value of the s-th irreducible of G on its t-th class; k is the largest
+##  part of the last nonempty component.  The k-hooks of the tuples of size m
+##  are listed once per (m, k), when first needed.
+function wreathColumns(phi, n, classes)
+    r = size(phi, 1)
+    tuples = [partitionTuples(m, r) for m in 0:n]
+    index = Dict{Int, Dict{Vector{Vector{Int}}, Int}}()
+    positions(m) = get!(() -> Dict(p => i for (i, p) in enumerate(tuples[m+1])), index, m)
+
+    # hooks[(m, k)][a]: the (component, sign, position) of the tuples of
+    # m - k left by removing a rim k-hook from a component of the a-th tuple
+    hooks = Dict{Tuple{Int,Int}, Vector{Vector{NTuple{3,Int}}}}()
+    function kHooks(m, k)
+        get!(hooks, (m, k)) do
+            pos = positions(m - k)
+            map(tuples[m+1]) do alpha
+                hks = NTuple{3,Int}[]
+                for s in 1:r
+                    beta = betaSet(alpha[s])
+                    for b in beta
+                        b >= k && !insorted(b - k, beta) || continue
+                        sign = isodd(count(c -> b - k < c < b, beta)) ? -1 : 1
+                        gamma = copy(alpha)
+                        gamma[s] = partitionOfBeta(sort!(replace(beta, b => b - k)))
+                        push!(hks, (s, sign, pos[gamma]))
+                    end
+                end
+                hks
+            end
+        end
+    end
+
+    # the column of the class pi, from that of pi without a largest part of
+    # its last nonempty component
+    cols = Dict{Vector{Vector{Int}}, Vector{Cyc{Int}}}([Int[] for _ in 1:r] => [Cyc(1)])
+    acc = Vector{Cyc{Int}}(undef, r)
+    function column(pi)
+        haskey(cols, pi) && return cols[pi]
+        t = findlast(!isempty, pi)
+        rho = copy(pi)
+        rho[t] = pi[t][2:end]
+        tc = column(rho)
+        col = map(kHooks(sum(sum, pi), pi[t][1])) do hks
+            fill!(acc, zero(Cyc{Int}))
+            for (s, sign, j) in hks
+                acc[s] = sign == 1 ? acc[s] + tc[j] : acc[s] - tc[j]
+            end
+            sum(phi[s, t] * acc[s] for s in 1:r if !iszero(acc[s]); init = zero(Cyc{Int}))
+        end
+        return cols[pi] = col
+    end
+
+    return reduce(hcat, [column(pi) for pi in classes])
+end
+
+"""
+    charTableWreathSymmetric(t::CharTable, n)
+
+The character table of the wreath product ``G \\wr S_n`` of the group ``G``
+with character table `t` (a permutation group on `m` points) and the
+symmetric group ``S_n``, a permutation group on `m n` points: the `n`
+copies of ``G`` act on the blocks `(b-1)m+1:b*m`, which ``S_n`` permutes.
+
+Classes and characters are both labelled by the `r`-tuples of partitions of
+`n`, `r` the number of classes of ``G``, in the order of
+[`partitionTuples(n, r)`](@ref OrbitAl.syt.partitionTuples), as in GAP and
+CHEVIE, and named like `21..1`.  An element is in the class
+``(π^1, …, π^r)`` if its cycles on the blocks of length `k` whose cycle
+product lies in the `i`-th class of ``G`` are the parts `k` of ``π^i``; the
+character ``χ^α`` is induced from ``\\prod_s \\overline{φ_s^{|α^s|}} ⊗ χ^{α^s}``.
+Its values are found by the Murnaghan-Nakayama formula for wreath products,
+column by column as in [`charTableSymmetric`](@ref), after `IrrX` (GAP's
+`MatCharsWreathSymmetric`) in Pfeiffer, Character tables of Weyl groups in
+GAP.  The centralizer orders are
+``\\prod_{i,k} a_{ik}! (k |C_G(g_i)|)^{a_{ik}}``, ``a_{ik}`` the number of
+parts `k` of ``π^i``; the class lengths are `Int`s if ``|G|^n n!`` is one,
+else `BigInt`s.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.charsym
+
+julia> charTableWreathSymmetric(charTableSymmetric(2), 2)       # W(B2)
+     11.  1.1  .11  2.  .2
+11.    1    1    1  -1  -1
+1.1    2    0   -2   0   0
+.11    1   -1    1  -1   1
+2.     1    1    1   1   1
+.2     1   -1    1   1  -1
+```
+"""
+function charTableWreathSymmetric(t::CharTable, n::Int)
+    r = length(t.reps)
+    m = degree(t.reps[1])
+    classes = partitionTuples(n, r)
+    irrs = wreathColumns(t.irrs, n, classes)
+
+    # the table head
+    NG = sum(t.lens)
+    N = big(NG)^n * factorial(big(n))
+    cent(pi) = prod((prod(big(k) * (NG ÷ t.lens[i]) for k in pi[i]; init = big(1)) *
+                     prod(factorial(big(count(==(k), pi[i]))) for k in unique(pi[i]); init = big(1))
+                     for i in 1:r); init = big(1))
+    lens = [N ÷ cent(pi) for pi in classes]
+    N <= typemax(Int) && (lens = Int.(lens))
+    ords = [lcm([k * t.ords[i] for i in 1:r for k in pi[i]]) for pi in classes]
+
+    # the group on m n points, and a representative of each class: a cycle
+    # of length k on the blocks moves each block to the next, the last one
+    # back to the first by the class representative of G
+    point(b, x) = (b - 1) * m + x
+    function rep(pi)
+        img = collect(1:m*n)
+        b = 1
+        for i in 1:r, k in pi[i]
+            for j in 0:k-1, x in 1:m
+                img[point(b + j, x)] = j < k - 1 ? point(b + j + 1, x) : point(b, x^t.reps[i])
+            end
+            b += k
+        end
+        return Perm(img)
+    end
+    function block(g)                      # g on the first block
+        img = collect(1:m*n)
+        for x in 1:m
+            img[x] = x^g
+        end
+        return Perm(img)
+    end
+    function blocks(c)                     # the cycle c of blocks
+        img = collect(1:m*n)
+        for (j, b) in enumerate(c), x in 1:m
+            img[point(b, x)] = point(c[mod1(j + 1, length(c))], x)
+        end
+        return Perm(img)
+    end
+    one = Perm(m * n)
+    gens = [block(g) for g in t.group.gens]
+    n >= 2 && append!(gens, [blocks([1, 2]), blocks(collect(1:n))])
+    names = tupleLabel.(classes)
+    return CharTable(PermGp(gens, one), rep.(classes), lens, ords, irrs, names, names)
+end
+
+"""
+    charTableCyclic(r)
+
+The character table of the cyclic group ``C_r = ⟨c⟩``, as
+[`cyclicGroup(r)`](@ref OrbitAl.permgroup.cyclicGroup): the classes ``c^j``
+and the characters ``c^j ↦ E(r)^{sj}``, for ``s, j = 0, …, r-1``, in this
+order.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.charsym
+
+julia> charTableCyclic(3)
+     1a  3a  3b
+X.1   1   1   1
+X.2   1   A  /A
+X.3   1  /A   A
+
+A = E(3)
+  = (-1+Sqrt(-3))/2 = b3
+```
+"""
+function charTableCyclic(r::Int)
+    C = cyclicGroup(r)
+    js = 0:r-1                               # elements(C): c^j, in this order
+    jjs = js .* reshape(js, 1, :)            # s j, for s, j in js
+    return CharTable(C, elements(C), ones(Int, r), r .÷ gcd.(js, r), E(r) .^ jjs)
+end
+
+"""
+    charTableImprimitive(r, n)
+
+The character table of the complex reflection group ``G(r, 1, n)``, the
+group of monomial ``n × n`` matrices with `r`-th roots of unity as nonzero
+entries, which is the wreath product ``C_r \\wr S_n``: by
+[`charTableWreathSymmetric`](@ref) from [`charTableCyclic(r)`](@ref charTableCyclic), as in CHEVIE's `CharTable(ComplexReflectionGroup(r, 1, n))`:
+the same classes and characters, in the same order and with the same
+names, and the same values (checked for ``r ≤ 6``, ``n ≤ 6``, up to 400
+classes; for ``n = 1``, CHEVIE names the classes of the cyclic group
+differently).  The reflection character is `[n-1].[1]..`.  The ``i``-th component of a class collects the cycles with cycle
+product ``E(r)^{i-1}``.  The group acts on the ``r n`` points ``(b-1)r + j +
+1``, standing for the vector ``E(r)^j e_b``.  ``G(2, 1, n)`` is the Weyl
+group of type ``B_n``.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.charsym
+
+julia> charTableImprimitive(3, 2)
+      11..  1.1.  1..1  .11.  .1.1  ..11  2..  .2.  ..2
+11..     1     1     1     1     1     1   -1   -1   -1
+1.1.     2     A    /A     B    -1    /B    0    0    0
+1..1     2    /A     A    /B    -1     B    0    0    0
+.11.     1   -/A    -A    -A     1   -/A   -1   /A    A
+.1.1     2    -1    -1     2    -1     2    0    0    0
+..11     1    -A   -/A   -/A     1    -A   -1    A   /A
+2..      1     1     1     1     1     1    1    1    1
+.2.      1   -/A    -A    -A     1   -/A    1  -/A   -A
+..2      1    -A   -/A   -/A     1    -A    1   -A  -/A
+
+A = -E(3)^2
+  = (1+Sqrt(-3))/2 = 1+b3
+B = 2*E(3)
+  = -1+Sqrt(-3) = 2b3
+```
+"""
+charTableImprimitive(r::Int, n::Int) = charTableWreathSymmetric(charTableCyclic(r), n)
 
 end # module charsym

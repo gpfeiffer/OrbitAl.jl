@@ -11,7 +11,7 @@ using ..orbits
 
 export newtonDif, newtonSum, newtonDifR, newtonSumR
 export compositionSubset, subsetComposition
-export takeAway, subsets, partitions, standardYTs, hookFormula, tableau_path
+export takeAway, subsets, partitions, partitionTuples, standardYTs, hookFormula, tableau_path
 
 #############################################################################
 ##
@@ -281,6 +281,71 @@ function partitions(n::Int)
         end
     end
     push!(res, [n])
+    return res
+end
+
+"""
+    partitionTuples(n, r)
+
+The `r`-tuples of partitions of total size `n`, in the order of GAP's (and
+CHEVIE's) `PartitionTuples(n, r)`: built as [`partitions`](@ref), by adding
+a largest part `m` to a component at or after the one that got the last
+`m`.  They label the classes and the characters of the wreath product of a
+group with `r` classes and ``S_n``.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.syt
+
+julia> partitionTuples(2, 2)
+5-element Vector{Vector{Vector{Int64}}}:
+ [[1, 1], []]
+ [[1], [1]]
+ [[], [1, 1]]
+ [[2], []]
+ [[], [2]]
+```
+"""
+function partitionTuples(n::Int, r::Int)
+    empty() = [Int[] for _ in 1:r]
+    n == 0 && return [empty()]
+    # tup with the part m added to component i, as its new largest part
+    function added(tup, m, i)
+        t = copy(tup)
+        t[i] = [m; tup[i]]
+        return t
+    end
+
+    # pm[k]: (tuple, pos) with parts at most m, pos[m] the component that
+    # got the last m
+    pm = [Tuple{Vector{Vector{Int}}, Vector{Int}}[] for _ in 1:n-1]
+    for m in 1:n÷2
+        for i in 1:r
+            pos = ones(Int, n - 1); pos[m] = i
+            push!(pm[m], (added(empty(), m, i), pos))
+        end
+        for k in m+1:n-m
+            for (tup, pos) in pm[k-m]
+                for i in pos[m]:r
+                    p = copy(pos); p[m] = i
+                    push!(pm[k], (added(tup, m, i), p))
+                end
+            end
+        end
+    end
+
+    # a largest part k, then a tuple of n - k
+    res = Vector{Vector{Int}}[]
+    for k in 1:n-1
+        for (tup, pos) in pm[n-k]
+            for i in pos[k]:r
+                push!(res, added(tup, k, i))
+            end
+        end
+    end
+    for i in 1:r
+        push!(res, added(empty(), n, i))
+    end
     return res
 end
 

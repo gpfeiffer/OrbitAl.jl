@@ -1,4 +1,4 @@
-# Character Tables of Symmetric Groups
+# Character Tables of Symmetric Groups and Wreath Products
 
 !!! note
     This is an on-demand module. Load it with `using OrbitAl.charsym`.
@@ -33,6 +33,21 @@ lengths ``h`` of ``α``, where they are ``-ε b_N`` and ``ε (1 + b_N)``, with
 ``ε = χ^α(h)``, ``N = \prod h_i`` and the ATLAS irrationality ``b_N``
 (James and Kerber, 2.5.13).
 
+[`charTableWreathSymmetric`](@ref) computes the table of a wreath product
+``G \wr S_n`` from the table of ``G``, with ``r`` classes ``g_t`` and
+irreducibles ``φ_s``.  Its classes and characters are both labelled by the
+``r``-tuples of partitions of ``n``
+([`partitionTuples`](@ref OrbitAl.syt.partitionTuples)), and for a class ``π``
+with a part ``k`` in its component ``π^t``,
+```math
+χ^α(π) = \sum_{s=1}^r φ_s(g_t) \sum_R (-1)^{l(R)} χ^{α - R}(ρ),
+```
+the inner sum over the rim ``k``-hooks ``R`` of ``α^s``, and ``ρ`` the class
+``π`` without that part; the table is again built column by column.
+[`charTableImprimitive`](@ref) is the case of a cyclic group ``G = C_r``: the
+complex reflection group ``G(r, 1, n)``, with the classes, characters and
+names of CHEVIE.
+
 G. Pfeiffer, Character tables of Weyl groups in GAP, *Bayreuther Math.
 Schr.* **47** (1994) 165–222.
 
@@ -41,4 +56,7 @@ OrbitAl.charsym.betaSet
 OrbitAl.charsym.charValue
 OrbitAl.charsym.charTableSymmetric
 OrbitAl.charsym.charTableAlternating
+OrbitAl.charsym.charTableWreathSymmetric
+OrbitAl.charsym.charTableCyclic
+OrbitAl.charsym.charTableImprimitive
 ```

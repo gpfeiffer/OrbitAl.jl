@@ -897,6 +897,49 @@ end
     @test length(t.lens) == 804 && eltype(t.lens) == BigInt && sum(t.lens) == factorial(big(24)) ÷ 2
 end
 
+@testset "Wreath Products" begin
+    using OrbitAl.charsym, OrbitAl.syt, OrbitAl.cyclotomics
+    import OrbitAl.permgroup: elementClasses
+    # the number of r-tuples of partitions of n
+    npt(n, r) = r == 1 ? length(partitions(n)) : sum(npt(n - k, r - 1) * length(partitions(k)) for k in 0:n)
+    for r in 1:4, n in 0:6
+        ts = partitionTuples(n, r)
+        @test length(ts) == npt(n, r) && allunique(ts) && all(t -> sum(sum, t; init = 0) == n, ts)
+    end
+    @test partitionTuples(2, 2) == [[[1, 1], []], [[1], [1]], [[], [1, 1]], [[2], []], [[], [2]]]
+
+    # G(r, 1, n): orthogonality, class lengths, the reflection character
+    for (r, n) in [(1, 4), (2, 3), (3, 3), (4, 2), (5, 2), (3, 4)]
+        t = charTableImprimitive(r, n)
+        X, h, c = t.irrs, t.lens, length(t.lens)
+        N = r^n * factorial(n)
+        @test sum(h) == N && size(X) == (c, c)
+        @test all(sum(h[k] * X[i, k] * conj(X[j, k]) for k in 1:c) == Cyc(i == j ? N : 0) for i in 1:c, j in 1:c)
+        @test all(sum(X[i, k] * conj(X[i, l]) for i in 1:c) == Cyc(k == l ? N ÷ h[k] : 0) for k in 1:c, l in 1:c)
+        tr(z) = sum((E(r)^((((b-1)*r + 1)^z - 1) % r) for b in 1:n if div(((b-1)*r + 1)^z - 1, r) == b - 1); init = zero(Cyc{Int}))
+        refl = Vector{Int}[[n - 1], [1], (Int[] for _ in 3:r)...]
+        r > 1 && @test X[findfirst(==(refl), partitionTuples(n, r)), :] == tr.(t.reps)
+    end
+    # CHEVIE's CharTable(ComplexReflectionGroup(3, 1, 2)), second row
+    t = charTableImprimitive(3, 2)
+    @test t.irrs[2, :] == [2, -E(3)^2, -E(3), 2 * E(3), -1, 2 * E(3)^2, 0, 0, 0]
+    @test t.classnames == ["11..", "1.1.", "1..1", ".11.", ".1.1", "..11", "2..", ".2.", "..2"]
+    # the representatives lie in distinct classes of the right lengths
+    t = charTableImprimitive(3, 3)
+    cls, class = elementClasses(t.group)
+    ks = [class[z] for z in t.reps]
+    @test allunique(ks) && [length(cls[k]) for k in ks] == t.lens && order.(t.reps) == t.ords
+
+    # S3 wr S2, as in Pfeiffer's Character tables of Weyl groups in GAP (rows
+    # up to order: GAP's S3 has its characters in another order)
+    t = charTableWreathSymmetric(charTableSymmetric(3), 2)
+    gap = [[1, -1, 1, 1, -1, 1, -1, 1, -1], [4, -2, 1, 0, 1, -2, 0, 0, 0], [2, 0, 2, -2, 0, 2, 0, 0, 0],
+           [4, 0, -2, 0, 0, 1, -2, 0, 1], [4, 2, 1, 0, -1, -2, 0, 0, 0], [1, 1, 1, 1, 1, 1, -1, -1, -1],
+           [1, -1, 1, 1, -1, 1, 1, -1, 1], [4, 0, -2, 0, 0, 1, 2, 0, -1], [1, 1, 1, 1, 1, 1, 1, 1, 1]]
+    @test Set([Int.(t.irrs[i, :]) for i in 1:9]) == Set(gap)
+    @test t.lens == [1, 6, 4, 9, 12, 4, 6, 18, 12] && t.ords == [1, 2, 3, 2, 6, 3, 2, 4, 6]
+end
+
 @testset "Character Tables from Characters" begin
     using OrbitAl.charweyl, OrbitAl.coxeter
     h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]])     # S3

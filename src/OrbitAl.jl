@@ -22,7 +22,7 @@ include("sparsevec.jl")                  # on-demand, but needed by permgroup
 include("unionfind.jl")
 include("permgroup.jl")
 using .permgroup
-export PermGp, elements, conjClasses, closure, subgroups, subgpClasses
+export PermGp, cyclicGroup, elements, conjClasses, closure, subgroups, subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
 export isPrimePower, zuppos, normalizer, sylowSubgroup
 export support, orbitsOfGroup, isTransitive, minimalBlocks, blockSystem, isPrimitive

@@ -15,6 +15,7 @@ notebooks; `SimsGp` and `CoxeterGp` use a stabilizer chain instead.
 OrbitAl.permgroup.APermGp
 OrbitAl.permgroup.PermGp
 OrbitAl.permgroup.PermGp(::OrbitAl.permutation.Perm)
+OrbitAl.permgroup.cyclicGroup
 ```
 
 ---
