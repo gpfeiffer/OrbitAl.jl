@@ -13,13 +13,16 @@
 ##  lattice they span is reduced by LLL, whose vectors of norm 1 are
 ##  irreducibles again.  Here for rational characters, as Int vectors on the
 ##  classes, as for the Weyl groups: E6, E7 and E8 from symmetric groups and
-##  from each other.
+##  from each other.  The reduction (`sweep!`, `latticeRound!`) also takes
+##  characters with cyclotomic values, as `Cyc{Int}` vectors, with Galois
+##  conjugates (used by scripts/chartabM24.jl).
 ##
 ##  The lattice step needs a Z-basis of the span of all the characters, not
 ##  of an independent subset (which may span a sublattice of larger index):
-##  the characters are written in coordinates of an independent subset,
-##  brought to echelon form over Z, and only the short vectors after LLL are
-##  formed as class functions.
+##  the characters are written in coordinates of an independent subset
+##  (found by linear Union-Find, as in `spinning_with_images`), brought to
+##  echelon form over Z, and only the short vectors after LLL are formed as
+##  class functions.
 ##
 ##  References: the character table functions of GAP (InducedCyclic,
 ##  Reduced, Tensored, Symmetrizations, LLL); H. Cohen, A course in
@@ -33,7 +36,10 @@ export coxeterClassHead, exteriorPowers, charTableE
 import Base.Checked: checked_mul, checked_add
 using ..permutation
 using ..permgroup: PermGp
-using ..cyclotomics: Cyc
+using ..cyclotomics: Cyc, conductor, coefficients, primePowers, galois, unitGens
+using ..orbits: orbitl
+using ..sparsevec: SparseVec, unitVec
+using ..unionfind: find_with_coeffs
 using ..chartab: CharTable
 using ..syt: partitions
 using ..charsym: charTableSymmetric
@@ -50,6 +56,19 @@ What a character table needs to know about the classes of a group of order
 `N`: their lengths `lens`, the centralizer orders `cents`, and the power maps
 `pw`, where `pw[i][k+1]` is the class of the `k`-th power of an element of
 class `i`, for `k` in `0:order-1`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.charweyl
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3: 1, (1,2), (1,2,3)
+
+julia> h.cents
+3-element Vector{Int64}:
+ 6
+ 2
+ 3
+```
 """
 struct ClassHead
     N::Int
@@ -84,10 +103,17 @@ function scalarProduct(h::ClassHead, f, g)
     return Q(s, h.N)
 end
 
-##  number theory for the Ramanujan sums
-mobius(n) = (ps = [p for p in 2:n if n % p == 0 && all(p % q != 0 for q in 2:p-1)];
-             any(n % p^2 == 0 for p in ps) ? 0 : (-1)^length(ps))
-totient(n) = count(k -> gcd(k, n) == 1, 1:n)
+##  for cyclotomic values: (1/|G|) sum f(x) conj(g(x)), rational for
+##  characters (an error otherwise); overflow-checked in Cyc{Int}
+function scalarProduct(h::ClassHead, f::AbstractVector{<:Cyc}, g::AbstractVector{<:Cyc})
+    s = sum(h.lens[k] * f[k] * conj(g[k]) for k in eachindex(f))
+    return Q(Rational(s)) / h.N
+end
+
+##  number theory for the Ramanujan sums, from the prime powers q = p^k
+##  exactly dividing n
+mobius(n) = (pq = primePowers(n); all(p == q for (p, q) in pq) ? (-1)^length(pq) : 0)
+totient(n) = prod(q - q ÷ p for (p, q) in primePowers(n); init = 1)
 ramanujan(d, k) = (g = gcd(d, k); mobius(d ÷ g) * totient(d) ÷ totient(d ÷ g))
 
 """
@@ -197,8 +223,36 @@ function reduceBy(h, irr, psi)
     return psi
 end
 
-##  add an irreducible (up to sign) unless known
-addIrr!(irr, chi) = (chi = chi[1] < 0 ? -chi : chi; chi in irr || push!(irr, chi); irr)
+##  -- where rational and cyclotomic characters differ --
+
+##  the Galois conjugates of a character, itself first
+galoisConjugates(chi::AbstractVector{<:Integer}) = [chi]
+galoisConjugates(chi::AbstractVector{<:Cyc}) =
+    orbitl(unitGens(lcm(conductor.(chi))), chi, (x, j) -> galois.(x, j))
+
+##  characters as rational vectors: their values, or for cyclotomic values
+##  their coefficients on the Zumbroich basis of Q(E(e_k)), e_k the lcm of the
+##  conductors of the values on class k, one block of e_k positions for each
+##  class (the bases of Q(E(n)) for n | e_k are not part of that of Q(E(e_k)),
+##  so a common field is needed for the map to be linear)
+rationalVecs(vs::AbstractVector{<:AbstractVector{<:Integer}}) = [SparseVec(Q.(v)) for v in vs]
+function rationalVecs(vs::AbstractVector{<:AbstractVector{<:Cyc}})
+    es = [lcm([conductor(v[k]) for v in vs]) for k in eachindex(vs[1])]
+    return map(vs) do v
+        cs = reduce(vcat, [coefficients(v[k], es[k]) for k in eachindex(v)])
+        poss = findall(!iszero, cs)
+        SparseVec(poss, Q.(cs[poss]))
+    end
+end
+
+##  add an irreducible (up to sign) and its Galois conjugates, unless known
+function addIrr!(irr, chi)
+    Integer(chi[1]) < 0 && (chi = -chi)
+    for g in galoisConjugates(chi)
+        g in irr || push!(irr, g)
+    end
+    return irr
+end
 
 ##  reduce the candidates until no new irreducible appears; drop zeros
 function sweep!(h, irr, cands)
@@ -217,25 +271,30 @@ function sweep!(h, irr, cands)
     return cands
 end
 
-##  a Z-basis of the lattice spanned by cands: an independent subset B (each
-##  candidate tested by its norm after projection onto the span of B), the
-##  coordinates of all candidates in B, cleared of denominators and brought
-##  to echelon form over Z.  Returns B, the basis as coordinates in B, and
-##  the Gram matrix of B.
+##  a Z-basis of the lattice spanned by cands: an independent subset B and
+##  the coordinates of all candidates in B, by linear Union-Find with
+##  witnesses (as `coordinates!` in `linear.spinning_with_images`: a
+##  candidate that does not reduce to 0 is new, and joins B), cleared of
+##  denominators and brought to echelon form over Z.  Returns B, the basis as
+##  coordinates in B, and the Gram matrix of B.
 function zBasis(h, cands)
-    B = Vector{Int}[]
-    Gm = zeros(Q, 0, 0); Gi = zeros(Q, 0, 0)
-    for v in cands
-        rhs = Q[scalarProduct(h, v, b) for b in B]
-        vv = scalarProduct(h, v, v)
-        res = vv - (isempty(B) ? zero(Q) : rhs' * (Gi * rhs))
-        iszero(res) && continue
-        push!(B, v)
-        Gm = [Gm rhs; rhs' vv]
-        Gi = inv(Gm)
+    B = eltype(cands)[]
+    parent = Dict{Int, SparseVec{Q}}()   # the span of B, as relations
+    coeffs = Dict{Int, SparseVec{Q}}()   # the relations as combinations of B
+    function coordinates!(z, rz)                   # rz: z as a rational vector
+        v, c = find_with_coeffs(parent, coeffs, rz, zero(SparseVec{Q}))
+        length(v) > 0 || return c                  # z = sum of c[l] B[l]
+        push!(B, z)
+        m = length(B)
+        i, g = v.poss[end], v.vals[end]            # v = z - sum of c[l] B[l]
+        parent[i] = unitVec(Q, i) - v / g
+        coeffs[i] = (unitVec(Q, m) - c) / g
+        return unitVec(Q, m)
     end
+    cs = [coordinates!(v, rv) for (v, rv) in zip(cands, rationalVecs(cands))]
     d = length(B)
-    coords = [Gi * Q[scalarProduct(h, v, b) for b in B] for v in cands]
+    coords = [(x = zeros(Q, d); x[c.poss] = c.vals; x) for c in cs]
+    Gm = Q[scalarProduct(h, u, v) for u in B, v in B]
     D = lcm([denominator(c) for v in coords for c in v])
     rows = [BigInt.(D .* v) for v in coords]
     out = Vector{BigInt}[]
@@ -255,11 +314,11 @@ function zBasis(h, cands)
     return B, Q[v[j] // D for v in out, j in 1:d], Gm
 end
 
-##  the class function with coordinates x in B
+##  the class function with coordinates x in B, with values of the type of
+##  those of B (an InexactError unless integral)
 function combine(B, x)
-    v = sum(x[j] .* Q.(B[j]) for j in eachindex(B) if !iszero(x[j]))
-    all(isinteger, v) || error("combine: not integral")
-    return Int.(v)
+    v = sum(x[j] .* B[j] for j in eachindex(B) if !iszero(x[j]))
+    return eltype(eltype(B)).(v)
 end
 
 ##  LLL reduction (delta = 3/4) of an independent basis with Gram matrix Gm,
@@ -404,6 +463,21 @@ representatives `reps` (as [`classReps`](@ref OrbitAl.simsgroup.classReps)),
 as a [`ClassHead`](@ref), together with the function `classOf` that finds
 the class of an element, by `coxeterMinRep`: returns
 `(head, reps, classOf)`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.coxeter, OrbitAl.charweyl
+
+julia> W = CoxeterGp("A", 2);
+
+julia> h, reps, classOf = coxeterClassHead(W);
+
+julia> coxeterWord.(Ref(W), reps), h.lens, h.pw
+([Int64[], [1], [2, 1]], [1, 3, 2], [[1], [1, 2], [1, 3, 3]])
+
+julia> classOf(W.gens[2])
+2
+```
 """
 function coxeterClassHead(W)
     reps, lens, _ = classReps(W)
@@ -419,9 +493,11 @@ function charpoly(M)
     n = size(M, 1)
     c = zeros(Int, n)
     Mk = zeros(Int, n, n)
-    I_ = Int[i == j for i in 1:n, j in 1:n]
     for k in 1:n
-        Mk = M * Mk + (k == 1 ? I_ : c[k-1] * I_)
+        Mk = M * Mk
+        for i in 1:n
+            Mk[i, i] += k == 1 ? 1 : c[k-1]        # + c[k-1] I, c[0] = 1
+        end
         MMk = M * Mk
         t = sum(MMk[i, i] for i in 1:n)
         t % k == 0 || error("charpoly: not integral")
@@ -471,7 +547,7 @@ function symmetricClasses(W, ts)
     elts = map(partitions(n)) do pi
         g = W.one; p = 1
         for k in pi
-            for j in p:p+k-2; g = g * ts[j]; end
+            g *= prod(ts[p:p+k-2]; init = W.one)   # the Coxeter element of the block
             p += k
         end
         g
@@ -519,7 +595,8 @@ function charTableE(n::Int)
     s0 = highestReflection(W)
     sgn = [(-1)^coxeterLength(W, w) for w in reps]
     chars = vcat([ones(Int, length(reps)), sgn], exteriorPowers(W, reps))
-    sources = []
+    # the subgroups: (elements of its classes, centralizer orders, characters)
+    sources = Tuple{Vector{Perm}, Vector{Int}, Vector{Vector{Int}}}[]
     if n == 6           # A5 x A1: the chain 1-3-4-5-6, and s0 on node 2
         push!(sources, timesA1(symmetricClasses(W, s[[1, 3, 4, 5, 6]])..., s0))
     elseif n == 7       # A7: the chain 0-1-3-4-5-6-7
