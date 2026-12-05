@@ -6,42 +6,11 @@
 #C  Character tables of symmetric groups and wreath products G wr S_n, by the
 ##  Murnaghan-Nakayama formula
 ##
-##  The classes and the irreducible characters of S_n are both labelled by
-##  the partitions of n.  For a class pi = (k, rho) with largest part k,
-##
-##      chi^alpha(pi) = sum (-1)^l(R) chi^(alpha - R)(rho),
-##
-##  the sum over the rim hooks R of length k of alpha, l(R) the leg length.
-##
-##  Hooks are found on beta sets: alpha = (a_1, ..., a_l) has the beta set
-##  {a_i + l - i}, beads on an abacus.  A k-hook is a bead b with b - k free;
-##  removing it moves the bead to b - k, and the leg length is the number of
-##  beads passed.
-##
-##  The whole table needs no recursion on values: the column of pi in the
-##  table of S_n is a signed sum of entries of the column of rho in the table
-##  of S_(n-k), as recorded in the list of k-hooks of the partitions of
-##  m = |pi| (which partitions alpha - R, with which signs), each list made
-##  when a column first needs it.  The columns are built as the partitions
-##  are, by adding a largest part, each column only once, and only those
-##  needed (for A_n, the even classes).
-##
-##  The table of A_n follows (Frobenius): a class of A_n is a class of S_n
-##  of even permutations, and it splits in two exactly when its parts are
-##  distinct and odd.  For alpha not self-conjugate, chi^alpha and
-##  chi^alpha' restrict to the same irreducible character.  For alpha = alpha'
-##  the restriction is chi^alpha+ + chi^alpha-, each half of chi^alpha, except
-##  on the two classes whose parts are the diagonal hook lengths h of alpha,
-##  where they take the values (e +- sqrt(e prod h))/2, e = chi^alpha(h),
-##  or, with the ATLAS irrationality b_N = (-1 + sqrt(e N))/2 for N = prod h,
-##  -e b_N on the class with the same sign and e (1 + b_N) on the other.
-##
-##  The wreath product G wr S_n of a group G with r classes (Case B of the
-##  reference below), and so the complex reflection group G(r, 1, n) =
-##  C_r wr S_n: classes and characters are labelled by the r-tuples of
-##  partitions of n, and a value chi^alpha(pi) is, for a part k of pi^t, the
-##  sum over s of phi_s(g_t) times the Murnaghan-Nakayama sum over the
-##  k-hooks of alpha^s; column by column as for S_n.
+##  Values by rim hooks on beta sets; the whole table column by column, each
+##  column of S_n a signed sum of entries of a column of S_(n-k), from the
+##  k-hooks of the partitions of m, made when a column first needs them; A_n
+##  from the even columns of S_n; G wr S_n and G(r, 1, n) column by column
+##  as for S_n.  The details are on the docs page, docs/src/charsym.md.
 ##
 ##  Reference: G. Pfeiffer, Character tables of Weyl groups in GAP, Bayreuth.
 ##  Math. Schr. 47 (1994) 165-222: the functions `chi3`, `InductionScheme`,

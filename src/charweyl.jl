@@ -5,24 +5,12 @@
 ##
 #C  Character tables from characters: induce, tensor, reduce, LLL
 ##
-##  A character table can be built without listing the elements of the
-##  group, from its classes (lengths and power maps) and some characters:
-##  characters induced from subgroups with known tables, tensor products and
-##  symmetrizations.  These are reduced by the irreducibles found so far
-##  (anything of norm 1 is one, up to sign), and when that stalls, the
-##  lattice they span is reduced by LLL, whose vectors of norm 1 are
-##  irreducibles again.  Here for rational characters, as Int vectors on the
-##  classes, as for the Weyl groups: E6, E7 and E8 from symmetric groups and
-##  from each other.  The reduction (`sweep!`, `latticeRound!`) also takes
-##  characters with cyclotomic values, as `Cyc{Int}` vectors, with Galois
-##  conjugates (used by scripts/chartabM24.jl).
-##
-##  The lattice step needs a Z-basis of the span of all the characters, not
-##  of an independent subset (which may span a sublattice of larger index):
-##  the characters are written in coordinates of an independent subset
-##  (found by linear Union-Find, as in `spinning_with_images`), brought to
-##  echelon form over Z, and only the short vectors after LLL are formed as
-##  class functions.
+##  Induce, tensor and symmetrize characters, reduce them by the irreducibles
+##  found, and reduce the lattice they span by LLL, from a Z-basis kept as
+##  coordinates in an independent subset (linear Union-Find); for Int
+##  characters (the Weyl groups E6, E7, E8) and, in the reduction, Cyc{Int}
+##  ones (scripts/chartabM24.jl).  The details are on the docs page,
+##  docs/src/charweyl.md.
 ##
 ##  References: the character table functions of GAP (InducedCyclic,
 ##  Reduced, Tensored, Symmetrizations, LLL); H. Cohen, A course in

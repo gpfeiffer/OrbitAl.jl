@@ -5,36 +5,12 @@
 ##
 #C  Character tables of permutation groups, by the Dixon-Schneider method
 ##
-##  The class sums C_j span the centre of the group algebra, with
-##
-##      C_j C_k = sum_l a_jkl C_l,   a_jkl = #{x in C_j : x^-1 z_l in C_k},
-##
-##  for a representative z_l of class l.  An irreducible character chi acts on
-##  the centre by the central character w_j = h_j chi(z_j) / chi(1), h_j the
-##  class length, so w_j w_k = sum_l a_jkl w_l.  Counting triples gives
-##  a_jkl h_l = a_j'lk h_k (j' the class of z_j^-1), and so
-##
-##      w_j' chi(z_k) = sum_l chi(z_l) a_jlk:
-##
-##  the character chi itself is a common row eigenvector of the class matrices
-##  M_j = (a_jkl)_kl (Schneider), with eigenvalue w_j', and the common
-##  eigenspaces are lines.
-##
-##  Dixon: all this works mod a prime p = 1 mod the exponent e of the group,
-##  where the e-th roots of unity, and so the character values, live in GF(p).
-##  Split the space by the eigenspaces of the class matrices, piece by piece
-##  (Schneider): on a piece of dimension d, M_j acts through d rows of M_j,
-##  so only those are computed, and the 1-dimensional pieces are done.
-##  Normalize the eigenvector v by v_1 = 1 (class 1 is the identity), so v = chi / chi(1),
-##  and get chi(1) from the norm
-##
-##      sum_k h_k v_k v_k' = |G| / chi(1)^2.
-##
-##  For z of order m, the eigenvalue E(m)^a
-##  of z has multiplicity (1/m) sum_l chi(z^l) E(m)^(-a l), a small integer,
-##  which is computed mod p with E(m) = g^((p-1)/m) for a primitive root g,
-##  and chi(z) = sum_a mult_a E(m)^a.  With p > 2 sqrt|G|, chi(1) is the
-##  smaller of the two square roots, and all multiplicities are < p.
+##  The irreducible characters are the common row eigenvectors of the class
+##  matrices; Dixon finds them mod a prime p = 1 mod the exponent, splitting
+##  the space piece by piece (Schneider: only d rows of a class matrix on a
+##  piece of dimension d), and lifts the values to cyclotomics from the
+##  eigenvalue multiplicities.  The details, and the choice of p, are on the
+##  docs page, docs/src/chartab.md.
 ##
 ##  References: J. D. Dixon, High speed computation of group characters,
 ##  Numer. Math. 10 (1967) 446-450.

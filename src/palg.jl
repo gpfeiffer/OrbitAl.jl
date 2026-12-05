@@ -5,38 +5,12 @@
 ##
 #C  Algebras on a prefix-closed basis of words
 ##
-##  An algebra `A`, free of rank `d` over a commutative ring `Lambda`, given
-##  by generators `p_1, .., p_r` and a basis of positive words in them,
-##
-##      b_1 = 1,  ..,  b_d,   b_x = b_(parent[x]) T_(letter[x]),
-##
-##  closed under prefixes.  What is stored is the sparse multiplication by one
-##  generator on each side, `right[j][x] = b_x T_j` and `left[j][x] = T_j b_x`;
-##  every other product is built from those.  The algebra need not commute,
-##  so the two tables are different data.
-##
-##  Each generator has a minimal polynomial, `params[j] = [c_0, .., c_(k-1)]`
-##  with the constant term first:
-##
-##      T_j^k = c_(k-1) T_j^(k-1) + .. + c_1 T_j + c_0,
-##
-##  and `c_0` is a unit, which is what makes `T_j^-1` an element of `A`.
-##  Generators that are to share a minimal polynomial share a vector.
-##
-##  `cyclicAlg(params)` is the one-generator case, where the basis is
-##  `1, u, .., u^(d-1)` and the algebra is commutative.  `ugen`, `uinv`,
-##  `upow` and `squareParams` belong to it alone and assert `iscyclic`.
-##
-##  The coefficient type `T` carries the ground ring: `Zn{p}` for a run over
-##  `F_p`, a polynomial type for a symbolic one, and nothing here branches on
-##  which.  Zero and one are taken from a parameter instance, not from
-##  `zero(T)`, so a type that defines them only on instances still works.
-##
-##  This is the Hecke algebra of a parabolic subgroup when the generators are
-##  braid generators, but nothing below assumes that.  Unlike
-##  [`OrbitAl.hecke`](@ref), which stores no elements and so serves a Coxeter
-##  group as large as `E_8`, a `PAlg` stores both multiplication tables and is
-##  for an algebra whose basis can be held: ranks into the tens of thousands.
+##  An algebra free of rank d over a commutative ring, on a prefix-closed
+##  basis of words in its generators, with the multiplication by each
+##  generator stored on each side, and one minimal polynomial per generator,
+##  constant term first.  `cyclicAlg` is the one-generator case, where
+##  `ugen`, `uinv`, `upow` and `squareParams` apply.  The details, and the
+##  comparison with `OrbitAl.hecke`, are on the docs page, docs/src/palg.md.
 ##
 module palg
 

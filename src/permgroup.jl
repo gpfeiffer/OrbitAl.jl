@@ -674,16 +674,10 @@ end
     intersect(G, H)
     G ∩ H
 
-Return generators of G ∩ H by a BFS through H's Cayley graph from the
-identity. A `Dict` tracks visited elements with value `0` (in the current
-`K` at discovery: marked seen but not queued), `1` (in G: queued and added
-as a new generator of `K`), or `2` (not in G: queued as a coset
-representative). Skipping elements of `K` is safe: for `z ∈ K` and
-`b ∈ H.gens`, either `b ∈ G` (hence `b ∈ K`, so `z*b ∈ K` already) or
-`b ∉ G` (so `z*b ∉ G`). Elements of non-trivial cosets of K in H lie
-outside K and are therefore always queued on first encounter, so every
-coset of K in H is represented in the queue. Not all elements of H
-need be visited.
+Return the intersection of `G` and `H`, as a `PermGp`, by a BFS through the
+Cayley graph of `H` from the identity, keeping the elements that lie in `G`
+as generators; elements of the intersection found so far are not visited
+again, so not all elements of `H` need be visited.
 
 # Examples
 ```jldoctest

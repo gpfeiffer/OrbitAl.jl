@@ -16,19 +16,25 @@ characters themselves are the common row eigenvectors of the class matrices.
 Dixon's idea is to find them modulo a prime ``p \equiv 1`` modulo the
 exponent of the group, where all the character values live in
 ``\mathbb{F}_p``.  The space is split by the eigenspaces of one class
-matrix after another, until all pieces are lines.  An eigenvector ``v``
-with ``v_1 = 1`` is ``\chi/\chi(1)``, and the degree follows from the norm,
+matrix after another, until all pieces are lines (Schneider): on a piece of
+dimension ``d``, ``M_j`` acts through ``d`` of its rows, so only those rows
+are computed.  An eigenvector ``v`` with ``v_1 = 1`` is ``\chi/\chi(1)``,
+and the degree follows from the norm,
 ``\sum_k h_k v_k v_{k'} = |G|/\chi(1)^2``.  Each value
 ``\chi(z)``, for ``z`` of order ``m``, is lifted to a cyclotomic
 (see [Cyclotomic Numbers](cyclotomics.md)) from the multiplicities
 ``\frac1m \sum_l \chi(z^l) E(m)^{-al}`` of the eigenvalues ``E(m)^a`` of
-``z``, small integers computed modulo ``p``.
+``z``, small integers computed modulo ``p``, with ``E(m) = g^{(p-1)/m}``
+for a primitive root ``g`` modulo ``p``.  The prime is chosen with
+``p > 2\sqrt{|G|}``, so that ``\chi(1)`` is the smaller of the two square
+roots of ``|G|/(\sum_k h_k v_k v_{k'})`` modulo ``p``, and every
+multiplicity is less than ``p``: the lifted values are exact.
 
 Only one character in each Galois class is lifted: the Galois group of
 ``\mathbb{Q}(E(e))``, ``e`` the exponent, acts on the characters by
 [`galois`](@ref OrbitAl.cyclotomics.galois) on their values, and the other
-characters of the class are the orbit of the lifted one, by `orbitl` with
-generators of the units mod ``e``.
+characters of the class are the orbit of the lifted one, by
+[`galoisOrbit`](@ref OrbitAl.cyclotomics.galoisOrbit).
 
 J. D. Dixon, High speed computation of group characters, *Numer. Math.*
 **10** (1967) 446–450.
