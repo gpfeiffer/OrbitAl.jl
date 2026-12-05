@@ -218,6 +218,18 @@ function primePowers(n)
     return pq
 end
 
+##  (s, m) with n = s^2 m and m squarefree, for an integer n != 0 (m has the
+##  sign of n): for each prime power q = p^k exactly dividing n, k is even
+##  if and only if q is a square
+function squarePart(n)
+    s, m = 1, sign(n)
+    for (p, q) in primePowers(abs(n))
+        r = isqrt(q)
+        r * r == q ? (s *= r) : (s *= isqrt(q ÷ p); m *= p)
+    end
+    return s, m
+end
+
 ##  the primes of n, with their p-parts q and w = (n/q)^-1 mod q, which turns
 ##  k mod q into the CRT coordinate b; remembered
 const PQW = Dict{Int, Vector{NTuple{3, Int}}}()
@@ -780,13 +792,7 @@ julia> ER(7)^2, ER(1//8)^2
 function ER(n::Integer)
     n == 0 && return Cyc(0)
     root = n < 0 ? E(4) : Cyc(1)
-    s, m = 1, 1                                    # |n| = s^2 m, m squarefree
-    for (p, q) in primePowers(abs(n))
-        k = 0                                      # q = p^k
-        while q > 1; q ÷= p; k += 1; end
-        s *= p^(k ÷ 2)
-        isodd(k) && (m *= p)
-    end
+    s, m = squarePart(abs(n))                      # |n| = s^2 m, m squarefree
     if iseven(m)                                   # sqrt(2) = E(8) - E(8)^3
         root *= E(8) - E(8)^3
         m ÷= 2
@@ -890,14 +896,7 @@ function quadratic(x::Cyc)
     y === nothing && return nothing
     t = Int(Integer(x + y))
     s = x - y
-    D = Int(Integer(s * s))                       # f^2 n, n squarefree
-    f, n = 1, sign(D)
-    for (p, q) in primePowers(abs(D))
-        k = 0
-        while q > 1; q ÷= p; k += 1; end
-        f *= p^(k ÷ 2)
-        isodd(k) && (n *= p)
-    end
+    f, n = squarePart(Int(Integer(s * s)))        # (x - x^*)^2 = f^2 n
     b = 2 * x == t + f * ER(n) ? f : -f
     a, d = t, 2
     if iseven(t) && iseven(b)
