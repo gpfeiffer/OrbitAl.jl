@@ -62,11 +62,8 @@ julia> using OrbitAl.charweyl
 
 julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3: 1, (1,2), (1,2,3)
 
-julia> h.cents
-3-element Vector{Int64}:
- 6
- 2
- 3
+julia> print(h.cents)
+[6, 2, 3]
 ```
 """
 struct ClassHead
@@ -170,11 +167,8 @@ julia> using OrbitAl.charweyl
 
 julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
 
-julia> induced(h, [2, 2], [1, 2], [1, -1])     # the sign of S2 = <(1,2)>
-3-element Vector{Int64}:
-  3
- -1
-  0
+julia> print(induced(h, [2, 2], [1, 2], [1, -1]))     # the sign of S2 = <(1,2)>
+[3, -1, 0]
 ```
 """
 function induced(h::ClassHead, hcents, fusion, chi)

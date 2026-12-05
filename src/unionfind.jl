@@ -61,14 +61,8 @@ julia> parent = collect(1:6);
 julia> unite!(parent, 6, 4), unite!(parent, 1, 6), unite!(parent, 4, 1)
 (6, 4, 0)
 
-julia> parent
-6-element Vector{Int64}:
- 1
- 2
- 3
- 1
- 5
- 4
+julia> print(parent)
+[1, 2, 3, 1, 5, 4]
 ```
 """
 function unite!(parent::Vector{Int}, i::Int, j::Int)
@@ -129,14 +123,8 @@ julia> parent = collect(1:6);
 
 julia> unite!(parent, 1, 4); unite!(parent, 5, 2); unite!(parent, 4, 6);
 
-julia> classNumbers(parent)
-6-element Vector{Int64}:
- 1
- 2
- 3
- 1
- 2
- 1
+julia> print(classNumbers(parent))
+[1, 2, 3, 1, 2, 1]
 ```
 """
 function classNumbers(parent::Vector{Int})

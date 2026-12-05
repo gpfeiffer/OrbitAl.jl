@@ -34,10 +34,8 @@ Each edge `(i, j)` indicates that generators `s_i` and `s_j` have Coxeter order 
 ```jldoctest
 julia> using OrbitAl, OrbitAl.coxeter
 
-julia> coxeterGraph("A", 3)
-2-element Vector{Tuple{Int64, Int64}}:
- (1, 2)
- (2, 3)
+julia> print(coxeterGraph("A", 3))
+[(1, 2), (2, 3)]
 ```
 """
 function coxeterGraph(series::String, rank::Int)
@@ -344,12 +342,8 @@ Return the product of the polynomials with coefficient lists `a` and `b`
 ```jldoctest
 julia> using OrbitAl, OrbitAl.coxeter
 
-julia> conv(qint(2), qint(3))
-4-element Vector{Int64}:
- 1
- 2
- 2
- 1
+julia> print(conv(qint(2), qint(3)))
+[1, 2, 2, 1]
 ```
 """
 conv(a, b) = [sum(a[i] * b[k - i + 1] for i in eachindex(a) if 1 <= k - i + 1 <= length(b)) for k in 1:length(a) + length(b) - 1]
@@ -385,12 +379,8 @@ julia> using OrbitAl, OrbitAl.coxeter
 
 julia> W = CoxeterGp(cartanMat("A", 2));
 
-julia> poincareByChain(W)
-4-element Vector{Int64}:
- 1
- 2
- 2
- 1
+julia> print(poincareByChain(W))
+[1, 2, 2, 1]
 
 julia> W = CoxeterGp(cartanMat("E", 8));
 
@@ -591,13 +581,8 @@ julia> [coxeterWord(W, w) for w in c.reps]
  [2, 1]
  [3, 2, 1]
 
-julia> c.lens        # the class lengths
-5-element Vector{Int64}:
- 1
- 6
- 3
- 8
- 6
+julia> print(c.lens)        # the class lengths
+[1, 6, 3, 8, 6]
 ```
 """
 function classReps(W::ACoxeterGp)

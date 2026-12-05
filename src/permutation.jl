@@ -206,11 +206,8 @@ julia> using OrbitAl
 julia> 1 ^ Perm([2, 1, 3])
 2
 
-julia> [1, 2, 3] ^ Perm([2, 1, 3])
-3-element Vector{Int64}:
- 2
- 1
- 3
+julia> print([1, 2, 3] ^ Perm([2, 1, 3]))
+[2, 1, 3]
 ```
 """
 ^(x::Int, perm::Perm) = perm.list[x]
@@ -325,10 +322,8 @@ Returns the cycle type: cycle lengths sorted in decreasing order.
 ```jldoctest
 julia> using OrbitAl
 
-julia> shape(Perm([2, 3, 1, 5, 4]))
-2-element Vector{Int64}:
- 3
- 2
+julia> print(shape(Perm([2, 3, 1, 5, 4])))
+[3, 2]
 ```
 """
 shape(perm::Perm) = sort(length.(cycles(perm)), rev=true)
@@ -449,10 +444,8 @@ These are the standard Coxeter generators of the symmetric group `Sₙ`.
 ```jldoctest
 julia> using OrbitAl
 
-julia> transpositions(3)
-2-element Vector{Perm}:
- Perm([2, 1, 3])
- Perm([1, 3, 2])
+julia> print(transpositions(3))
+Perm[Perm([2, 1, 3]), Perm([1, 3, 2])]
 ```
 """
 transpositions(n::Int) = [Perm(n, [[j-1, j]]) for j in 2:n]
@@ -469,13 +462,8 @@ julia> using OrbitAl
 
 julia> p = Perm(5); shuffle!(p);
 
-julia> sort(p.list)
-5-element Vector{Int64}:
- 1
- 2
- 3
- 4
- 5
+julia> print(sort(p.list))
+[1, 2, 3, 4, 5]
 ```
 """
 function shuffle!(perm::Perm)
@@ -498,13 +486,8 @@ julia> using OrbitAl
 
 julia> p = rand(Perm, 5);
 
-julia> sort(p.list)
-5-element Vector{Int64}:
- 1
- 2
- 3
- 4
- 5
+julia> print(sort(p.list))
+[1, 2, 3, 4, 5]
 ```
 """
 rand(T::Type{X}, n::Int) where X <: Perm = shuffle!(one(Perm, n))
@@ -520,11 +503,8 @@ This is the standard Pólya action of a permutation on a list.
 ```jldoctest
 julia> using OrbitAl
 
-julia> permuted([10, 20, 30], Perm([2, 3, 1]))
-3-element Vector{Int64}:
- 30
- 10
- 20
+julia> print(permuted([10, 20, 30], Perm([2, 3, 1])))
+[30, 10, 20]
 ```
 """
 permuted(list::Array, perm::Perm) = list[inv(perm).list]

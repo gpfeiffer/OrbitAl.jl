@@ -29,10 +29,8 @@ julia> T = coset_table(presentations.G12, presentations.G12.sbgp);
 julia> T.active
 24
 
-julia> perms(coset_table(presentations.A2, presentations.A2.sbgp))
-2-element Vector{Perm}:
- Perm([2, 1, 3])
- Perm([1, 3, 2])
+julia> print(perms(coset_table(presentations.A2, presentations.A2.sbgp)))
+Perm[Perm([2, 1, 3]), Perm([1, 3, 2])]
 
 julia> sizeOfGroup(PermGp(coset_table(presentations.A3, Vector{Int}[])))
 24

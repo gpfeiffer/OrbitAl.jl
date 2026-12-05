@@ -258,16 +258,8 @@ them, as in GAP's `ZumbroichBase(n, 1)`.
 ```jldoctest
 julia> using OrbitAl.cyclotomics
 
-julia> zumbroichBase(20)
-8-element Vector{Int64}:
-  1
-  4
-  8
-  9
- 12
- 13
- 16
- 17
+julia> print(zumbroichBase(20))
+[1, 4, 8, 9, 12, 13, 16, 17]
 
 julia> length(zumbroichBase(45))
 24
@@ -931,22 +923,11 @@ a multiple of the conductor.  This is GAP's `CoeffsCyc(x, n)`.
 ```jldoctest
 julia> using OrbitAl.cyclotomics
 
-julia> coefficients(E(4), 8)
-8-element Vector{Int64}:
- 0
- 0
- 1
- 0
- 0
- 0
- 0
- 0
+julia> print(coefficients(E(4), 8))
+[0, 0, 1, 0, 0, 0, 0, 0]
 
-julia> coefficients(Cyc(1), 3)
-3-element Vector{Int64}:
-  0
- -1
- -1
+julia> print(coefficients(Cyc(1), 3))
+[0, -1, -1]
 ```
 """
 function coefficients(x::Cyc, n::Int)

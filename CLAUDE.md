@@ -71,4 +71,10 @@ OrbitAl.jl is a Julia package for computational group theory and orbit algorithm
 
 ## Documentation
 
-Inline docstrings use `@doc`-compatible format and are tested via Documenter.jl doctests. When adding exported functions, add a docstring with at least one `jldoctest` block. The docs CI runs `julia --project=docs docs/make.jl` on push to `main`.
+Inline docstrings use `@doc`-compatible format and are tested via Documenter.jl doctests. The docs CI runs `julia --project=docs docs/make.jl` on push to `main`.
+
+- Every exported name gets a docstring (indented signature first, then prose, then `# Examples` with a `jldoctest` block if it has one) and is listed on its module's page in `docs/src`.
+- The main entry points of a module (constructors, the functions a user calls first, anything with a nontrivial result) get their own `jldoctest`.
+- Lesser used exports (accessors, small helpers, variants of a documented function) may have a short docstring without an example, if a worked example on the module's docs page or in a related docstring shows them in use.
+- Keep implementation notes and design rationale for maintainers in comments, not in docstrings.
+- In doctests, print a flat vector (of numbers, tuples, permutations, ...) on one line with `print(...)` rather than letting the REPL display it one entry per line; vectors of vectors, whose entries are rows, may keep the REPL display.

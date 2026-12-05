@@ -38,12 +38,8 @@ Inverse of `newtonSum`: `newtonDif(newtonSum(list)) == list`.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.syt
 
-julia> newtonDif([1, 3, 6, 10])
-4-element Vector{Int64}:
- 1
- 2
- 3
- 4
+julia> print(newtonDif([1, 3, 6, 10]))
+[1, 2, 3, 4]
 ```
 """
 function newtonDif(list::Vector)
@@ -64,12 +60,8 @@ Inverse of `newtonDif`: `newtonSum(newtonDif(list)) == list`.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.syt
 
-julia> newtonSum([1, 2, 3, 4])
-4-element Vector{Int64}:
-  1
-  3
-  6
- 10
+julia> print(newtonSum([1, 2, 3, 4]))
+[1, 3, 6, 10]
 ```
 """
 function newtonSum(list::Vector)
@@ -97,11 +89,8 @@ Inverse of `newtonSumR`: `newtonDifR(newtonSumR(list)) == list`.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.syt
 
-julia> newtonDifR([6, 5, 3])
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(newtonDifR([6, 5, 3]))
+[1, 2, 3]
 ```
 """
 newtonDifR(list::Vector) = reverse(newtonDif(reverse(list)))
@@ -120,11 +109,8 @@ Inverse of `newtonDifR`: `newtonSumR(newtonDifR(list)) == list`.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.syt
 
-julia> newtonSumR([1, 2, 3])
-3-element Vector{Int64}:
- 6
- 5
- 3
+julia> print(newtonSumR([1, 2, 3]))
+[6, 5, 3]
 ```
 """
 newtonSumR(list::Vector) = reverse(newtonSum(reverse(list)))
@@ -152,14 +138,8 @@ Inverse of `subsetComposition`.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.syt
 
-julia> compositionSubset(9, [4, 5, 7])
-6-element Vector{Int64}:
- 1
- 1
- 1
- 3
- 2
- 1
+julia> print(compositionSubset(9, [4, 5, 7]))
+[1, 1, 1, 3, 2, 1]
 ```
 """
 compositionSubset(n::Int, set::Vector{Int}) = newtonDif(setdiff(1:n, set))
@@ -177,11 +157,8 @@ Inverse of `compositionSubset`.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.syt
 
-julia> subsetComposition(9, [1, 1, 1, 3, 2, 1])
-3-element Vector{Int64}:
- 4
- 5
- 7
+julia> print(subsetComposition(9, [1, 1, 1, 3, 2, 1]))
+[4, 5, 7]
 ```
 """
 subsetComposition(n::Int, com::Vector{Int}) = setdiff(1:n, newtonSum(com))
@@ -198,10 +175,8 @@ Remove element `s` from `set` and return the resulting set.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.syt
 
-julia> takeAway([1, 2, 3], 2)
-2-element Vector{Int64}:
- 1
- 3
+julia> print(takeAway([1, 2, 3], 2))
+[1, 3]
 ```
 """
 takeAway(set::Union{Set,Vector}, s) = setdiff(set, s)
@@ -360,13 +335,8 @@ The histogram of the partition `pi` of `n`: the list ``[a_1, …, a_n]``,
 ```jldoctest
 julia> using OrbitAl.syt
 
-julia> histogram([3, 1, 1])
-5-element Vector{Int64}:
- 2
- 0
- 1
- 0
- 0
+julia> print(histogram([3, 1, 1]))
+[2, 0, 1, 0, 0]
 ```
 """
 function histogram(pi)

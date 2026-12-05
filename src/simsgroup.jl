@@ -534,15 +534,8 @@ julia> using OrbitAl, OrbitAl.simsgroup
 
 julia> S5 = SimsGp([Perm(5, [[1, 2]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5));
 
-julia> c = classReps(S5); sort(c.lens)
-7-element Vector{Int64}:
-  1
- 10
- 15
- 20
- 20
- 24
- 30
+julia> c = classReps(S5); print(sort(c.lens))
+[1, 10, 15, 20, 20, 24, 30]
 ```
 """
 function classReps(G::ASimsGp)

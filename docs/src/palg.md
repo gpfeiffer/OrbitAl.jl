@@ -99,10 +99,8 @@ true
 julia> tau(A, one(A))
 1//1
 
-julia> squareParams([3//1, 5//1])         # the minimal polynomial of u^2
-2-element Vector{Rational{Int64}}:
- -9
- 31
+julia> print(squareParams([3//1, 5//1]))         # the minimal polynomial of u^2
+Rational{Int64}[-9, 31]
 ```
 
 ---

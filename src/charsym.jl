@@ -70,11 +70,8 @@ beads on an abacus; removing a rim hook of length ``k`` moves a bead down
 ```jldoctest
 julia> using OrbitAl.charsym
 
-julia> betaSet([4, 2, 1])
-3-element Vector{Int64}:
- 1
- 3
- 6
+julia> print(betaSet([4, 2, 1]))
+[1, 3, 6]
 ```
 """
 betaSet(alpha) = [alpha[i] + length(alpha) - i for i in length(alpha):-1:1]

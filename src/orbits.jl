@@ -39,11 +39,8 @@ julia> using OrbitAl
 
 julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
-julia> orbit([s, t], 1, onPoints)
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(orbit([s, t], 1, onPoints))
+[1, 2, 3]
 ```
 """
 function orbit(aaa, x, under::Function)
@@ -68,10 +65,8 @@ membership testing instead of linear search, so it takes linear time.  With
 ```jldoctest
 julia> using OrbitAl
 
-julia> orbitl([Perm([2,1])], 1, onPoints)
-2-element Vector{Int64}:
- 1
- 2
+julia> print(orbitl([Perm([2,1])], 1, onPoints))
+[1, 2]
 
 julia> orbitl([Perm([2,1])], 1, onPoints; progress = true)
 .2-element Vector{Int64}:
@@ -154,10 +149,8 @@ Act on a `Set` by applying `a` to each element: `{x^a : x in set}`.
 ```jldoctest
 julia> using OrbitAl
 
-julia> sort(collect(onSets(Set([1, 3]), Perm([2, 1, 3]))))
-2-element Vector{Int64}:
- 2
- 3
+julia> print(sort(collect(onSets(Set([1, 3]), Perm([2, 1, 3])))))
+[2, 3]
 ```
 """
 onSets(set::Set, a) = Set([x^a for x in set])
@@ -171,11 +164,8 @@ Extend a word (index sequence) by appending generator index `s`.
 ```jldoctest
 julia> using OrbitAl
 
-julia> onWords([1, 2], 1)
-3-element Vector{Int64}:
- 1
- 2
- 1
+julia> print(onWords([1, 2], 1))
+[1, 2, 1]
 ```
 """
 onWords(word::Vector, s) = [word; s]
@@ -200,11 +190,8 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_with_words([s, t], 1, onPoints);
 
-julia> o.list
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(o.list)
+[1, 2, 3]
 
 julia> o.words
 3-element Vector{Vector{Int64}}:
@@ -245,11 +232,8 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_with_dist([s, t], 1, onPoints);
 
-julia> o.dist
-3-element Vector{Int64}:
- 0
- 1
- 2
+julia> print(o.dist)
+[0, 1, 2]
 ```
 """
 function orbit_with_dist(aaa, x, under::Function)
@@ -339,11 +323,8 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_with_transversal([s, t], 1, onPoints);
 
-julia> [1^r for r in o.reps]
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print([1^r for r in o.reps])
+[1, 2, 3]
 ```
 """
 function orbit_with_transversal(aaa, x, under::Function)
@@ -383,9 +364,8 @@ julia> o = orbit_with_stabilizer([s, t], 1, onPoints);
 julia> length(o.list)
 3
 
-julia> unique(o.stab)
-1-element Vector{Perm}:
- Perm([1, 3, 2])
+julia> print(unique(o.stab))
+Perm[Perm([1, 3, 2])]
 ```
 """
 function orbit_with_stabilizer(aaa, x, under::Function)
@@ -478,15 +458,11 @@ julia> using OrbitAl
 
 julia> o = orbit_with_edges([Perm([2,1])], 1, onPoints);
 
-julia> o.list
-2-element Vector{Int64}:
- 1
- 2
+julia> print(o.list)
+[1, 2]
 
-julia> sort(o.edges)
-2-element Vector{Tuple{Int64, Int64}}:
- (1, 2)
- (2, 1)
+julia> print(sort(o.edges))
+[(1, 2), (2, 1)]
 ```
 """
 function orbit_with_edges(aaa, x, under::Function)
@@ -523,17 +499,11 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_with_images([s, t], 1, onPoints);
 
-julia> o.images[1]
-3-element Vector{Int64}:
- 2
- 1
- 3
+julia> print(o.images[1])
+[2, 1, 3]
 
-julia> o.images[2]
-3-element Vector{Int64}:
- 1
- 3
- 2
+julia> print(o.images[2])
+[1, 3, 2]
 ```
 """
 function orbit_with_images(aaa, x, under::Function)
@@ -585,11 +555,8 @@ julia> orbit_with_kids([1, 2], down)
 
 julia> adj = Dict(1 => [2, 3], 2 => [1], 3 => [1], 4 => [5], 5 => [4]);
 
-julia> sort(orbit_with_kids(1, v -> adj[v]))         # the component of 1
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(sort(orbit_with_kids(1, v -> adj[v])))         # the component of 1
+[1, 2, 3]
 ```
 """
 function orbit_with_kids(aaa, x, kids::Function)
@@ -626,12 +593,8 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_with_images([s, t], 1, onPoints);
 
-julia> edges_from_images(o.images)
-4-element Vector{Tuple{Int64, Int64, Int64}}:
- (1, 2, 1)
- (2, 1, 1)
- (2, 3, 2)
- (3, 2, 2)
+julia> print(edges_from_images(o.images))
+[(1, 2, 1), (2, 1, 1), (2, 3, 2), (3, 2, 2)]
 ```
 """
 function edges_from_images(images)
@@ -653,11 +616,8 @@ julia> using OrbitAl
 
 julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
-julia> orbitx([s, t], [1, 2], onPoints)
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(orbitx([s, t], [1, 2], onPoints))
+[1, 2, 3]
 ```
 """
 function orbitx(aaa, xxx, under::Function)
@@ -689,11 +649,8 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbitx_with_words([s, t], [1, 2], onPoints);
 
-julia> o.list
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(o.list)
+[1, 2, 3]
 
 julia> o.words
 3-element Vector{Vector{Int64}}:
@@ -738,17 +695,11 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbitx_with_dist([s, t], [1, 2], onPoints);
 
-julia> o.list
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(o.list)
+[1, 2, 3]
 
-julia> o.dist
-3-element Vector{Int64}:
- 0
- 0
- 1
+julia> print(o.dist)
+[0, 0, 1]
 ```
 """
 function orbitx_with_dist(aaa, xxx, under::Function)
@@ -784,18 +735,11 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbitx_with_edges([s, t], [1, 2], onPoints);
 
-julia> o.list
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(o.list)
+[1, 2, 3]
 
-julia> sort(o.edges)
-4-element Vector{Any}:
- (1, 2)
- (2, 1)
- (2, 3)
- (3, 2)
+julia> print(sort(o.edges))
+Any[(1, 2), (2, 1), (2, 3), (3, 2)]
 ```
 """
 function orbitx_with_edges(aaa, xxx, under::Function)
@@ -837,11 +781,8 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_and_more([s, t], 1, onPoints);
 
-julia> o.list
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(o.list)
+[1, 2, 3]
 
 julia> o.images
 2-element Vector{Vector{Int64}}:
@@ -888,11 +829,8 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_and_data([s, t], 1, onPoints);
 
-julia> o.list
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print(o.list)
+[1, 2, 3]
 
 julia> o.images
 2-element Vector{Vector{Int64}}:
@@ -980,11 +918,8 @@ julia> o = orbit_with_data([s, t], Item(1), onPoints);
 julia> length(o)
 3
 
-julia> [x.key for x in o]
-3-element Vector{Int64}:
- 1
- 2
- 3
+julia> print([x.key for x in o])
+[1, 2, 3]
 ```
 """
 function orbit_with_data(aaa, item, under)
@@ -1036,9 +971,8 @@ julia> cc = conjClasses(G);
 julia> length(cc)
 3
 
-julia> cc[1].elts
-1-element Vector{Perm}:
- Perm([1, 2, 3])
+julia> print(cc[1].elts)
+Perm[Perm([1, 2, 3])]
 ```
 """
 struct Orbit

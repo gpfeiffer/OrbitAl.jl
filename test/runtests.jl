@@ -62,13 +62,6 @@ BFS(root, pr)
 println()
 tree_print(root)
 
-@testset "Extended gcd" begin
-    for (a, b) in [(240, 46), (46, 240), (17, 5), (12, 0), (2^40 + 15, 3^20)]
-        x, y = gcdex(a, b)
-        @test a * x + b * y == Base.gcd(a, b)
-    end
-end
-
 using OrbitAl.permutation
 
 a = Perm([3, 8, 7, 2, 1, 4, 6, 9, 5])

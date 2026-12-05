@@ -199,13 +199,8 @@ julia> using OrbitAl
 
 julia> S4 = PermGp([Perm(4, [[1, 2]]), Perm(4, [[1, 2, 3, 4]])], Perm(4));
 
-julia> [(size(c), order(c.elts[1])) for c in conjClasses(S4)]
-5-element Vector{Tuple{Int64, Int64}}:
- (1, 1)
- (6, 2)
- (6, 4)
- (8, 3)
- (3, 2)
+julia> print([(size(c), order(c.elts[1])) for c in conjClasses(S4)])
+[(1, 1), (6, 2), (6, 4), (8, 3), (3, 2)]
 ```
 """
 conjClasses(gp::APermGp) = [Orbit(gp, sort(c)) for c in first(elementClasses(gp))]
@@ -266,12 +261,8 @@ The points moved by `G`, in increasing order.
 ```jldoctest
 julia> using OrbitAl
 
-julia> support(PermGp([Perm([1, 3, 2, 4, 6, 5])], Perm(6)))
-4-element Vector{Int64}:
- 2
- 3
- 5
- 6
+julia> print(support(PermGp([Perm([1, 3, 2, 4, 6, 5])], Perm(6))))
+[2, 3, 5, 6]
 ```
 """
 support(G::APermGp) = [x for x in domain(G) if any(g -> x^g != x, G.gens)]
@@ -665,10 +656,8 @@ julia> H = PermGp([t, u], one(s));  # S3 on {2,3,4}, order 6
 
 julia> K = G ∩ H;
 
-julia> elements(K)
-2-element Vector{Perm}:
- Perm([1, 2, 3, 4])
- Perm([1, 3, 2, 4])
+julia> print(elements(K))
+Perm[Perm([1, 2, 3, 4]), Perm([1, 3, 2, 4])]
 ```
 """
 function intersect(G::APermGp, H::APermGp)
