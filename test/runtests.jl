@@ -1,5 +1,8 @@
 using Test
+import Random
 using OrbitAl
+
+Random.seed!(20261205)          # the random tests below are reproducible
 
 using OrbitAl.permutation
 @testset "Permutation Basics" begin
@@ -46,48 +49,45 @@ end
 
 using OrbitAl.bfsdfs
 
-##  a tree
-nodes = [Node(i, []) for i in 1:7]
-for (i,k) in pairs([3,4,4,5,6,6,6])
-  i == k || push!(nodes[k].next, nodes[i])
+@testset "Trees: BFS and DFS" begin
+    # the tree with edges i -> k, the root 6
+    nodes = [Node(i, []) for i in 1:7]
+    for (i, k) in pairs([3, 4, 4, 5, 6, 6, 6])
+        i == k || push!(nodes[k].next, nodes[i])
+    end
+    root = nodes[6]
+    ids(search) = (v = Int[]; search(root, x -> push!(v, x.id)); v)
+    @test ids(DFS) == [6, 5, 4, 2, 3, 1, 7]
+    @test ids(BFS) == [6, 5, 7, 4, 2, 3, 1]
+    out = mktemp() do path, io
+        redirect_stdout(() -> tree_print(root), io)
+        flush(io)
+        read(path, String)
+    end
+    @test out == "-6-5-4-2\n      -3-1\n  -7"
 end
-root = nodes[6]
 
-##  a visitor
-pr(x) = print(x.id, ", ")
-
-DFS(root, pr)
-println()
-BFS(root, pr)
-println()
-tree_print(root)
-
-using OrbitAl.permutation
-
-a = Perm([3, 8, 7, 2, 1, 4, 6, 9, 5])
-a1 = inv(a)
-b = Perm([3, 2, 4, 8, 7, 9, 5, 6, 1])
-c = Perm([4, 6, 8, 3, 2, 5, 1, 7, 9])
-
-@assert (a * b) * c == a * (b * c)
-@assert (collect(1:9)^a)^b == collect(1:9)^(a*b)
-
+@testset "Permutation Products" begin
+    a = Perm([3, 8, 7, 2, 1, 4, 6, 9, 5])
+    b = Perm([3, 2, 4, 8, 7, 9, 5, 6, 1])
+    c = Perm([4, 6, 8, 3, 2, 5, 1, 7, 9])
+    @test (a * b) * c == a * (b * c)
+    @test (collect(1:9)^a)^b == collect(1:9)^(a * b)
+end
 
 using OrbitAl.syt
 
-list = [1, 3, 6, 10]
-
-@assert newtonDif(newtonSum(list)) == list
-@assert newtonSum(newtonDif(list)) == list
-
-@assert newtonDifR(newtonSumR(list)) == list
-@assert newtonSumR(newtonDifR(list)) == list
-
-set, composition = [4, 5, 7], [1,1,1,3,2,1]
-@assert compositionSubset(9, set) == composition
-@assert subsetComposition(9, composition) == set
-
-@assert length(partitions(6)) == 11
+@testset "Newton Sums and Compositions" begin
+    list = [1, 3, 6, 10]
+    @test newtonDif(newtonSum(list)) == list
+    @test newtonSum(newtonDif(list)) == list
+    @test newtonDifR(newtonSumR(list)) == list
+    @test newtonSumR(newtonDifR(list)) == list
+    set, composition = [4, 5, 7], [1, 1, 1, 3, 2, 1]
+    @test compositionSubset(9, set) == composition
+    @test subsetComposition(9, composition) == set
+    @test length(partitions(6)) == 11
+end
 
 @testset "Hook Length Formula" begin
     @test all(hookFormula(lambda) == length(standardYTs(lambda)) for n in 1:7 for lambda in partitions(n))
@@ -441,6 +441,17 @@ end
         @test CoxeterGp(series, n).gens == CoxeterGp(cartanMat(series, n)).gens
     end
     @test coxeterMat("B", 2) == [1 4; 4 1] && coxeterMat("F", 4)[3, 4] == 4
+end
+
+@testset "Weak Order" begin
+    using OrbitAl.coxeter
+    W = CoxeterGp(cartanMat("A", 2))
+    w0 = longestElt(W, [1, 2])
+    o = prefixes_with_edges(W, w0)
+    @test Set(o.list) == Set(prefixes(W, w0)) && length(o.list) == 6
+    # the Hasse diagram of the weak order on S3: a hexagon, each edge one step down
+    @test length(o.edges) == 6
+    @test all(coxeterLength(W, o.list[i]) == coxeterLength(W, o.list[j]) + 1 for (i, j) in o.edges)
 end
 
 @testset "Poincaré Polynomials" begin
@@ -1129,6 +1140,13 @@ end
         @test size(P) == q && size(S6) ÷ size(normalizer(S6, P)) == np
     end
     @test size(sylowSubgroup(SimsGp(permgroups.m11, Perm(11)), 2)) == 16
+end
+
+@testset "Zuppos" begin
+    @test [n for n in 1:30 if isPrimePower(n)] == [2, 3, 4, 5, 7, 8, 9, 11, 13, 16, 17, 19, 23, 25, 27, 29]
+    # S4: 9 subgroups of order 2, 4 of order 3, 3 cyclic of order 4
+    S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4))
+    @test sort(order.(zuppos(S4))) == [fill(2, 9); fill(3, 4); fill(4, 3)]
 end
 
 @testset "Words for Elements" begin
