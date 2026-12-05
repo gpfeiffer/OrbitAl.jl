@@ -3,7 +3,7 @@
 #A  permutation.jl                                                    OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Permutations, group operations and some standard actions
+#C  Permutations, group operations and some standard actions.
 ##
 module permutation
 

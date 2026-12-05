@@ -3,7 +3,7 @@
 #A  syt.jl                                                            OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Partitions and Standard Young Tableaus as orbits under suitable actions
+#C  Partitions and Standard Young Tableaus as orbits under suitable actions.
 ##
 module syt
 

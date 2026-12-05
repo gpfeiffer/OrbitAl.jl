@@ -3,7 +3,7 @@
 #A  simsgroup.jl                                                      OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  The Schreier-Sims algorithm, and backtrack search
+#C  The Schreier-Sims algorithm, and backtrack search.
 ##
 ##  A stabilizer chain is a chain of links, each with a base point, the
 ##  strong generators that fix the earlier base points, the orbit of the

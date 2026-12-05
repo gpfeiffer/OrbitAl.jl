@@ -3,7 +3,7 @@
 #A  permgroup.jl                                                      OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Lightweight Permutation Groups with Applications of Orbit Algorithms
+#C  Lightweight Permutation Groups with Applications of Orbit Algorithms.
 ##
 module permgroup
 

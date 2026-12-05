@@ -3,7 +3,7 @@
 #A  shifts.jl                                                         OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Enumerate and visualize cyclic shifts
+#C  Enumerate and visualize cyclic shifts.
 ##
 module shifts
 

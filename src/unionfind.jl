@@ -3,7 +3,7 @@
 #A  unionfind.jl                                                      OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Union-Find, for equivalence relations and for linear relations
+#C  Union-Find, for equivalence relations and for linear relations.
 ##
 module unionfind
 

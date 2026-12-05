@@ -3,7 +3,7 @@
 #A  presentations.jl                                                  OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Example presentations of some groups of interest
+#C  Example presentations of some groups of interest.
 ##
 module presentations
 

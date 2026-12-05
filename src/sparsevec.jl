@@ -3,7 +3,7 @@
 #A  sparsevec.jl                                                      OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Sparse vectors: sorted positions and their nonzero coefficients
+#C  Sparse vectors: sorted positions and their nonzero coefficients.
 ##
 module sparsevec
 

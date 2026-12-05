@@ -4,7 +4,7 @@
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
 #C  Character tables of symmetric groups and wreath products G wr S_n, by the
-##  Murnaghan-Nakayama formula
+#C  Murnaghan-Nakayama formula.
 ##
 ##  Values by rim hooks on beta sets; the whole table column by column, each
 ##  column of S_n a signed sum of entries of a column of S_(n-k), from the

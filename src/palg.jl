@@ -3,7 +3,7 @@
 #A  palg.jl                                                           OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Algebras on a prefix-closed basis of words
+#C  Algebras on a prefix-closed basis of words.
 ##
 ##  An algebra free of rank d over a commutative ring, on a prefix-closed
 ##  basis of words in its generators, with the multiplication by each

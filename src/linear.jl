@@ -4,7 +4,7 @@
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
 #C  Linear orbit algorithms: spinning, and spinning with images,
-#C  and the MeatAxe: Norton's irreducibility test
+#C  and the MeatAxe: Norton's irreducibility test.
 ##
 module linear
 

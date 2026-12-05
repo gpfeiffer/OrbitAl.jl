@@ -3,7 +3,7 @@
 #A  modn.jl                                                           OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  The residues modulo n: the coefficient field F_n, if n is prime
+#C  The residues modulo n: the coefficient field F_n, if n is prime.
 ##
 ##  Zn{n} holds a residue in [0, n).  For a prime n, this is the field F_n;
 ##  otherwise the ring Z/nZ, whose units are the residues coprime to n.

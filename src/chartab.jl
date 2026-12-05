@@ -3,7 +3,7 @@
 #A  chartab.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Character tables of permutation groups, by the Dixon-Schneider method
+#C  Character tables of permutation groups, by the Dixon-Schneider method.
 ##
 ##  The irreducible characters are the common row eigenvectors of the class
 ##  matrices; Dixon finds them mod a prime p = 1 mod the exponent, splitting

@@ -3,7 +3,7 @@
 #A  coset.jl                                                         OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Action on the cosets of a subgroup
+#C  Action on the cosets of a subgroup.
 ##
 module coset
 

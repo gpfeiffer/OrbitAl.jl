@@ -3,7 +3,7 @@
 #A  charweyl.jl                                                       OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Character tables from characters: induce, tensor, reduce, LLL
+#C  Character tables from characters: induce, tensor, reduce, LLL.
 ##
 ##  Induce, tensor and symmetrize characters, reduce them by the irreducibles
 ##  found, and reduce the lattice they span by LLL, from a Z-basis kept as

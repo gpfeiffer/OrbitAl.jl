@@ -4,7 +4,7 @@
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
 #C  A simple coset enumerator: orbit algorithm + Union-Find + relation variants,
-#C  and the Reidemeister-Schreier method
+#C  and the Reidemeister-Schreier method.
 ##
 module enumerator
 

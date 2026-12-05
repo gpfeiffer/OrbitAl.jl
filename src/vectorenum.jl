@@ -4,7 +4,7 @@
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
 #C  A vector enumerator for Hecke algebras: the coset enumerator, with
-#C  cosets as basis vectors and linear Union-Find for the coincidences
+#C  cosets as basis vectors and linear Union-Find for the coincidences.
 ##
 module vectorenum
 

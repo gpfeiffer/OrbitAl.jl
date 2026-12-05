@@ -3,7 +3,7 @@
 #A  involution.jl                                                     OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Action on involutions and classes of involutions
+#C  Action on involutions and classes of involutions.
 ##
 module involution
 

@@ -3,7 +3,7 @@
 #A  orbits.jl                                                         OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Orbit algorithms, standard actions
+#C  Orbit algorithms, standard actions.
 ##
 module orbits
 

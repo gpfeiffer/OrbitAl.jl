@@ -4,7 +4,7 @@
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
 #C  Cyclotomic numbers in the Zumbroich basis, after GAP's src/cyclotom.c
-#C  (Martin Schönert) and lib/fldabnum.gi (ZumbroichBase)
+#C  (Martin Schönert) and lib/fldabnum.gi (ZumbroichBase).
 ##
 ##  A cyclotomic is written in the Zumbroich basis of Q(E(n)) by a linear
 ##  Union-Find on the roots E(n)^k, 0 <= k < n: the relations
@@ -632,13 +632,16 @@ end
 """
     EB(n)
 
-The ATLAS irrationality ``b_n = \\frac12 \\sum_{j=1}^{n-1} E(n)^{j^2}``, for an
-odd positive integer `n`, as GAP's `EB`.  Since ``j`` and ``n-j`` have the
-same square, ``b_n = \\sum_{k=1}^{(n-1)/2} E(n)^{k^2}``, a cyclotomic integer.
-The Gauss sum ``2b_n + 1`` is ``\\sqrt{n}`` if ``n \\equiv 1 \\bmod 4``, and
-``i\\sqrt{n}`` if ``n \\equiv 3 \\bmod 4``, so for a prime `n` ``b_n`` is
-``(-1 + \\sqrt{n})/2`` or ``(-1 + i\\sqrt{n})/2``.  (Conway et al., ATLAS of
-Finite Groups, Chapter 7, Section 10.)
+The ATLAS irrationality ``b_n`` of the odd positive integer `n`, as GAP's
+`EB`: ``(-1 + \\sqrt{n})/2`` if ``n \\equiv 1 \\bmod 4``, and
+``(-1 + i\\sqrt{n})/2`` if ``n \\equiv 3 \\bmod 4``, a cyclotomic integer
+(an integer if `n` is a square).
+
+With ``j`` and ``n-j`` having the same square,
+``b_n = \\frac12 \\sum_{j=1}^{n-1} E(n)^{j^2} = \\sum_{k=1}^{(n-1)/2} E(n)^{k^2}``,
+and ``2b_n + 1 = \\sum_{j=0}^{n-1} E(n)^{j^2}`` is the Gauss sum (see
+[`ER`](@ref OrbitAl.cyclotomics.ER)).
+(Conway et al., ATLAS of Finite Groups, Chapter 7, Section 10.)
 
 # Examples
 ```jldoctest
