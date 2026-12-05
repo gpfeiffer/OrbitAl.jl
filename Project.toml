@@ -1,7 +1,7 @@
 name = "OrbitAl"
 uuid = "b53d2297-9141-4d9f-81f1-04787862c2db"
 license = "MIT"
-version = "0.2.7"
+version = "0.3.0"
 authors = ["Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>"]
 
 [weakdeps]
@@ -17,8 +17,9 @@ OrbitAlJSONExt = "JSON"
 GraphPlot = "0.6.1"
 Graphs = "1.13.0"
 JSON = "0.21.4"
-Test = "1.11.0"
-julia = "1.9"
+Random = "1"
+Test = "1"
+julia = "1.10"
 
 [extras]
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
