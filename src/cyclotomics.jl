@@ -6,50 +6,16 @@
 #C  Cyclotomic numbers in the Zumbroich basis, after GAP's src/cyclotom.c
 #C  (Martin Schönert) and lib/fldabnum.gi (ZumbroichBase)
 ##
-##  A cyclotomic is a Q-linear combination of roots of unity E(n)^k.  The n
-##  roots E(n)^k, 0 <= k < n, span Q(E(n)), of dimension phi(n), subject to
-##  the relations
-##
-##      E(n)^i + E(n)^(i + n/p) + ... + E(n)^(i + (p-1) n/p) = 0,
-##
-##  one for each prime p | n and each coset of <n/p> in Z/n (as 1 + E(p) +
-##  ... + E(p)^(p-1) = 0).  Writing a cyclotomic in a basis is a linear
-##  Union-Find (see unionfind.jl): the roots are the positions, each relation
-##  is solved for one of its positions, which becomes inactive, with the rest
-##  of the relation as its parent, and `find` replaces inactive positions by
-##  their parents until only active ones are left: a basis.
-##
-##  The Zumbroich basis is the choice of active positions: E(n)^k such that,
-##  for every prime p | n, with q the p-part of n, the coordinate b of k in
-##
-##      k = a q + b (n/q),   a mod n/q,  b mod q        (CRT, gcd(q, n/q) = 1)
-##
-##  is not in the "dead" set
-##
-##      B_2 = [q/2 .. q-1],         p = 2,
-##      B_p = [-(q/p-1)/2 .. (q/p-1)/2]  mod q,   p odd.
-##
-##  For a dead position k, and any prime p it is dead for, the relation
-##  through k can be solved for E(n)^k: its parent is
-##
-##      E(n)^k = -sum_{j=1}^{p-1} E(n)^(k + j n/p),
-##
-##  and these positions are active for p, and active or dead for every other
-##  prime p' exactly as k is, since n/p = 0 mod q' leaves b' unchanged.  So
-##  each step of `find` drops a prime from the dead primes of a position:
-##  `find` stops, in any order, and with the pivots all -1, it works over Z,
-##  and no relation is ever combined with another (no `unite!`, no
-##  `echelon!`).  The parents are not stored: `isdead` and `parent` compute
-##  them.  `findroot` is `find` on one root, fully path-compressed: the sum
-##  over all dead primes at once, as Jean Michel's `Elist` in
-##  CyclotomicNumbers.jl, and remembered.  `find!` is `find` on a dense
-##  vector, prime by prime, as GAP's `ConvertToBase`.
-##
-##  A cyclotomic is kept in the smallest field Q(E(n)) that contains it,
-##  `lower`, so its representation (n, exponents, coefficients) is unique and
-##  `==` is structural.  The conductor n is never 2 mod 4.  `collapse` runs a
-##  parent step backwards: a parent with a constant coefficient is replaced by
-##  the dead root it stands for, which lies in a smaller field.
+##  A cyclotomic is written in the Zumbroich basis of Q(E(n)) by a linear
+##  Union-Find on the roots E(n)^k, 0 <= k < n: the relations
+##  E(n)^i + E(n)^(i + n/p) + ... + E(n)^(i + (p-1) n/p) = 0 are solved for
+##  the roots outside the basis ("dead" for p, `isdead`), whose parents
+##  (`parent`) are computed, not stored.  `findroot` finds one root, for all
+##  its dead primes at once, and remembers it; `find!` finds a dense vector,
+##  prime by prime.  `lower` keeps each cyclotomic in its smallest field, so
+##  `==` is structural; `collapse` runs a parent step backwards.  The details
+##  are in the section "The Zumbroich basis by linear Union-Find" of
+##  docs/src/cyclotomics.md.
 ##
 ##  Reference: M. Zumbroich, Grundlagen der Kreisteilungskörper und deren
 ##  Implementation in CAS, Diplomarbeit, RWTH Aachen, 1989.
