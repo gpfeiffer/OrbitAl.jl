@@ -137,13 +137,13 @@ one(::Type{Cyc{T}}) where T = Cyc(one(T))
 zero(x::Cyc) = zero(typeof(x))
 one(x::Cyc) = one(typeof(x))
 iszero(x::Cyc) = isempty(x.exps)
-isone(x::Cyc) = x.n == 1 && x.cofs == [1]
+isone(x::Cyc) = x.n == 1 && !iszero(x) && isone(x.cofs[1])
 
 ==(x::Cyc, y::Cyc) = x.n == y.n && x.exps == y.exps && x.cofs == y.cofs
 ##  consistent with `==`, also across promotion: a rational hashes as the
 ##  plain number, so that Cyc(2) and 2 are the same key in a Dict
 function hash(x::Cyc, h::UInt)
-    x.n == 1 && return hash(iszero(x) ? 0 : x.cofs[1], h)
+    x.n == 1 && return hash(ratvalue(x), h)
     return hash(x.cofs, hash(x.exps, hash(x.n, h)))
 end
 
@@ -189,12 +189,7 @@ isrational(::Rat) = true
 ##  the value of a rational x
 ratvalue(x::Cyc) = iszero(x) ? zero(eltype(x.cofs)) : x.cofs[1]
 
-function (::Type{T})(x::Cyc) where T <: Integer
-    isrational(x) || throw(InexactError(nameof(T), T, x))
-    return T(ratvalue(x))
-end
-
-function (::Type{T})(x::Cyc) where T <: Rational
+function (::Type{T})(x::Cyc) where T <: Rat
     isrational(x) || throw(InexactError(nameof(T), T, x))
     return T(ratvalue(x))
 end
@@ -203,11 +198,12 @@ end
 ##
 ##  Arithmetic of exponents.
 ##
-##  the prime powers q = p^k exactly dividing n, 2 first
+##  the prime powers q = p^k exactly dividing n, 2 first, by trial division
+##  up to sqrt(n): what is left then is 1 or a prime
 function primePowers(n)
     pq = Tuple{Int, Int}[]
     p = 2
-    while n > 1
+    while p * p <= n
         if n % p == 0
             q = 1
             while n % p == 0; q *= p; n ÷= p; end
@@ -215,6 +211,7 @@ function primePowers(n)
         end
         p += 1
     end
+    n > 1 && push!(pq, (n, n))
     return pq
 end
 
@@ -250,12 +247,12 @@ parent(n, k, p) = (mod(k + j * (n ÷ p), n) for j in 1:p-1)
     zumbroichBase(n)
 
 The exponents `i` in `0:n-1` for which `E(n)^i` is in the Zumbroich basis
-of ``\\mathbb{Q}(E(n))``, the active positions of the linear Union-Find that
-writes a cyclotomic in this basis: those such that, for each prime `p` dividing `n`,
-with `q` the `p`-part of `n` and ``i = aq + b(n/q)``, `b` mod `q` is not in
-``[q/2 .. q-1]`` if `p = 2`, and not in ``[-(q/p-1)/2 .. (q/p-1)/2]`` if
-`p` is odd.  There are ``\\varphi(n)`` of them, as in GAP's
-`ZumbroichBase(n, 1)`.
+of ``\\mathbb{Q}(E(n))``, the active positions of the linear Union-Find
+that writes a cyclotomic in this basis: those such that, for each prime `p`
+dividing `n`, with `q` the `p`-part of `n` and ``i = aq + b(n/q)``, `b` mod
+`q` is not in ``[q/2 .. q-1]`` if `p = 2`, and not in
+``[-(q/p-1)/2 .. (q/p-1)/2]`` if `p` is odd.  There are ``\\varphi(n)`` of
+them, as in GAP's `ZumbroichBase(n, 1)`.
 
 # Examples
 ```jldoctest
@@ -289,6 +286,7 @@ mul(a::T, b::T) where T <: Integer = Base.checked_mul(a, b)
 add(a, b) = a + b
 sub(a, b) = a - b
 mul(a, b) = a * b
+neg(a) = sub(zero(a), a)
 
 #############################################################################
 ##
@@ -369,7 +367,7 @@ end
 ##  push the terms of c E(n)^k, found, to the term list ts
 function addroot!(ts, tbl, n, k, c)
     pos, ls = findroot(tbl, n, k)
-    d = pos ? c : sub(zero(c), c)
+    d = pos ? c : neg(c)
     for l in ls
         push!(ts, (l, d))
     end
@@ -465,7 +463,7 @@ function collapse(n, p, exps, cofs)
         s0 = mod(-r * u, p)
         e == (s0 == 0 ? r + m : r) || continue
         k += 1
-        es[k], cs[k] = (r + m * s0) ÷ p, sub(zero(c), c)
+        es[k], cs[k] = (r + m * s0) ÷ p, neg(c)
     end
     perm = sortperm(es)
     return es[perm], cs[perm]
@@ -513,7 +511,7 @@ function +(x::Cyc, y::Cyc)
     return cyclotomic(T, n, terms, length(x.exps) + length(y.exps))
 end
 
--(x::Cyc) = Cyc(x.n, x.exps, [sub(zero(c), c) for c in x.cofs])
+-(x::Cyc) = Cyc(x.n, x.exps, neg.(x.cofs))
 -(x::Cyc, y::Cyc) = x + (-y)
 
 function *(x::Cyc, y::Cyc)
@@ -601,12 +599,12 @@ galoisOrbit(x::AbstractVector{<:Cyc}, n = lcm(conductor.(x))) =
     inv(x::Cyc)
 
 The inverse of `x`: the product `prd` of the distinct Galois conjugates of
-`x` other than `x`, over the rational `x * prd`.  The conjugates are the
-orbit of `x` under the Galois group, by `orbitl` with generators of the unit
-group mod the conductor.  The norm of a small
-cyclotomic integer can overflow `Int64`, so the result has coefficients in
-`Rational{BigInt}`; it is computed over `Rational{Int}` first, and over
-`Rational{BigInt}` only if that overflows.
+`x` other than `x` (by [`galoisOrbit`](@ref)), over the rational norm
+`x * prd`.  The norm of a small cyclotomic integer can overflow `Int64`, so
+for an irrational `x` the result has coefficients in `Rational{BigInt}`; it
+is computed over `Rational{Int}` first, and over `Rational{BigInt}` only if
+that overflows.  For a rational `x` it is `1 // x`, with the coefficient
+type of `x`, so that `Cyc(3) / 6` stays a `Rational{Int}`.
 
 # Examples
 ```jldoctest
@@ -666,7 +664,7 @@ function unitGens(n)
 end
 
 /(x::Cyc, y::Cyc) = x * inv(y)
-//(x::Cyc, y::Cyc) = x * inv(y)
+//(x::Cyc, y::Cyc) = x / y
 
 function ^(x::Cyc, k::Integer)
     k < 0 && return inv(x)^(-k)
@@ -892,7 +890,7 @@ true
 ```
 """
 function quadratic(x::Cyc)
-    all(c -> isinteger(c), x.cofs) || return nothing
+    all(isinteger, x.cofs) || return nothing
     if x.n == 1
         a = Int(Integer(x))
         return (a = a, b = 0, root = 1, d = 1, atlas = string(a), display = string(a))
