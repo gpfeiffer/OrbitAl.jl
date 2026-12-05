@@ -528,14 +528,6 @@ The pairs in the list form a spanning forest of the partition, so there
 are at most `n` of them, with `2k` calls of `find` each, for `k`
 generators on `n` points.
 
-The Union-Find is that of `unionfind.jl`: `find` follows the parent
-pointers as they are, and the smaller root wins a union, so that a `find`
-may take up to `n` steps.  In practice, the trees stay shallow.  Possible
-improvements are union by size, and path compression or path halving in
-`find`: with any of them, a long path like that of the cycle `x -> x - 1`
-from `a = n` and `b = n - 1` is avoided, and with union by size and either
-of the others, the running time is almost linear, `O(n k α(n))`.
-
 # Examples
 ```jldoctest
 julia> using OrbitAl

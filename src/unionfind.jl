@@ -273,13 +273,8 @@ surfaces here as a coefficient of one of them, which `unite!` can then solve.
 Without this step, relations that together determine a position wait for
 ever, each on its own having no unit coefficient.
 
-Replacing rather than appending is what keeps this bounded: adding each
-pairwise combination instead lets `n` relations beget `O(n^2)` more.
-
-Clearing position `c` from `r` against the pivot `p` forms
-`p[c] * r - r[c] * p`, whose entry at `c` is the commutator of the two
-coefficients.  So the coefficients have to commute, which is what
-[`commutes`](@ref) asks; the caller checks it.
+The coefficients must commute (see [`commutes`](@ref)); the caller checks
+it.
 
 # Examples
 ```jldoctest
