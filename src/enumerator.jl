@@ -256,6 +256,16 @@ tuple: `index`, the Schreier transversal `word` (a word for each coset), the
 generators `edges` (a non-tree edge `(x, s)` for the Schreier generator
 `t_x s t_{x.s}^-1`), the relators `rels` (words in `±k` for `edges[k]`), and
 the permutations `perms` of the generators on the cosets.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.presentations, OrbitAl.enumerator
+
+julia> P = reidemeister_schreier(presentations.A2, presentations.A2.sbgp);   # <s2> in S3
+
+julia> P.index, P.edges
+(3, [(1, 2), (3, 1)])
+```
 """
 function reidemeister_schreier(genrel, sbgp)
     P = perms(coset_table(genrel, sbgp))

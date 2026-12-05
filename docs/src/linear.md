@@ -37,3 +37,12 @@ julia> spinning_with_images([A], Rational{Int}[1 -1 0], onRight).images[1]
 OrbitAl.linear.spinning
 OrbitAl.linear.spinning_with_images
 ```
+
+---
+
+## The MeatAxe
+
+```@docs
+OrbitAl.linear.left_nullspace
+OrbitAl.linear.meataxe
+```

@@ -48,3 +48,18 @@ OrbitAl.enumerator.active_cosets(::OrbitAl.enumerator.CosetTable)
 OrbitAl.enumerator.perms
 OrbitAl.variants.variantsRelations
 ```
+
+---
+
+## Presentations of Subgroups
+
+The Reidemeister-Schreier method: the Schreier generators of a subgroup of
+finite index are the non-tree edges of the coset graph, the redundant pairs
+of Union-Find in BFS order, and its relators are the relations of the group,
+read from each coset and rewritten in these generators.
+
+```@docs
+OrbitAl.enumerator.reidemeister_schreier
+OrbitAl.enumerator.schreier_edges
+OrbitAl.enumerator.rewrite
+```
