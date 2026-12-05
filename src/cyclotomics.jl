@@ -496,16 +496,9 @@ function +(x::Cyc, y::Cyc)
     x.n == y.n && return lower(x.n, merge2(T, x.exps, x.cofs, y.exps, y.cofs)...)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
-    if 4 * (length(x.exps) + length(y.exps)) >= n
-        acc = zeros(T, n)
-        for (e, c) in zip(x.exps, x.cofs); acc[e*fx+1] = add(acc[e*fx+1], T(c)); end
-        for (e, c) in zip(y.exps, y.cofs); acc[e*fy+1] = add(acc[e*fy+1], T(c)); end
-        return fromdense!(acc, n)
-    end
-    tbl, ts = found(n), Tuple{Int, T}[]
-    for (e, c) in zip(x.exps, x.cofs); addroot!(ts, tbl, n, e * fx, T(c)); end
-    for (e, c) in zip(y.exps, y.cofs); addroot!(ts, tbl, n, e * fy, T(c)); end
-    return lower(n, compact!(ts)...)
+    terms = Iterators.flatten((((e * fx, T(c)) for (e, c) in zip(x.exps, x.cofs)),
+                               ((e * fy, T(c)) for (e, c) in zip(y.exps, y.cofs))))
+    return cyclotomic(T, n, terms, length(x.exps) + length(y.exps))
 end
 
 -(x::Cyc) = Cyc(x.n, x.exps, [sub(zero(c), c) for c in x.cofs])
@@ -513,22 +506,13 @@ end
 
 function *(x::Cyc, y::Cyc)
     T = promote_type(eltype(x.cofs), eltype(y.cofs))
-    (x.n == 1 || y.n == 1) && return scale(x.n == 1 ? x : y, x.n == 1 ? y : x)
+    x.n == 1 && return scale(x, y)
+    y.n == 1 && return scale(y, x)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
-    if 4 * length(x.exps) * length(y.exps) >= n
-        acc = zeros(T, n)
-        for (e, c) in zip(x.exps, x.cofs), (f, d) in zip(y.exps, y.cofs)
-            k = mod(e * fx + f * fy, n)
-            acc[k+1] = add(acc[k+1], mul(T(c), T(d)))
-        end
-        return fromdense!(acc, n)
-    end
-    tbl, ts = found(n), Tuple{Int, T}[]
-    for (e, c) in zip(x.exps, x.cofs), (f, d) in zip(y.exps, y.cofs)
-        addroot!(ts, tbl, n, mod(e * fx + f * fy, n), mul(T(c), T(d)))
-    end
-    return lower(n, compact!(ts)...)
+    terms = ((mod(e * fx + f * fy, n), mul(T(c), T(d)))
+             for (e, c) in zip(x.exps, x.cofs) for (f, d) in zip(y.exps, y.cofs))
+    return cyclotomic(T, n, terms, length(x.exps) * length(y.exps))
 end
 
 ##  r x for a rational r = Cyc(1, ...)
