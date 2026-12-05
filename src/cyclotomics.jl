@@ -56,7 +56,7 @@
 ##
 module cyclotomics
 
-export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, starCyc, quadratic, conductor, isrational, galois, zumbroichBase, coefficients
+export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, starCyc, quadratic, conductor, isrational, galois, galoisOrbit, zumbroichBase, coefficients
 
 import Base: +, -, *, /, //, ^, ==, inv, zero, one, iszero, isone, conj, hash, show
 
@@ -571,6 +571,37 @@ end
 conj(x::Cyc) = galois(x, -1)
 
 """
+    galoisOrbit(x, n)
+
+The distinct Galois conjugates of the cyclotomic `x`, or of the vector `x` of
+cyclotomics (acting on all entries at once), `x` first: its orbit under the
+Galois group of ``\\mathbb{Q}(E(n))``, by `orbitl` with generators of the
+units mod `n`, acting by [`galois`](@ref).  `n` must be a multiple of the
+conductor of each entry; by default, the conductor of `x`, or the lcm of
+those of its entries.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.cyclotomics
+
+julia> galoisOrbit(E(5))
+4-element Vector{Cyc{Int64}}:
+   E(5)
+ E(5)^2
+ E(5)^4
+ E(5)^3
+
+julia> galoisOrbit([E(3), Cyc(1)])
+2-element Vector{Vector{Cyc{Int64}}}:
+ [E(3), 1]
+ [E(3)^2, 1]
+```
+"""
+galoisOrbit(x::Cyc, n = x.n) = orbitl(unitGens(n), x, galois)
+galoisOrbit(x::AbstractVector{<:Cyc}, n = lcm(conductor.(x))) =
+    orbitl(unitGens(n), x, (v, j) -> galois.(v, j))
+
+"""
     inv(x::Cyc)
 
 The inverse of `x`: the product `prd` of the distinct Galois conjugates of
@@ -606,12 +637,17 @@ function inv(x::Cyc)
 end
 
 function invconj(x::Cyc)
-    others = orbitl(unitGens(x.n), x, galois)[2:end]   # the conjugates, x first
+    others = galoisOrbit(x)[2:end]                  # the conjugates, x first
     prd = foldl(*, others; init = one(x))
     nrm = x * prd                                   # the norm of x over Q
     nrm.n == 1 || error("not rational: $nrm")
     return scale(Cyc(1 // nrm.cofs[1]), prd)
 end
+
+##  the smallest primitive root mod the prime p: g with g^((p-1)/r) != 1 for
+##  each prime r dividing p - 1
+primitiveRoot(p) =
+    first(g for g in 2:p if all(powermod(g, (p - 1) ÷ r, p) != 1 for (r, _) in primePowers(p - 1)))
 
 ##  generators of the unit group (Z/n)^*, the Galois group of Q(E(n)): for
 ##  each prime power q exactly dividing n, generators of (Z/q)^*, lifted to
@@ -625,8 +661,7 @@ function unitGens(n)
             q >= 4 && push!(gens, lift(q - 1))
             q >= 8 && push!(gens, lift(5))
         else
-            g = first(g for g in 2:p
-                      if all(powermod(g, (p - 1) ÷ r, p) != 1 for (r, _) in primePowers(p - 1)))
+            g = primitiveRoot(p)
             q > p && powermod(g, p - 1, p^2) == 1 && (g += p)
             push!(gens, lift(g))
         end
@@ -825,7 +860,7 @@ true
 """
 function starCyc(x::Cyc)
     x.n == 1 && return nothing
-    orb = orbitl(unitGens(x.n), x, galois)
+    orb = galoisOrbit(x)
     return length(orb) == 2 ? orb[2] : nothing
 end
 

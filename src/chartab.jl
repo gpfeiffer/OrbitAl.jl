@@ -49,7 +49,7 @@ using ..permutation
 using ..orbits
 using ..permgroup
 using ..cyclotomics
-import ..cyclotomics: unitGens
+import ..cyclotomics: primitiveRoot
 import ..permgroup: elementClasses
 
 import Base: show
@@ -99,9 +99,9 @@ characters are sorted by degree.  It is displayed as by GAP's `Display`:
 irrational values by names `A`, `B`, … (with `-A`, `/A` for the complex
 conjugate and `*A` for the other conjugate of a quadratic irrationality),
 explained in a legend below the table, by [`quadratic`](@ref
-OrbitAl.cyclotomics.quadratic) where it applies.  Only one character per Galois class is
-lifted to cyclotomics; the others are its orbit under `galois` (see
-[`galoisClasses`](@ref)).
+OrbitAl.cyclotomics.quadratic) where it applies.  Only one character per
+Galois class is lifted to cyclotomics; the others are its orbit under
+`galois` (see [`galoisClasses`](@ref)).
 
 # Examples
 ```jldoctest
@@ -143,7 +143,7 @@ function charTable(G)
     # only the rows P of M_j are needed, d of them for a piece of dimension d.
     js = sort(2:r, by = j -> lens[j])
     spaces = Matrix{Int}[]
-    todo = [(Matrix{Int}(I(r)), collect(1:r), 1)]
+    todo = [(I(r), collect(1:r), 1)]
     while !isempty(todo)
         B, P, i = pop!(todo)
         if size(B, 2) == 1
@@ -162,11 +162,14 @@ function charTable(G)
     chis = Vector{Int}[]
     for B in spaces
         v = mod.(B[:, 1] * invmod(B[1, 1], p), p)        # chi / chi(1)
+        # the norm: sum_k h_k v(z_k) v(z_k^-1) = |G| / chi(1)^2, and
+        # pw[k][end] is the class of z_k^-1; chi(1) <= sqrt|G| < p/2
         s = mod(sum(lens[k] * v[k] * v[pw[k][end]] for k in 1:r), p)
-        d = sqrtmod(mod(n * invmod(s, p), p), p)         # chi(1)
+        d = findfirst(d -> mod(d^2 * s - n, p) == 0, 1:isqrt(n))
+        isnothing(d) && error("no degree for a character mod $p")
         push!(chis, mod.(d * v, p))
     end
-    sort!(chis)
+    sort!(chis)               # by degree first: chi[1] = chi(1) < p
 
     # lift one character per Galois class; the others are its Galois orbit,
     # under the units mod e acting by galois on the values
@@ -174,7 +177,7 @@ function charTable(G)
     for chi in chis
         haskey(rows, chi) && continue
         row = [lift(chi, pw[k], ords[k], g, p) for k in 1:r]
-        for x in orbitl(unitGens(e), row, (x, j) -> galois.(x, j))
+        for x in galoisOrbit(row, e)
             rows[modp.(x, g, p)] = x
         end
     end
@@ -208,7 +211,9 @@ end
 ##  from the multiplicities mod p of its eigenvalues E(m)^a, E(m) = g^((p-1)/m)
 function lift(chi, pw, m, g, p)
     z = powermod(g, (p - 1) ÷ m, p)
-    mult = [mod(invmod(m, p) * sum(chi[pw[l+1]] * powermod(z, -a*l, p) for l in 0:m-1), p)
+    zs = [powermod(z, k, p) for k in 0:m-1]          # zs[k+1] = z^k
+    im = invmod(m, p)
+    mult = [mod(im * sum(chi[pw[l+1]] * zs[mod(-a * l, m) + 1] for l in 0:m-1), p)
             for a in 0:m-1]
     return sum(mult[a+1] * E(m)^a for a in 0:m-1)
 end
@@ -222,9 +227,9 @@ modp(x::Cyc, g, p) =
 
 The Galois classes of the irreducible characters of `t`: the orbits of the
 Galois group of ``\\mathbb{Q}(E(e))``, ``e`` the exponent of the group,
-acting on the rows by `galois`, as lists of row numbers, by `orbitl` with
-generators of the units mod ``e``.  `charTable` computes one character per
-class and gets the others as its Galois orbit.
+acting on the rows by `galois`, as lists of row numbers, by
+[`galoisOrbit`](@ref OrbitAl.cyclotomics.galoisOrbit).  `charTable` computes
+one character per class and gets the others as its Galois orbit.
 
 # Examples
 ```jldoctest
@@ -273,16 +278,16 @@ rationalClasses(t::CharTable) = galoisOrbits(eachcol(t.irrs), t.ords)
 
 ##  the orbits of the units mod the exponent on the vectors vs (the rows or
 ##  the columns of a table), acting by galois on the values, as lists of
-##  positions, by orbitl
+##  positions, by galoisOrbit
 function galoisOrbits(vs, ords)
     vs = collect.(vs)
     pos = Dict(v => i for (i, v) in enumerate(vs))
-    gens = unitGens(foldl(lcm, ords))
+    e = foldl(lcm, ords)
     seen = falses(length(vs))
     res = Vector{Int}[]
     for i in eachindex(vs)
         seen[i] && continue
-        orb = sort([pos[v] for v in orbitl(gens, vs[i], (v, j) -> galois.(v, j))])
+        orb = sort([pos[v] for v in galoisOrbit(vs[i], e)])
         seen[orb] .= true
         push!(res, orb)
     end
@@ -385,26 +390,17 @@ evalpoly_mod(c, x, p) = foldr((a, s) -> mod(s * x + a, p), c; init = 0)
 
 I(r) = [i == j ? 1 : 0 for i in 1:r, j in 1:r]
 isprime(n) = n > 1 && all(n % d != 0 for d in 2:isqrt(n))
-primeDivisors(n) = [q for q in 2:n if n % q == 0 && isprime(q)]
-primitiveRoot(p) =
-    first(g for g in 2:p-1 if all(powermod(g, (p-1) ÷ q, p) != 1 for q in primeDivisors(p-1)))
-
-##  the square root of a mod p below p/2
-function sqrtmod(a, p)
-    d = findfirst(d -> mod(d^2, p) == a, 1:p÷2)
-    isnothing(d) && error("$a is no square mod $p")
-    return d
-end
 
 ##  GAP's class names: the element order, and a letter by position among
 ##  the classes of that order
 function gapClassNames(ords)
-    seen = Dict{Int,Int}()
-    return [begin
-                seen[m] = get(seen, m, 0) + 1
-                string(m, Char('a' + seen[m] - 1))
-            end
-            for m in ords]
+    seen = Dict{Int,Int}()           # the number of classes of order m so far
+    names = String[]
+    for m in ords
+        seen[m] = get(seen, m, 0) + 1
+        push!(names, string(m, Char('a' + seen[m] - 1)))
+    end
+    return names
 end
 
 ##  the n-th name A, B, ..., Z, AA, AB, ...

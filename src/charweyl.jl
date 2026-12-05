@@ -36,8 +36,7 @@ export coxeterClassHead, exteriorPowers, charTableE
 import Base.Checked: checked_mul, checked_add
 using ..permutation
 using ..permgroup: PermGp
-using ..cyclotomics: Cyc, conductor, coefficients, primePowers, galois, unitGens
-using ..orbits: orbitl
+using ..cyclotomics: Cyc, conductor, coefficients, primePowers, galoisOrbit
 using ..sparsevec: SparseVec, unitVec
 using ..unionfind: find_with_coeffs
 using ..chartab: CharTable
@@ -227,8 +226,7 @@ end
 
 ##  the Galois conjugates of a character, itself first
 galoisConjugates(chi::AbstractVector{<:Integer}) = [chi]
-galoisConjugates(chi::AbstractVector{<:Cyc}) =
-    orbitl(unitGens(lcm(conductor.(chi))), chi, (x, j) -> galois.(x, j))
+galoisConjugates(chi::AbstractVector{<:Cyc}) = galoisOrbit(chi)
 
 ##  characters as rational vectors: their values, or for cyclotomic values
 ##  their coefficients on the Zumbroich basis of Q(E(e_k)), e_k the lcm of the
