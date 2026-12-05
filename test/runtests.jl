@@ -1166,6 +1166,17 @@ end
     @test length(Set(Coset(H, x) for x in elements(S4))) == 4
 end
 
+@testset "Orbit Result Types" begin
+    s, t = Perm([2, 1, 3]), Perm([1, 3, 2])
+    M = [-1 0; 0 1]                                  # a matrix fixing [0, 1]
+    @test orbit_with_stabilizer([M], [0, 1], (v, a) -> a * v).stab == [M]
+    @test orbit_and_more([s, t], 1, onPoints).words isa Vector{Vector{Int}}
+    @test orbit_and_data([s, t], 1, onPoints).words isa Vector{Vector{Int}}
+    @test all(x -> x.data[:word] isa Vector{Int}, orbit_with_data([s, t], Item(1), onPoints))
+    @test orbitx_with_edges([s, t], [1], onPoints).edges isa Vector{Tuple{Int, Int}}
+    @test eltype(orbit_with_schreier([s, t], 1, onPoints).images[1]).types[2] == Vector{Perm}
+end
+
 @testset "orbitx keeps its input" begin
     s, t, xxx = Perm([2, 1, 3]), Perm([1, 3, 2]), [1, 2]
     @test sort(orbitx([s, t], xxx, onPoints)) == [1, 2, 3] && xxx == [1, 2]

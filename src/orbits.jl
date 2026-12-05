@@ -153,7 +153,7 @@ julia> print(sort(collect(onSets(Set([1, 3]), Perm([2, 1, 3])))))
 [2, 3]
 ```
 """
-onSets(set::Set, a) = Set([x^a for x in set])
+onSets(set::Set, a) = Set(x^a for x in set)
 
 """
     onWords(word, s)
@@ -315,6 +315,8 @@ coset representatives. Returns a named tuple:
 - `list`: the orbit of `x`
 - `reps`: permutations such that `x^reps[i] == list[i]` for each `i`
 
+The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+
 # Examples
 ```jldoctest
 julia> using OrbitAl
@@ -353,6 +355,8 @@ Returns a named tuple:
 - `reps`: permutations such that `x^reps[i] == list[i]`
 - `stab`: Schreier generators for the stabilizer of `x` (may contain duplicates)
 
+The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+
 # Examples
 ```jldoctest
 julia> using OrbitAl
@@ -372,7 +376,7 @@ function orbit_with_stabilizer(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
     reps = [aaa[1]^0]  # identity maps x to x
-    stab = Perm[]
+    stab = typeof(reps[1])[]
     for (i, y) in enumerate(list)
         for a in aaa
             z = under(y, a)
@@ -404,7 +408,7 @@ named tuple:
 
 The rows `images[k]` form the **Schreier matrix** of `aaa[k]`: the permutation
 matrix of its action on the orbit, with the Schreier generators in place of
-the entries `1`.
+the entries `1`.  The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
 
 # Examples
 ```jldoctest
@@ -414,18 +418,17 @@ julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
 
 julia> o = orbit_with_schreier([s, t], 1, onPoints);
 
-julia> o.images[2]
-3-element Vector{Any}:
- (poss = [1], vals = Perm[Perm([1, 3, 2])])
- (poss = [3], vals = Perm[Perm([1, 2, 3])])
- (poss = [2], vals = Perm[Perm([1, 2, 3])])
+julia> foreach(println, o.images[2])
+(poss = [1], vals = Perm[Perm([1, 3, 2])])
+(poss = [3], vals = Perm[Perm([1, 2, 3])])
+(poss = [2], vals = Perm[Perm([1, 2, 3])])
 ```
 """
 function orbit_with_schreier(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
     reps = [aaa[1]^0]  # identity maps x to x
-    images = [[] for a in aaa]
+    images = [NamedTuple{(:poss, :vals), Tuple{Vector{Int}, Vector{eltype(reps)}}}[] for a in aaa]
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
@@ -679,8 +682,6 @@ function orbitx_with_dist(aaa, xxx, under::Function)
     return (list = list, dist = dist)
 end
 
-
-
 """
     orbitx_with_edges(aaa, xxx, under)
 
@@ -691,7 +692,7 @@ the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
 function orbitx_with_edges(aaa, xxx, under::Function)
     list = copy(xxx)
     index = Dict(x => i for (i, x) in enumerate(xxx))
-    edges = Set()
+    edges = Set{Tuple{Int, Int}}()
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
@@ -719,6 +720,8 @@ Returns a named tuple:
 - `reps`: corresponding coset representative (product of generators)
 - `images`: for each generator, the vector of image indices into `list`
 
+The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+
 # Examples
 ```jldoctest
 julia> using OrbitAl
@@ -736,10 +739,10 @@ julia> o.images
  [1, 3, 2]
 ```
 """
-function orbit_and_more(aaa, x, under)
+function orbit_and_more(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
-    words = [[]]
+    words = [Int[]]
     reps = [one(aaa[1])]
     images = [Int[] for a in aaa]
     for (i, y) in enumerate(list)
@@ -760,8 +763,7 @@ end
 """
     orbit_and_data(aaa, x, under)
 
-Like `orbit_and_more`, but initialises all arrays together as a single named
-tuple `data`, which is extended in place. The result is identical:
+Like [`orbit_and_more`](@ref), with the same result:
 - `list`: the orbit elements
 - `words`: shortest generator word reaching each element
 - `reps`: corresponding coset representative (product of generators)
@@ -784,10 +786,11 @@ julia> o.images
  [1, 3, 2]
 ```
 """
-function orbit_and_data(aaa, x, under)
+function orbit_and_data(aaa, x, under::Function)
+    # all the lists in one named tuple, extended in place
     data = (
         list = [x],
-        words = [[]],
+        words = [Int[]],
         reps = [one(aaa[1])],
         images = [Int[] for a in aaa]
     )
@@ -851,7 +854,7 @@ isless(lft::Item, rgt::Item) = lft.key < rgt.key
 Compute the orbit starting from `item` (an `Item` wrapping the seed element)
 under generators `aaa` with action `under`. Populates each node's `:idx`,
 `:rep`, and `:word` data fields and links successor nodes via `next`. Returns
-the list of `Item` nodes.
+the list of `Item` nodes.  The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
 
 # Examples
 ```jldoctest
@@ -868,11 +871,11 @@ julia> print([x.key for x in o])
 [1, 2, 3]
 ```
 """
-function orbit_with_data(aaa, item, under)
+function orbit_with_data(aaa, item, under::Function)
     list = [item]
     item.data[:idx] = 1
     item.data[:rep] = aaa[1]^0
-    item.data[:word] = []
+    item.data[:word] = Int[]
     for x in list
         for (k, a) in enumerate(aaa)
             y = Item(under(x.key, a))
