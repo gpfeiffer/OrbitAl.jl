@@ -16,7 +16,7 @@ module modn
 
 import ..unionfind: isunit
 
-export Zn, modulus, isunit
+export Zn, modulus, isunit, isPrimePower
 
 """
     Zn{n}(x)
@@ -98,6 +98,80 @@ Zn{n}(x::Zn{n}) where n = x
 # the bare residue where the type is shown already, as in a Matrix{Zn{n}}
 function Base.show(io::IO, x::Zn{n}) where n
     get(io, :typeinfo, Any) == Zn{n} ? print(io, x.val) : print(io, x.val, " mod ", n)
+end
+
+#############################################################################
+##
+##  Number theory, by trial division: for permgroup, cyclotomics, chartab
+##  and charweyl.
+##
+isprime(n) = n > 1 && all(n % d != 0 for d in 2:isqrt(n))
+
+##  the prime powers q = p^k exactly dividing n, 2 first, by trial division
+##  up to sqrt(n): what is left then is 1 or a prime
+function primePowers(n)
+    pq = Tuple{Int, Int}[]
+    p = 2
+    while p * p <= n
+        if n % p == 0
+            q = 1
+            while n % p == 0; q *= p; n ÷= p; end
+            push!(pq, (p, q))
+        end
+        p += 1
+    end
+    n > 1 && push!(pq, (n, n))
+    return pq
+end
+
+"""
+    isPrimePower(n)
+
+Return `true` if `n > 1` is a power of a single prime, i.e., `n = p^k` for some prime `p`
+and `k ≥ 1`.
+"""
+isPrimePower(n::Int) = n > 1 && length(primePowers(n)) == 1
+
+##  (s, m) with n = s^2 m and m squarefree, for an integer n != 0 (m has the
+##  sign of n): for each prime power q = p^k exactly dividing n, k is even
+##  if and only if q is a square
+function squarePart(n)
+    s, m = 1, sign(n)
+    for (p, q) in primePowers(abs(n))
+        r = isqrt(q)
+        r * r == q ? (s *= r) : (s *= isqrt(q ÷ p); m *= p)
+    end
+    return s, m
+end
+
+##  the Möbius function and Euler's totient, from the prime powers q = p^k
+##  exactly dividing n
+mobius(n) = (pq = primePowers(n); all(p == q for (p, q) in pq) ? (-1)^length(pq) : 0)
+totient(n) = prod(q - q ÷ p for (p, q) in primePowers(n); init = 1)
+
+##  the smallest primitive root mod the prime p: g with g^((p-1)/r) != 1 for
+##  each prime r dividing p - 1
+primitiveRoot(p) =
+    first(g for g in 2:p if all(powermod(g, (p - 1) ÷ r, p) != 1 for (r, _) in primePowers(p - 1)))
+
+##  generators of the unit group (Z/n)^*, the Galois group of Q(E(n)): for
+##  each prime power q exactly dividing n, generators of (Z/q)^*, lifted to
+##  units = 1 mod n/q: a primitive root for odd q (one mod p that stays
+##  primitive mod p^2), -1 for q = 4, and -1 and 5 for q = 8, 16, ...
+function unitGens(n)
+    gens = Int[]
+    for (p, q) in primePowers(n)
+        lift(g) = mod(1 + (n ÷ q) * mod((g - 1) * invmod(n ÷ q, q), q), n)
+        if p == 2
+            q >= 4 && push!(gens, lift(q - 1))
+            q >= 8 && push!(gens, lift(5))
+        else
+            g = primitiveRoot(p)
+            q > p && powermod(g, p - 1, p^2) == 1 && (g += p)
+            push!(gens, lift(g))
+        end
+    end
+    return gens
 end
 
 end # module

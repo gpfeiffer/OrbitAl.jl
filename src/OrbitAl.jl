@@ -20,6 +20,7 @@ export Item, orbit_with_data
 
 include("sparsevec.jl")                  # on-demand, but needed by permgroup
 include("unionfind.jl")
+include("modn.jl")                       # on-demand, but needed by permgroup
 include("permgroup.jl")
 using .permgroup
 export PermGp, cyclicGroup, elements, conjClasses, closure, subgroups, subgpClasses
@@ -48,7 +49,6 @@ include("shifts.jl")
 include("involution.jl")
 include("coset.jl")
 include("variants.jl")
-include("modn.jl")
 include("cyclotomics.jl")
 include("chartab.jl")
 include("charsym.jl")

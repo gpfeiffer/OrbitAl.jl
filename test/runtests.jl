@@ -1182,6 +1182,12 @@ end
     @test sort(orbitx([s, t], xxx, onPoints)) == [1, 2, 3] && xxx == [1, 2]
 end
 
+@testset "Sylow Subgroups: p must be a prime" begin
+    V4 = PermGp([Perm([2, 1, 4, 3]), Perm([3, 4, 1, 2])], Perm(4))
+    @test_throws ArgumentError sylowSubgroup(V4, 4)
+    @test size(sylowSubgroup(V4, 2)) == 4
+end
+
 @testset "Zuppos" begin
     @test [n for n in 1:30 if isPrimePower(n)] == [2, 3, 4, 5, 7, 8, 9, 11, 13, 16, 17, 19, 23, 25, 27, 29]
     # S4: 9 subgroups of order 2, 4 of order 3, 3 cyclic of order 4

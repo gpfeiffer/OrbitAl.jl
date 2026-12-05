@@ -24,7 +24,8 @@ export coxeterClassHead, exteriorPowers, charTableE
 import Base.Checked: checked_mul, checked_add
 using ..permutation
 using ..permgroup: PermGp
-using ..cyclotomics: Cyc, conductor, coefficients, primePowers, galoisOrbit
+using ..cyclotomics: Cyc, conductor, coefficients, galoisOrbit
+using ..modn: mobius, totient
 using ..sparsevec: SparseVec, unitVec
 using ..unionfind: find_with_coeffs
 using ..chartab: CharTable
@@ -94,10 +95,7 @@ function scalarProduct(h::ClassHead, f::AbstractVector{<:Cyc}, g::AbstractVector
     return Q(Rational(s)) / h.N
 end
 
-##  number theory for the Ramanujan sums, from the prime powers q = p^k
-##  exactly dividing n
-mobius(n) = (pq = primePowers(n); all(p == q for (p, q) in pq) ? (-1)^length(pq) : 0)
-totient(n) = prod(q - q ÷ p for (p, q) in primePowers(n); init = 1)
+##  the Ramanujan sum c_d(k)
 ramanujan(d, k) = (g = gcd(d, k); mobius(d ÷ g) * totient(d) ÷ totient(d ÷ g))
 
 """

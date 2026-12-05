@@ -44,4 +44,5 @@ julia> length(spinning([A], Zn{7}.([1 1 1]), onRight))
 OrbitAl.modn.Zn
 OrbitAl.modn.modulus
 OrbitAl.modn.isunit(::OrbitAl.modn.Zn)
+OrbitAl.modn.isPrimePower
 ```

@@ -27,6 +27,7 @@ export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, starCyc, quadratic, conductor
 import Base: +, -, *, /, //, ^, ==, inv, zero, one, iszero, isone, conj, hash, show
 
 using ..orbits: orbitl
+using ..modn: primePowers, squarePart, unitGens
 
 ##  the rational numbers, as coefficients: GAP's IsRat
 const Rat = Union{Integer, Rational}
@@ -164,35 +165,6 @@ end
 ##
 ##  Arithmetic of exponents.
 ##
-##  the prime powers q = p^k exactly dividing n, 2 first, by trial division
-##  up to sqrt(n): what is left then is 1 or a prime
-function primePowers(n)
-    pq = Tuple{Int, Int}[]
-    p = 2
-    while p * p <= n
-        if n % p == 0
-            q = 1
-            while n % p == 0; q *= p; n ÷= p; end
-            push!(pq, (p, q))
-        end
-        p += 1
-    end
-    n > 1 && push!(pq, (n, n))
-    return pq
-end
-
-##  (s, m) with n = s^2 m and m squarefree, for an integer n != 0 (m has the
-##  sign of n): for each prime power q = p^k exactly dividing n, k is even
-##  if and only if q is a square
-function squarePart(n)
-    s, m = 1, sign(n)
-    for (p, q) in primePowers(abs(n))
-        r = isqrt(q)
-        r * r == q ? (s *= r) : (s *= isqrt(q ÷ p); m *= p)
-    end
-    return s, m
-end
-
 ##  the primes of n, with their p-parts q and w = (n/q)^-1 mod q, which turns
 ##  k mod q into the CRT coordinate b; remembered
 const PQW = Dict{Int, Vector{NTuple{3, Int}}}()
@@ -594,31 +566,6 @@ function invconj(x::Cyc)
     nrm = x * prd                                   # the norm of x over Q
     nrm.n == 1 || error("not rational: $nrm")
     return scale(Cyc(1 // nrm.cofs[1]), prd)
-end
-
-##  the smallest primitive root mod the prime p: g with g^((p-1)/r) != 1 for
-##  each prime r dividing p - 1
-primitiveRoot(p) =
-    first(g for g in 2:p if all(powermod(g, (p - 1) ÷ r, p) != 1 for (r, _) in primePowers(p - 1)))
-
-##  generators of the unit group (Z/n)^*, the Galois group of Q(E(n)): for
-##  each prime power q exactly dividing n, generators of (Z/q)^*, lifted to
-##  units = 1 mod n/q: a primitive root for odd q (one mod p that stays
-##  primitive mod p^2), -1 for q = 4, and -1 and 5 for q = 8, 16, ...
-function unitGens(n)
-    gens = Int[]
-    for (p, q) in primePowers(n)
-        lift(g) = mod(1 + (n ÷ q) * mod((g - 1) * invmod(n ÷ q, q), q), n)
-        if p == 2
-            q >= 4 && push!(gens, lift(q - 1))
-            q >= 8 && push!(gens, lift(5))
-        else
-            g = primitiveRoot(p)
-            q > p && powermod(g, p - 1, p^2) == 1 && (g += p)
-            push!(gens, lift(g))
-        end
-    end
-    return gens
 end
 
 /(x::Cyc, y::Cyc) = x * inv(y)

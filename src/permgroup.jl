@@ -10,6 +10,7 @@ module permgroup
 using ..permutation
 using ..orbits
 using ..unionfind: unite!, classes, classNumbers
+using ..modn: isprime, isPrimePower
 
 import Base: in, isless, rand, size, ==, ^, intersect, hash
 import ..permutation: isidentity, last_moved, degree, domain
@@ -199,9 +200,9 @@ end
 
 Return the conjugacy classes of `gp` as a vector of `Orbit` objects, each
 containing the (sorted) elements of one class, the class of the identity
-first.  It makes one pass along the elements of `gp`, where each element
-not yet in a class starts a new one, its orbit under conjugation, and so
-takes time linear in the order of `gp`.
+first.  It lists and numbers the elements of `gp`, and unites each one with
+its conjugates by the generators (Union-Find), so it takes time linear in
+the order of `gp`.
 
 # Examples
 ```jldoctest
@@ -240,7 +241,7 @@ end
 is_trivial(group::APermGp) = all(isidentity, group.gens)
 
 ## largest moved point
-last_moved(group::APermGp) = max(last_moved.(group.gens)...)
+last_moved(group::APermGp) = maximum(last_moved, group.gens)
 
 """
     degree(G::APermGp)
@@ -473,9 +474,9 @@ end
     sylowSubgroup(G, p)
 
 Return a Sylow `p`-subgroup of `G`, grown from the trivial subgroup `P`: as
-long as `p` divides `|G : P|`, and hence `|N_G(P) : P|`, a random element of `N_G(P)` yields a
-`p`-element `x`, and if `x ∉ P` then `P` is replaced by the larger `p`-group
-`⟨P, x⟩ = P⟨x⟩`.
+long as `p` divides `|G : P|`, and hence `|N_G(P) : P|`, a random element
+of `N_G(P)` yields a `p`-element `x`, and if `x ∉ P` then `P` is replaced
+by the larger `p`-group `⟨P, x⟩ = P⟨x⟩`.  `p` must be a prime.
 
 # Examples
 ```jldoctest
@@ -486,6 +487,7 @@ julia> sizeOfGroup(sylowSubgroup(PermGp(transpositions(6), Perm(6)), 2))
 ```
 """
 function sylowSubgroup(G::APermGp, p::Int)
+    isprime(p) || throw(ArgumentError("p = $p is not a prime"))
     P, n = PermGp(G.one), size(G)
     while (n ÷ size(P)) % p == 0
         x = rand(normalizer(G, P))
@@ -619,19 +621,6 @@ block system but the trivial ones.
 isPrimitive(G::APermGp) = isTransitive(G) && isnothing(blockSystem(G))
 
 """
-    isPrimePower(n)
-
-Return `true` if `n > 1` is a power of a single prime, i.e., `n = p^k` for some prime `p`
-and `k ≥ 1`.
-"""
-function isPrimePower(n::Int)
-    n > 1 || return false
-    p = first(p for p in 2:n if n % p == 0)
-    while n % p == 0; n ÷= p; end
-    return n == 1
-end
-
-"""
     zuppos(group)
 
 Return one generator for each cyclic subgroup of prime-power order (zuppo) of `group`.
@@ -689,8 +678,9 @@ function intersect(G::APermGp, H::APermGp)
             get!(index, z) do
                 z ∈ K && return 0
                 push!(list, z)
-                z ∈ G && (K = closure(K, z))
-                z ∈ G ? 1 : 2
+                inG = z ∈ G
+                inG && (K = closure(K, z))
+                inG ? 1 : 2
             end
         end
     end

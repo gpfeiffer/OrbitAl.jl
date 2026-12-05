@@ -25,8 +25,8 @@ using ..permutation
 using ..orbits
 using ..permgroup
 using ..cyclotomics
-import ..cyclotomics: primitiveRoot
 import ..permgroup: elementClasses
+import ..modn: isprime, primitiveRoot
 
 import Base: show
 
@@ -365,7 +365,6 @@ end
 evalpoly_mod(c, x, p) = foldr((a, s) -> mod(s * x + a, p), c; init = 0)
 
 I(r) = [i == j ? 1 : 0 for i in 1:r, j in 1:r]
-isprime(n) = n > 1 && all(n % d != 0 for d in 2:isqrt(n))
 
 ##  GAP's class names: the element order, and a letter by position among
 ##  the classes of that order

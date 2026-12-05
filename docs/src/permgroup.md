@@ -61,7 +61,6 @@ OrbitAl.permgroup.closure
 ## Subgroup Structure
 
 ```@docs
-OrbitAl.permgroup.isPrimePower
 OrbitAl.permgroup.zuppos
 OrbitAl.permgroup.normalizer
 OrbitAl.permgroup.sylowSubgroup
