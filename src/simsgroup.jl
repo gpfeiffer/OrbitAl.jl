@@ -177,6 +177,16 @@ randomGroupElement(G::ASimsGp) = randomGroupElement(stabChain(G), G.one)
 
 A permutation group, given by generators `gens` and the identity `one`,
 together with its stabilizer chain, computed by `schreier_sims`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> S5 = SimsGp([Perm([2, 3, 4, 5, 1]), Perm([2, 1, 3, 4, 5])], Perm(5));
+
+julia> size(S5), Perm([5, 4, 3, 2, 1]) in S5
+(120, true)
+```
 """
 struct SimsGp <: ASimsGp
     gens::Vector{Perm}
@@ -444,6 +454,18 @@ search through a stabilizer chain of `G` whose base runs along the cycles of
 `z`.  An element `g` centralizes `z` if and only if `(b^z)^g = (b^g)^z` for
 all points `b`, so that the image of a base point `b^z` is determined by the
 image of the base point `b` before it: all other branches are pruned.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> S5 = SimsGp([Perm([2, 3, 4, 5, 1]), Perm([2, 1, 3, 4, 5])], Perm(5));
+
+julia> C = centralizer(S5, Perm([2, 1, 4, 3, 5]));     # of (1,2)(3,4)
+
+julia> size(C), Perm([3, 4, 1, 2, 5]) in C
+(8, true)
+```
 """
 function centralizer(G::ASimsGp, z::Perm, (chain, bs, pairs) = cycleBase(G, z))
     prune(h, i) = all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^z, pairs)

@@ -104,6 +104,16 @@ isless(group::APermGp, other::APermGp) = elements(group) < elements(other)
     closure(group, a)
 
 Return a new `PermGp` formed by adding generator `a` to `group`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> C4 = PermGp([Perm([2, 3, 4, 1])], Perm(4));
+
+julia> size(C4), size(closure(C4, Perm([3, 2, 1, 4])))    # the dihedral group of order 8
+(4, 8)
+```
 """
 closure(group::APermGp, a::Perm) = PermGp(union(group.gens, [a]), group.one)
 onGroups(x, a) = closure(x, a)
@@ -211,6 +221,16 @@ onSubgpClasses(x, a) = onGroups(x.elts[1], a)^(x.group)
     subgpClasses(gp)
 
 Return the conjugacy classes of subgroups of `gp` as a vector of `Orbit` objects.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4));
+
+julia> print([size(c) for c in subgpClasses(S4)])     # the class lengths
+[1, 6, 4, 3, 3, 4, 3, 1, 3, 1, 1]
+```
 """
 function subgpClasses(gp::APermGp)
     orbit(elements(gp), PermGp(gp.one)^gp, onSubgpClasses)
@@ -447,6 +467,18 @@ end
 
 Return the normalizer of `H` in `G`, as the stabilizer of `H` under
 conjugation, with the Schreier generators from `orbit_with_stabilizer`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4));
+
+julia> V4 = PermGp([Perm([2, 1, 4, 3]), Perm([3, 4, 1, 2])], Perm(4));
+
+julia> size(normalizer(S4, V4)), size(normalizer(S4, PermGp([Perm([2, 1, 3, 4])], Perm(4))))
+(24, 4)
+```
 """
 function normalizer(G::APermGp, H::APermGp)
     orb = orbit_with_stabilizer(G.gens, H, onPoints)
@@ -545,6 +577,23 @@ subgroup of `G_a`, whose finer orbits do just as well.  By default, `a` is
 the largest moved point, with the Schreier generators of `G_a`; a group with
 a stabilizer chain uses its first base point instead, and the strong
 generators of `G_a` from the chain.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> C4 = PermGp([Perm([2, 3, 4, 1])], Perm(4));
+
+julia> blockSystem(C4)
+2-element Vector{Vector{Int64}}:
+ [2, 4]
+ [1, 3]
+
+julia> S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4));
+
+julia> blockSystem(S4) === nothing, isPrimitive(C4), isPrimitive(S4)
+(true, false, true)
+```
 """
 function blockSystem(G::APermGp, a::Int, stab)
     parent = collect(domain(G))                  # the orbits of ⟨stab⟩, by Union-Find

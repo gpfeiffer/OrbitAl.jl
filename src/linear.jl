@@ -138,6 +138,19 @@ under the transposed matrices.
 Returns `(irreducible = false, submodule = U)` or `(irreducible = false,
 dual_submodule = W)` with a basis of a proper submodule, `(irreducible = true,)`,
 or `(irreducible = missing,)` if no suitable θ was found in `tries` attempts.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.linear, OrbitAl.modn
+
+julia> F = Zn{2};
+
+julia> meataxe([F[0 1; 1 0], F[0 1; 1 1]])        # S3 on its 2-dimensional module
+(irreducible = true,)
+
+julia> meataxe([F[0 1 0; 0 0 1; 1 0 0]]).irreducible     # a 3-cycle, permuting coordinates
+false
+```
 """
 function meataxe(gens; tries = 50)
     n = size(gens[1], 1)
