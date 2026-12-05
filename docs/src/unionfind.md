@@ -97,6 +97,8 @@ julia> unite!(parent, rels[2], zero(rels[2]))
 OrbitAl.unionfind.find
 OrbitAl.unionfind.unite!
 OrbitAl.unionfind.classes
+OrbitAl.unionfind.classNumbers
+OrbitAl.unionfind.find_with_coeffs
 OrbitAl.unionfind.isunit(::Any)
 OrbitAl.unionfind.commutes
 OrbitAl.unionfind.echelon!
