@@ -320,14 +320,14 @@ function find!(acc, n)
     return acc
 end
 
-##  the dense vector of the sum of the terms (k, c), found: add them up first,
-##  then find, so that each dead position is replaced once
+##  the dense vector of the sum of the terms (k, c), not yet found: add them
+##  up first, then find, so that each dead position is replaced once
 function dense(::Type{T}, n, terms) where T
     acc = zeros(T, n)
     for (k, c) in terms
         acc[k+1] = add(acc[k+1], c)
     end
-    return find!(acc, n)
+    return acc
 end
 
 ##  the sum of the terms (k, c), at most len of them (a hint), found and in
@@ -973,7 +973,7 @@ julia> coefficients(Cyc(1), 3)
 function coefficients(x::Cyc, n::Int)
     n % x.n == 0 || throw(ArgumentError("$(x.n) does not divide $n"))
     f = n ÷ x.n
-    return dense(eltype(x.cofs), n, ((e * f, c) for (e, c) in zip(x.exps, x.cofs)))
+    return find!(dense(eltype(x.cofs), n, ((e * f, c) for (e, c) in zip(x.exps, x.cofs))), n)
 end
 
 ##  as GAP prints it
