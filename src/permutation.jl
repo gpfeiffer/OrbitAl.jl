@@ -60,32 +60,12 @@ Perm(n::Int) = Perm(collect(1:n))
 
 """
     one(Perm, n::Int)
-
-Alias for `Perm(n)` — the identity permutation on `n` elements.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> one(Perm, 3)
-Perm([1, 2, 3])
-```
-"""
-one(Perm, n::Int) = Perm(n)
-
-"""
     one(perm::Perm)
 
-Identity permutation with the same degree as `perm`.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> one(Perm([2, 1, 3]))
-Perm([1, 2, 3])
-```
+The identity permutation on `n` points, `Perm(n)`, or of the same degree as
+`perm`.
 """
+one(Perm, n::Int) = Perm(n)
 one(perm::Perm) = Perm(domain(perm))
 
 """
@@ -144,51 +124,15 @@ domain(perm::Perm) = 1:degree(perm)
 ##  Equality, hash, comparison
 """
     ==(p::Perm, q::Perm)
-
-Check two permutations for equality.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> Perm([2, 1, 3]) == Perm([2, 1, 3])
-true
-
-julia> Perm([2, 1, 3]) == Perm([1, 2, 3])
-false
-```
-"""
-==(perm::Perm, other::Perm) = perm.list == other.list
-
-"""
-    hash(perm::Perm, h::UInt)
-
-Compute the hash of a permutation, consistent with `==`.
-Enables use of `Perm` as a dictionary key or set element.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> hash(Perm([2, 1, 3])) == hash(Perm([2, 1, 3]))
-true
-```
-"""
-hash(perm::Perm, h::UInt) = hash(perm.list, h)
-
-"""
+    hash(p::Perm, h::UInt)
     isless(p::Perm, q::Perm)
 
-Lexicographic comparison of two permutations (by image list).
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> isless(Perm([1, 2, 3]), Perm([2, 1, 3]))
-true
-```
+Permutations compare and hash by their image lists, so that they can be
+keys of a `Dict` or elements of a `Set`; `isless` orders them
+lexicographically, so that lists of permutations can be sorted.
 """
+==(perm::Perm, other::Perm) = perm.list == other.list
+hash(perm::Perm, h::UInt) = hash(perm.list, h)
 isless(perm::Perm, other::Perm) = perm.list < other.list
 
 ##  Action (on points)
@@ -258,16 +202,6 @@ Perm([3, 1, 2])
     p / q
 
 Right division: `p * inv(q)`.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> p = Perm([2, 3, 1]); q = Perm([1, 3, 2]);
-
-julia> p / q == p * inv(q)
-true
-```
 """
 /(perm::Perm, other::Perm) = perm * inv(other)
 
@@ -478,17 +412,8 @@ end
 """
     rand(Perm, n)
 
-Generate a uniformly random permutation of size `n`.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> p = rand(Perm, 5);
-
-julia> print(sort(p.list))
-[1, 2, 3, 4, 5]
-```
+A uniformly random permutation of degree `n`, by [`shuffle!`](@ref
+OrbitAl.permutation.shuffle!).
 """
 rand(T::Type{X}, n::Int) where X <: Perm = shuffle!(one(Perm, n))
 

@@ -634,30 +634,10 @@ end
 """
     orbitx_with_words(aaa, xxx, under)
 
-Like `orbit_with_words`, but starts from a set of points `xxx`. Each
-starting point `xxx[i]` gets initial word `[i]`, and subsequent
-generator applications are appended. Returns a named tuple:
-- `list`: all reachable elements
-- `words`: index sequences where `words[j][1]` is the seed index into `xxx`
-  and `words[j][2:end]` are the generator indices applied to reach `list[j]`
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
-
-julia> o = orbitx_with_words([s, t], [1, 2], onPoints);
-
-julia> print(o.list)
-[1, 2, 3]
-
-julia> o.words
-3-element Vector{Vector{Int64}}:
- [1]
- [2]
- [2, 2]
-```
+Like [`orbit_with_words`](@ref OrbitAl.orbits.orbit_with_words), but from
+the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
+`list` and `words`, where `words[j][1]` is the index in `xxx` of the point the
+word for `list[j]` starts from.
 """
 function orbitx_with_words(aaa, xxx, under::Function)
     list = xxx
@@ -680,27 +660,9 @@ end
 """
     orbitx_with_dist(aaa, xxx, under)
 
-Like `orbit_with_dist`, but starts from a set of points `xxx` rather than a
-single point. Computes all elements reachable from any element of `xxx` and
-records the BFS distance from the nearest starting element. Returns a named
-tuple:
-- `list`: all reachable elements (starting with `xxx`)
-- `dist`: the corresponding BFS distances (0 for elements of `xxx`)
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
-
-julia> o = orbitx_with_dist([s, t], [1, 2], onPoints);
-
-julia> print(o.list)
-[1, 2, 3]
-
-julia> print(o.dist)
-[0, 0, 1]
-```
+Like [`orbit_with_dist`](@ref OrbitAl.orbits.orbit_with_dist), but from
+the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
+`list` and `dist`, the distance from the nearest point of `xxx`.
 """
 function orbitx_with_dist(aaa, xxx, under::Function)
     list = xxx
@@ -722,25 +684,9 @@ end
 """
     orbitx_with_edges(aaa, xxx, under)
 
-Like `orbit_with_edges`, but starts from a set of points `xxx`. Returns
-a named tuple:
-- `list`: all reachable elements
-- `edges`: directed edge pairs `(i, j)` (both directions included)
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
-
-julia> o = orbitx_with_edges([s, t], [1, 2], onPoints);
-
-julia> print(o.list)
-[1, 2, 3]
-
-julia> print(sort(o.edges))
-Any[(1, 2), (2, 1), (2, 3), (3, 2)]
-```
+Like [`orbit_with_edges`](@ref OrbitAl.orbits.orbit_with_edges), but from
+the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
+`list` and `edges`.
 """
 function orbitx_with_edges(aaa, xxx, under::Function)
     list = xxx

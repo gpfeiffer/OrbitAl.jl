@@ -245,30 +245,14 @@ last_moved(group::APermGp) = max(last_moved.(group.gens)...)
 """
     degree(G::APermGp)
 
-The degree `n` of `G`, the number of points on which its elements act.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> degree(PermGp([Perm([2, 1, 3])], Perm(3)))
-3
-```
+The degree `n` of `G`, the degree of `G.one`.
 """
 degree(G::APermGp) = degree(G.one)
 
 """
     domain(G::APermGp)
 
-The domain `1:n` of `G`, the points on which its elements act.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> domain(PermGp([Perm([2, 1, 3])], Perm(3)))
-1:3
-```
+The domain `1:n` of `G`, the domain of `G.one`.
 """
 domain(G::APermGp) = domain(G.one)
 

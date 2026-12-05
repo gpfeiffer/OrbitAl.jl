@@ -42,8 +42,6 @@ OrbitAl.permutation.cycles
 
 ```@docs
 ==(::OrbitAl.permutation.Perm, ::OrbitAl.permutation.Perm)
-hash(::OrbitAl.permutation.Perm, ::UInt)
-isless(::OrbitAl.permutation.Perm, ::OrbitAl.permutation.Perm)
 inv(::OrbitAl.permutation.Perm)
 *(::OrbitAl.permutation.Perm, ::OrbitAl.permutation.Perm)
 /(::OrbitAl.permutation.Perm, ::OrbitAl.permutation.Perm)
