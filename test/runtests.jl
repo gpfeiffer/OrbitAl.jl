@@ -17,6 +17,12 @@ using OrbitAl.permutation
     @test r == p * q
     @test p / q == p * inv(q)
     @test sign(one(p)) == 1
+    @test copy(p) == p && copy(p) !== p
+    @test p^Int32(2) == p^2 && p^big(-4) == p^-1          # any Integer exponent
+    @test Int32(1)^p == 1^p && Int8[1, 2]^p == [1, 2]^p   # and any Integer points
+    @test p^1 == p && p^1 !== p                       # a copy, not p itself
+    @test one(Perm, 3) == Perm(3)
+    @test_throws MethodError one(Int, 3)            # no method for other types
 end
 
 @testset "Cycle Operations" begin
@@ -38,6 +44,8 @@ end
 end
 
 @testset "Random and Identity Checks" begin
+    @test shuffle! === Random.shuffle!                      # no clash with Random
+    @test sort(shuffle!(Perm(8)).list) == 1:8
     p = rand(Perm, 10)
     @test length(p.list) == 10
     @test isidentity(one(p))

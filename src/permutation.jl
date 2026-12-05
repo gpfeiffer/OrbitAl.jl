@@ -7,7 +7,8 @@
 ##
 module permutation
 
-import Base: length, hash, inv, isless, one, sign, rand, ==, *, /, ^
+import Base: copy, length, hash, inv, isless, one, sign, rand, ==, *, /, ^
+import Random: shuffle!     # a method of Random's, so that the two do not clash
 
 export Perm, degree, domain, cycles, shape, order, isidentity, last_moved
 export permuted, transpositions, shuffle!
@@ -65,7 +66,7 @@ Perm(n::Int) = Perm(collect(1:n))
 The identity permutation on `n` points, `Perm(n)`, or of the same degree as
 `perm`.
 """
-one(Perm, n::Int) = Perm(n)
+one(::Type{Perm}, n::Int) = Perm(n)
 one(perm::Perm) = Perm(domain(perm))
 
 """
@@ -89,6 +90,14 @@ function Perm(n::Int, cycles::Array)
     end
     return perm
 end
+
+"""
+    copy(perm::Perm)
+
+A new permutation with the same images as `perm`, which can be changed (for
+example by [`shuffle!`](@ref shuffle!(::Perm))) without changing `perm`.
+"""
+copy(perm::Perm) = Perm(copy(perm.list))
 
 ##  Basic attributes
 """
@@ -154,8 +163,8 @@ julia> print([1, 2, 3] ^ Perm([2, 1, 3]))
 [2, 1, 3]
 ```
 """
-^(x::Int, perm::Perm) = perm.list[x]
-^(xs::Vector{Int}, perm::Perm) = perm.list[xs]
+^(x::Integer, perm::Perm) = perm.list[x]
+^(xs::AbstractVector{<:Integer}, perm::Perm) = perm.list[xs]
 
 ##  Inverse permutation
 """
@@ -186,7 +195,9 @@ end
 """
     p * q
 
-Permutation multiplication: `i^(p*q) == (i^p)^q`.
+Permutation multiplication: `i^(p*q) == (i^p)^q`.  The degrees are not
+checked: `p` and `q` should have the same degree, otherwise the result can
+be meaningless.
 
 # Examples
 ```jldoctest
@@ -237,8 +248,8 @@ julia> p^3 == one(p)
 true
 ```
 """
-function ^(perm::Perm, n::Int)
-    n == 1 && return perm
+function ^(perm::Perm, n::Integer)
+    n == 1 && return copy(perm)
     n == 0 && return one(perm)
     n < 0 && return inv(perm)^(-n)
     q, r = divrem(n, 2)
@@ -391,23 +402,15 @@ transpositions(n::Int) = [Perm(n, [[j-1, j]]) for j in 2:n]
 """
     shuffle!(perm::Perm)
 
-Apply the Fisher-Yates shuffle to `perm` in-place and return it.
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> p = Perm(5); shuffle!(p);
-
-julia> print(sort(p.list))
-[1, 2, 3, 4, 5]
-```
+Apply the Fisher-Yates shuffle to `perm` in place and return it: a
+uniformly random rearrangement of its images.  `rand(Perm, n)` shuffles the
+identity of degree `n`.
 """
 function shuffle!(perm::Perm)
     n = degree(perm)
     for k in 1:n-1
-        l = rand(k:n);
-        perm.list[[l, k]] = perm.list[[k, l]]
+        l = rand(k:n)
+        perm.list[k], perm.list[l] = perm.list[l], perm.list[k]
     end
     return perm
 end
@@ -415,8 +418,7 @@ end
 """
     rand(Perm, n)
 
-A uniformly random permutation of degree `n`, by [`shuffle!`](@ref
-OrbitAl.permutation.shuffle!).
+A uniformly random permutation of degree `n`, by [`shuffle!`](@ref shuffle!(::Perm)).
 """
 rand(T::Type{X}, n::Int) where X <: Perm = shuffle!(one(Perm, n))
 

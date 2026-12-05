@@ -16,8 +16,9 @@ OrbitAl.permutation.Perm
 
 ```@docs
 OrbitAl.permutation.one
+OrbitAl.permutation.copy
 OrbitAl.permutation.transpositions
-OrbitAl.permutation.shuffle!
+OrbitAl.permutation.shuffle!(::OrbitAl.permutation.Perm)
 OrbitAl.permutation.rand
 ```
 

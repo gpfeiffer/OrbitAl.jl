@@ -144,7 +144,7 @@ subgpClass(gp::APermGp, subgp::APermGp) = orbit(gp.gens, subgp, onPoints)
 ##  dictionary, then `conjugacyClasses`.  The products go into one buffer,
 ##  which is only looked up, and copied when it is a new element.
 function elementClasses(gp::APermGp)
-    buf = Perm(copy(gp.one.list))
+    buf = copy(gp.one)
     y = buf.list
     elts = [Perm(copy(y))]
     index = Dict(elts[1] => 1)
