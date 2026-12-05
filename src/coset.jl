@@ -7,7 +7,7 @@
 ##
 module coset
 
-import Base: ==, *
+import Base: ==, *, hash
 
 using ..permutation
 using ..orbits
@@ -33,6 +33,10 @@ end
 
 ==(c::Coset, other::Coset) =
     c.subgp == other.subgp && c.element / other.element ∈ c.subgp
+
+# the images of 1 under the elements of `H g`, the same for every representative
+hash(c::Coset, h::UInt) =
+    hash(sort([x^c.element for x in orbit(c.subgp.gens, 1, onPoints)]), hash(c.subgp, h))
 
 """
     cosets(group, subgp)

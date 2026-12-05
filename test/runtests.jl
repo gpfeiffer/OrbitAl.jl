@@ -20,6 +20,9 @@ using OrbitAl.permutation
 end
 
 @testset "Cycle Operations" begin
+    n = 10^5                                    # one long cycle, no recursion
+    @test shape(Perm(vcat(2:n, 1))) == [n]
+    @test cycles(Perm([2, 1, 3, 5, 4])) == [[1, 2], [3], [4, 5]]
     p = Perm([2, 3, 1, 5, 4])
     @test shape(p) == [3, 2]
     @test order(p) == 6
@@ -1140,6 +1143,24 @@ end
         @test size(P) == q && size(S6) ÷ size(normalizer(S6, P)) == np
     end
     @test size(sylowSubgroup(SimsGp(permgroups.m11, Perm(11)), 2)) == 16
+end
+
+@testset "Hashing Classes and Cosets" begin
+    using OrbitAl.coset
+    S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4))
+    a, b = Perm([2, 1, 3, 4]), Perm([1, 2, 4, 3])
+    @test a^S4 == b^S4 && hash(a^S4) == hash(b^S4)
+    @test length(Set(conjClasses(S4))) == 5
+    H = PermGp([Perm([2, 1, 3, 4]), Perm([1, 3, 2, 4])], Perm(4))    # S3 on 1:3
+    g = Perm([4, 1, 2, 3])
+    c, d = Coset(H, g), Coset(H, Perm([2, 1, 3, 4]) * g)
+    @test c == d && hash(c) == hash(d)
+    @test length(Set(Coset(H, x) for x in elements(S4))) == 4
+end
+
+@testset "orbitx keeps its input" begin
+    s, t, xxx = Perm([2, 1, 3]), Perm([1, 3, 2]), [1, 2]
+    @test sort(orbitx([s, t], xxx, onPoints)) == [1, 2, 3] && xxx == [1, 2]
 end
 
 @testset "Zuppos" begin

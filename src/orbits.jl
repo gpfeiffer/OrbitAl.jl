@@ -621,7 +621,7 @@ julia> print(orbitx([s, t], [1, 2], onPoints))
 ```
 """
 function orbitx(aaa, xxx, under::Function)
-    list = xxx
+    list = copy(xxx)
     for y in list
         for a in aaa
             z = under(y, a)
@@ -640,7 +640,7 @@ the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
 word for `list[j]` starts from.
 """
 function orbitx_with_words(aaa, xxx, under::Function)
-    list = xxx
+    list = copy(xxx)
     words = [[i] for i in eachindex(xxx)]
     index = Dict(x => i for (i, x) in enumerate(xxx))
     for (i, y) in enumerate(list)
@@ -665,7 +665,7 @@ the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
 `list` and `dist`, the distance from the nearest point of `xxx`.
 """
 function orbitx_with_dist(aaa, xxx, under::Function)
-    list = xxx
+    list = copy(xxx)
     dist = [0 for x in xxx]
     for (i, y) in enumerate(list)
         for a in aaa
@@ -689,7 +689,7 @@ the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
 `list` and `edges`.
 """
 function orbitx_with_edges(aaa, xxx, under::Function)
-    list = xxx
+    list = copy(xxx)
     index = Dict(x => i for (i, x) in enumerate(xxx))
     edges = Set()
     for (i, y) in enumerate(list)
@@ -930,6 +930,7 @@ end
 size(o::Orbit) = length(o.elts)
 in(x, o::Orbit) = x in o.elts
 ==(o::Orbit, other::Orbit) = o.elts[1] == other.elts[1]
+hash(o::Orbit, h::UInt) = hash(o.elts[1], h)
 isless(o::Orbit, other::Orbit) = o.elts[1] < other.elts[1]
 
 end # module

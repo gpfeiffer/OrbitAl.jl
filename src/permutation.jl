@@ -337,7 +337,6 @@ false
 """
 isidentity(perm::Perm) = last_moved(perm) == 0
 
-##  Cycles ('DFS' version:  each node i has two children: i^perm and i+1)
 """
     cycles(perm::Perm)
 
@@ -354,15 +353,19 @@ julia> cycles(Perm([2, 3, 1, 5, 4]))
  [4, 5]
 ```
 """
-function cycles(perm::Perm, x = 1, open = trues(degree(perm)), cycle = Int[], ccc = Array{Int}[])
-    isempty(open) && return ccc  # all points have been seen
-    if open[x]
-        open[x] = false
-        push!(cycle, x) # add x to current cycle
-        cycles(perm, x^perm, open, cycle, ccc)
-    else  # cycle finished, add to ccc if not empty
-        isempty(cycle) || push!(ccc, cycle)
-        x < length(open) && cycles(perm, x+1, open, [], ccc)
+function cycles(perm::Perm)
+    open = trues(degree(perm))
+    ccc = Array{Int}[]
+    for x in eachindex(open)
+        open[x] || continue
+        cycle = Int[]
+        y = x
+        while open[y]
+            open[y] = false
+            push!(cycle, y)
+            y = y^perm
+        end
+        push!(ccc, cycle)
     end
     return ccc
 end

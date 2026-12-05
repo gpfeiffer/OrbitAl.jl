@@ -22,6 +22,7 @@ module streets
 
 using ..permutation
 using ..coxeter: longestElt
+using ..unionfind: unite!, classNumbers
 
 export StreetSystem, nrAlleys, nrStreets, nrShapes, shapeReps
 export xiQuiver, descentQuiver, descentPresentation
@@ -138,17 +139,6 @@ function conj_set(opp, L, M, J, n)
     return K
 end
 
-function uf_find(parent, i)
-    r = i
-    while parent[r] != r
-        r = parent[r]
-    end
-    while parent[i] != r        # path compression
-        parent[i], i = r, parent[i]
-    end
-    return r
-end
-
 """
     StreetSystem(W)
 
@@ -193,20 +183,11 @@ function StreetSystem(W)
                 img[i] = oM[oL[seq[i]]]
             end
             jd = alley_id(off, conj_set(opp, L, L | bit(r), L, n), img, l)
-            a, b = uf_find(parent, Int32(id)), uf_find(parent, Int32(jd))
-            a == b && continue
-            a < b ? (parent[b] = a) : (parent[a] = b)
+            unite!(parent, id, jd)
         end
     end
-    street = zeros(Int32, total);  rep = Int[]
-    for id in 1:total
-        r = uf_find(parent, Int32(id))
-        if r == id
-            push!(rep, id);  street[id] = length(rep)
-        else
-            street[id] = street[r]
-        end
-    end
+    street = classNumbers(parent)                   # numbered by their roots,
+    rep = findall(id -> parent[id] == id, 1:total)  # the smallest alleys
     parent = nothing
 
     # the shapes, numbered in order of their smallest subset
