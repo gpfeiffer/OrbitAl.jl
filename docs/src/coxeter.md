@@ -63,4 +63,6 @@ OrbitAl.coxeter.shape
 OrbitAl.coxeter.shapes
 OrbitAl.coxeter.coxeterConjugacyClasses
 OrbitAl.coxeter.classReps(::OrbitAl.coxeter.ACoxeterGp)
+OrbitAl.shifts.cyclic_shifts
+OrbitAl.shifts.cyclic_shifts_with_edges
 ```

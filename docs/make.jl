@@ -44,6 +44,7 @@ makedocs(
             "Tables from Characters" => "charweyl.md",
             "Sparse Vectors" => "sparsevec.md",
             "Union-Find" => "unionfind.md",
+            "Trees: BFS and DFS" => "bfsdfs.md",
             "Hecke Algebras" => "hecke.md",
             "Streets and Descent Algebras" => "streets.md",
             "Prefix Algebras" => "palg.md",

@@ -46,4 +46,5 @@ OrbitAl.enumerator.coset_table
 OrbitAl.enumerator.is_active(::OrbitAl.enumerator.CosetTable, ::Any)
 OrbitAl.enumerator.active_cosets(::OrbitAl.enumerator.CosetTable)
 OrbitAl.enumerator.perms
+OrbitAl.variants.variantsRelations
 ```

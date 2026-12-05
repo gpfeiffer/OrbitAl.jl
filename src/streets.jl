@@ -237,9 +237,15 @@ function StreetSystem(W)
                         shapeOf, shapeRep, starts, startL, startl)
 end
 
+"""
+    nrAlleys(X), nrStreets(X), nrShapes(X)
+
+The numbers of alleys, streets and shapes of the street system `X` (see
+[`StreetSystem`](@ref OrbitAl.streets.StreetSystem) for an example).
+"""
 nrAlleys(X::StreetSystem) = X.nalleys
-nrStreets(X::StreetSystem) = length(X.rep)
-nrShapes(X::StreetSystem) = length(X.shapeRep)
+@doc (@doc nrAlleys) nrStreets(X::StreetSystem) = length(X.rep)
+@doc (@doc nrAlleys) nrShapes(X::StreetSystem) = length(X.shapeRep)
 
 """
     shapeReps(X)

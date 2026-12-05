@@ -81,12 +81,22 @@ function coefficient(x::PElt{T}, i::Integer, z::T) where T
     (k <= length(x.idx) && x.idx[k] == i) ? x.val[k] : z
 end
 
-# c_0^-1, where an integer coefficient is a unit only at +-1
+"""
+    inverse(c)
+
+The inverse of the coefficient `c` of `Lambda`: `inv(c)`, except that an
+integer is a unit only at `±1` (an `ArgumentError` otherwise).
+"""
 inverse(x::Integer) = abs(x) == 1 ? x : throw(ArgumentError("$x is not a unit"))
 inverse(x) = inv(x)
 
-##  c x for a scalar c of Lambda, which is central, so there is no side to
-##  choose.  Lambda can have zero divisors, so a scaled entry may vanish.
+"""
+    scale(c, x)
+
+The multiple `c x` of the element `x` by the coefficient `c`, also written
+`c * x`.  Coefficients are central, so there is no side to choose; as
+`Lambda` may have zero divisors, an entry may vanish.
+"""
 function scale(c, x::PElt{T}) where T
     isone(c) && return x
     idx = Int32[]; val = T[]
@@ -204,10 +214,15 @@ end
 
 Base.show(io::IO, A::PAlg) = print(io, A.name)
 
-##  the zero and one of Lambda, from a parameter instance: a coefficient type
-##  that defines them only on instances still works
+"""
+    zeroc(A), onec(A)
+
+The zero and the one of the coefficient ring `Lambda` of `A`, taken from a
+parameter, so that a coefficient type that defines them only on instances
+still works.
+"""
 zeroc(A::PAlg) = zero(A.params[1][1])
-onec(A::PAlg) = one(A.params[1][1])
+@doc (@doc zeroc) onec(A::PAlg) = one(A.params[1][1])
 
 Base.zero(A::PAlg{T}) where T = PElt{T}(Int32[], T[])
 Base.one(A::PAlg{T}) where T = PElt{T}(Int32[1], T[onec(A)])

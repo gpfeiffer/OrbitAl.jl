@@ -122,6 +122,7 @@ OrbitAl.palg.basis
 OrbitAl.palg.element
 OrbitAl.palg.basisInverse
 OrbitAl.palg.mul
+OrbitAl.palg.scale
 OrbitAl.palg.rmulgen
 OrbitAl.palg.lmulgen
 OrbitAl.palg.rmulword
@@ -140,12 +141,14 @@ OrbitAl.palg.coefficient
 OrbitAl.palg.coeffs
 OrbitAl.palg.fromcoeffs
 OrbitAl.palg.multMatrix
+OrbitAl.palg.zeroc
 ```
 
 ## Units and the cyclic case
 
 ```@docs
 OrbitAl.palg.findUnitInverse
+OrbitAl.palg.inverse
 OrbitAl.palg.monomialOf
 OrbitAl.palg.ugen
 OrbitAl.palg.uinv

@@ -19,6 +19,7 @@ about ten seconds).
 
 ```@docs
 OrbitAl.streets.StreetSystem
+OrbitAl.streets.nrAlleys
 OrbitAl.streets.shapeReps
 OrbitAl.streets.xiQuiver
 OrbitAl.streets.descentQuiver

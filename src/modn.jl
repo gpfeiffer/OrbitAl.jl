@@ -35,6 +35,19 @@ struct Zn{n} <: Number
     end
 end
 
+"""
+    modulus(x), modulus(Zn{n})
+
+The modulus `n` of a residue `x` of type `Zn{n}`, or of the type itself.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.modn
+
+julia> modulus(Zn{7}(10)), modulus(Zn{12})
+(7, 12)
+```
+"""
 modulus(::Type{Zn{n}}) where n = n
 modulus(::Zn{n}) where n = n
 
