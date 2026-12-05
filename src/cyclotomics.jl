@@ -854,6 +854,11 @@ function starCyc(x::Cyc)
     return length(orb) == 2 ? orb[2] : nothing
 end
 
+##  a + b name, b != 0, as GAP writes it: no a if a = 0, no 1 in front of
+##  the name, sep between b and the name
+lincomb(a, b, name; sep = "") = (a == 0 ? "" : string(a)) * (a != 0 && b > 0 ? "+" : "") *
+    (b == 1 ? "" : b == -1 ? "-" : string(b) * sep) * name
+
 """
     quadratic(x)
 
@@ -904,22 +909,15 @@ function quadratic(x::Cyc)
     end
     sq = string(abs(n))
     if d == 2                                     # n = 1 mod 4: only b_n
-        c = (a + b) ÷ 2
-        atlas = (c == 0 ? "" : string(c)) *
-                (b == 1 ? (c == 0 ? "" : "+") : b == -1 ? "-" : (c != 0 && b > 0 ? "+" : "") * string(b)) *
-                "b" * sq
+        atlas = lincomb((a + b) ÷ 2, b, "b" * sq)
     else
-        atlas = (a == 0 ? "" : string(a)) * (a != 0 && b > 0 ? "+" : "") *
-                (b == 1 ? "" : b == -1 ? "-" : string(b)) *
-                (n > 0 ? "r" * sq : n == -1 ? "i" : "i" * sq)
+        atlas = lincomb(a, b, n > 0 ? "r" * sq : n == -1 ? "i" : "i" * sq)
         if mod(n - 1, 4) == 0                    # also a + b + 2b b_n
-            atlas2 = (a == -b ? "" : string(a + b) * (b > 0 ? "+" : "")) * string(2b) * "b" * sq
+            atlas2 = lincomb(a + b, 2b, "b" * sq)
             length(atlas2) < length(atlas) && (atlas = atlas2)
         end
     end
-    display = (a == 0 ? "" : string(a)) *
-              (b == 1 ? (a == 0 ? "" : "+") : b == -1 ? "-" : (a != 0 && b > 0 ? "+" : "") * string(b) * "*") *
-              "Sqrt($n)"
+    display = lincomb(a, b, "Sqrt($n)"; sep = "*")
     d == 2 && (display = (a == 0 ? display : "(" * display * ")") * "/2")
     return (a = a, b = b, root = n, d = d, atlas = atlas, display = display)
 end
