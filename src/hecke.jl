@@ -18,7 +18,8 @@ export HeckeAlg, HElt, Tw, isunit
     HeckeAlg(W, q)
 
 The Iwahori-Hecke algebra of the finite Coxeter group `W`, with parameter
-`q`, an element of a field, such as `2//1`.  It has a basis ``T_w``,
+`q`, an element of a field, such as `2//1` (an integer `q` is an
+`ArgumentError`).  It has a basis ``T_w``,
 ``w \\in W``, with ``T_w T_s = T_{ws}`` if ``\\ell(ws) > \\ell(w)``, and
 ``T_s^2 = (q-1) T_s + q``.
 
@@ -30,6 +31,10 @@ struct HeckeAlg{C}
     W::CoxeterGp
     q::C
 end
+
+##  an integer q would fail only later, at the first inverse, as inv(2) = 0.5
+HeckeAlg(W::CoxeterGp, q::Integer) =
+    throw(ArgumentError("q = $q must be an element of a field, such as $q//1"))
 
 Base.show(io::IO, H::HeckeAlg) =
     print(io, "HeckeAlg(rank ", length(H.W.gens), ", q = ", H.q, ")")
@@ -53,8 +58,10 @@ clean(H, d) = HElt(H, filter(p -> !iszero(p.second), d))
 """
     Tw(H, s...)
 
-The basis element ``T_w`` of `H`, for the word `s...` of `w` in the
-generators of ``W``.  `Tw(H)` is the identity.
+The basis element ``T_w`` of `H`, for the element ``w = s_1 \\cdots s_k`` of
+``W`` given by the word `s...` in its generators.  The word need not be
+reduced: `Tw(H, 1, 1)` is the identity, as is `Tw(H)`.  Only for a reduced
+word is ``T_w`` the product ``T_{s_1} \\cdots T_{s_k}``.
 """
 Tw(H::HeckeAlg, word::Int...) = HElt(H, Dict(permCoxeterWord(H.W, [word...]) => one(H.q)))
 
@@ -76,7 +83,8 @@ function algebra(h::HElt, g::HElt)
 end
 
 Base.:+(h::HElt, g::HElt) = clean(algebra(h, g), mergewith(+, h.coeffs, g.coeffs))
-Base.:*(c::Number, h::HElt) = clean(h.H, Dict(w => c * a for (w, a) in h.coeffs))
+Base.:*(c::Number, h::HElt{C}) where C =
+    clean(h.H, Dict{Perm, C}(w => c * a for (w, a) in h.coeffs))
 Base.:-(h::HElt) = (-1) * h
 Base.:-(h::HElt, g::HElt) = h + (-g)
 
@@ -90,19 +98,26 @@ function mulgen(h::HElt, s::Int)
     for (w, c) in h.coeffs
         ws = w * H.W.gens[s]
         if !isRightDescent(H.W, w, s)
-            d[ws] = get(d, ws, 0) + c
+            d[ws] = get(d, ws, zero(c)) + c
         else
-            d[w] = get(d, w, 0) + (H.q - 1) * c
-            d[ws] = get(d, ws, 0) + H.q * c
+            d[w] = get(d, w, zero(c)) + (H.q - 1) * c
+            d[ws] = get(d, ws, zero(c)) + H.q * c
         end
     end
     return clean(H, d)
 end
 
+##  the terms h c T_w added into one dictionary, cleaned once
 function Base.:*(h::HElt, g::HElt)
     H = algebra(h, g)
-    terms = (c * foldl(mulgen, coxeterWord(H.W, w); init = h) for (w, c) in g.coeffs)
-    return sum(terms; init = zero(H))
+    d = empty(h.coeffs)
+    for (w, c) in g.coeffs
+        t = foldl(mulgen, coxeterWord(H.W, w); init = h)
+        for (v, a) in t.coeffs
+            d[v] = get(d, v, zero(a)) + c * a
+        end
+    end
+    return clean(H, d)
 end
 
 ##  h * T_s⁻¹, where T_s⁻¹ = q⁻¹ T_s + (q⁻¹ - 1)
