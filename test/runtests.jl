@@ -480,7 +480,7 @@ end
 end
 
 @testset "Cyclic Shifts" begin
-    using OrbitAl.coxeter, OrbitAl.shifts
+    using OrbitAl.coxeter
     W = CoxeterGp("E", 6)
     for w in coxeterConjugacyClasses(W; progress = false)    # minimal length
         C = cyclic_shifts(W, w)

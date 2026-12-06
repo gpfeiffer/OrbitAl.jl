@@ -14,7 +14,7 @@ A Julia package for working with permutations and orbits in a simple and composa
 ### On demand (`using OrbitAl.<module>`)
 
 - **Schreier-Sims groups** (`simsgroup`) — `SimsGp` with a stabilizer chain: size and membership without listing the elements, backtrack search, centralizers, conjugators, class representatives, Sylow subgroups, intersections and action homomorphisms.
-- **Coxeter groups** (`coxeter`, `shifts`, `involution`) — `CoxeterGp` from a Cartan matrix: root systems, reflections, length, reduced words, parabolic subgroups and transversals, Poincaré polynomials, conjugacy classes by minimal length representatives, cyclic shifts, and classes of involutions.
+- **Coxeter groups** (`coxeter`, `involution`) — `CoxeterGp` from a Cartan matrix: root systems, reflections, length, reduced words, parabolic subgroups and transversals, Poincaré polynomials, conjugacy classes by minimal length representatives, cyclic shifts, and classes of involutions.
 - **Hecke algebras** (`hecke`) — `HeckeAlg` and `HElt`: Iwahori-Hecke algebras of finite Coxeter groups in the basis `T_w`, without storing the group elements, so `W` can be as large as E8.
 - **Prefix algebras** (`palg`) — `PAlg`: algebras free over a commutative ring, on a prefix-closed basis of words, with both multiplication tables stored and a minimal polynomial per generator.
 - **Streets and descent algebras** (`streets`) — the street algebra of a finite Coxeter group and a presentation of Solomon's descent algebra as a quiver with relations.
