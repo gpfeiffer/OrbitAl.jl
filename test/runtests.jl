@@ -536,6 +536,10 @@ using OrbitAl.streets
     R = descentPresentation(StreetSystem(CoxeterGp(cartanMat("D", 6))))
     @test all(abs(c) == 1 for rs in values(R.relations) for r in rs for c in values(r))
     @test_throws ArgumentError descentPresentation(X; arrows = :other)
+    # the relations are in reduced echelon form, also when a new vector
+    # involves an earlier pivot below its own
+    @test OrbitAl.streets.echelon([Dict(2 => 1), Dict(2 => 1, 3 => 1)]) ==
+          [Dict(2 => 1), Dict(3 => 1)]
 end
 
 using OrbitAl.vectorenum

@@ -21,7 +21,8 @@
 module streets
 
 using ..coxeter: ACoxeterGp, longestElt
-using ..unionfind: unite!, classNumbers
+using ..sparsevec: SparseVec, unitVec
+using ..unionfind: unite!, find_with_coeffs, classNumbers
 
 export StreetSystem, nrAlleys, nrStreets, nrShapes, shapeReps
 export xiQuiver, descentQuiver, descentPresentation
@@ -239,44 +240,53 @@ Base.show(io::IO, X::StreetSystem) = print(io, "StreetSystem of rank $(X.n): ",
 
 #############################################################################
 ##
-##  Linear algebra over the rationals, on sparse rows (Dict position =>
-##  coefficient).  Incremental elimination, with the combinations of the
-##  inputs.
+##  Linear algebra over the rationals, by linear Union-Find on `SparseVec`s
+##  (`unite!`, `find_with_coeffs`): each new vector is solved for its last
+##  position, which becomes inactive, and the combinations of the inputs are
+##  carried along.  Positions are subsets (bit masks, 0 included), streets or
+##  path numbers.
 ##
 const Q = Rational{BigInt}
 
-sparse(v) = Dict{Int,Q}(Int(k) => Q(x) for (k, x) in v if !iszero(x))
-
-function axpy!(v, f, w)
-    for (k, x) in w
-        y = get(v, k, zero(Q)) + f * x
-        iszero(y) ? delete!(v, k) : (v[k] = y)
-    end
-    return v
+##  a SparseVec over Q, from a SparseVec, a Dict or a list of pairs
+tosparse(v::SparseVec{Q}) = v
+function tosparse(v)
+    ps = sort!([Int(k) => Q(x) for (k, x) in v if !iszero(x)]; by = first)
+    return SparseVec(first.(ps), last.(ps))
 end
+todict(v::SparseVec) = Dict{Int,Q}(zip(v.poss, v.vals))
 
+##  the vectors added so far, solved for their last positions (`parent`), and
+##  each relation e_i - parent[i] as a combination of the inputs (`coeffs`)
 struct Eliminator
-    piv::Dict{Int, Tuple{Dict{Int,Q}, Dict{Int,Q}}}   # pivot => (row, comb)
+    parent::Dict{Int, SparseVec{Q}}
+    coeffs::Dict{Int, SparseVec{Q}}
 end
-Eliminator() = Eliminator(Dict{Int, Tuple{Dict{Int,Q}, Dict{Int,Q}}}())
+Eliminator() = Eliminator(Dict{Int, SparseVec{Q}}(), Dict{Int, SparseVec{Q}}())
 
-##  reduce v (with combination c) by the pivots; add it as a new pivot unless
-##  it reduces to 0.  Returns the reduced combination if v reduces to 0, and
-##  nothing otherwise.
-function eliminate!(E::Eliminator, v0, c0 = Dict{Int,Q}())
-    v = sparse(v0);  c = sparse(c0)
-    while !isempty(v)
-        k = minimum(keys(v))
-        if haskey(E.piv, k)
-            f = -v[k];  (w, d) = E.piv[k]
-            axpy!(v, f, w);  axpy!(c, f, d)
-        else
-            a = inv(v[k])
-            E.piv[k] = (Dict(i => x * a for (i, x) in v), Dict(i => x * a for (i, x) in c))
-            return nothing
-        end
+##  reduce v, which is the combination c of the inputs, and add it unless it
+##  reduces to 0.  Returns the combination of the inputs that v reduces to 0
+##  with, a relation among them, and nothing otherwise.
+function eliminate!(E::Eliminator, v, c = zero(SparseVec{Q}))
+    # find_with_coeffs keeps v + c.b fixed, which is 0 for the input -c
+    v, c = find_with_coeffs(E.parent, E.coeffs, tosparse(v), -tosparse(c))
+    iszero(v) && return -c
+    i = unite!(E.parent, v, zero(v))             # v = -c.b, solved for e_i
+    E.coeffs[i] = inv(v[i]) * (-c)
+    return nothing
+end
+
+##  the span of E in reduced echelon form, pivots at the largest positions,
+##  sorted by pivot, with the combinations: the row of the pivot k is
+##  e_k - find(e_k)
+function reducedRows(E::Eliminator)
+    rows = Tuple{SparseVec{Q}, SparseVec{Q}}[]
+    for k in sort(collect(keys(E.parent)))
+        e = unitVec(Q, k)
+        v, c = find_with_coeffs(E.parent, E.coeffs, e, zero(e))
+        push!(rows, (e - v, c))
     end
-    return c
+    return rows
 end
 
 ##  the rank of a list of sparse rows
@@ -285,7 +295,7 @@ function rowRank(rows)
     for v in rows
         eliminate!(E, v)
     end
-    return length(E.piv)
+    return length(E.parent)
 end
 
 #############################################################################
@@ -441,8 +451,6 @@ function delta_reps(X::StreetSystem)
     return D
 end
 
-todict(v) = Dict{Int,Int}(Int(J) => x for (J, x) in v)
-
 function addup(D, gs)
     v = Dict{Int,Int}()
     for g in gs, (J, x) in D[g]
@@ -475,7 +483,7 @@ function descentQuiver(X::StreetSystem)
     D = delta_reps(X)
     arrows = Dict{Tuple{Int32,Int32},Int}();  dimrad = 0
     for (key, gs) in blocks(X)
-        r1 = rowRank([todict(D[g]) for g in gs])
+        r1 = rowRank([D[g] for g in gs])
         r2 = rowRank([addup(D, s) for s in rad2_generators(X, gs)])
         dimrad += r1
         r1 > r2 && (arrows[key] = r1 - r2)
@@ -484,27 +492,13 @@ function descentQuiver(X::StreetSystem)
 end
 
 ##  a basis of the span of the vectors vs in reduced echelon form, pivots at
-##  the largest positions
+##  the largest positions, as Dicts
 function echelon(vs)
-    rows = Dict{Int, Dict{Int,Q}}()
-    for v0 in vs
-        v = sparse(v0)
-        while !isempty(v)
-            k = maximum(keys(v))
-            haskey(rows, k) || break
-            axpy!(v, -v[k], rows[k])
-        end
-        isempty(v) && continue
-        k = maximum(keys(v));  a = inv(v[k])
-        for i in keys(v)
-            v[i] *= a
-        end
-        for w in values(rows)                   # keep it reduced
-            haskey(w, k) && axpy!(w, -w[k], v)
-        end
-        rows[k] = v
+    E = Eliminator()
+    for v in vs
+        eliminate!(E, v)
     end
-    return [rows[k] for k in sort(collect(keys(rows)))]
+    return [todict(r) for (r, _) in reducedRows(E)]
 end
 
 ##  Delta(J o x) for all J in the shape of the source L of x, from v =
@@ -525,20 +519,8 @@ function spread(X::StreetSystem, L, v)
     return rows
 end
 
-##  the reduced echelon form of the vectors (with their combinations), pivots
-##  at the smallest positions, sorted by pivot
-function rref_with_combs(E::Eliminator)
-    ks = sort(collect(keys(E.piv)))
-    rows = Dict(k => (copy(E.piv[k][1]), copy(E.piv[k][2])) for k in ks)
-    for k in reverse(ks), k2 in ks
-        k2 == k && continue
-        (w, d) = rows[k2]
-        f = get(w, k, zero(Q))
-        iszero(f) && continue
-        axpy!(w, -f, rows[k][1]);  axpy!(d, -f, rows[k][2])
-    end
-    return [rows[k] for k in ks]
-end
+##  the positions J of a vector over the subsets, as N - J, in reverse
+reversed(v::SparseVec, N) = SparseVec(reverse(N .- v.poss), reverse(v.vals))
 
 """
     descentPresentation(X; arrows = :orthogonal)
@@ -599,49 +581,45 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
         end
         if arrows == :streets
             for g in gs
-                v = todict(D[g])
-                if isnothing(eliminate!(U, v))
+                if isnothing(eliminate!(U, D[g]))
                     push!(quiver, (Dict{Int32,Q}(g => 1), key[1], key[2]))
-                    push!(avec, sparse(v))
+                    push!(avec, todict(tosparse(D[g])))
                 end
             end
             continue
         end
         V = Eliminator()                      # a basis of Delta(block), with streets
         for g in gs
-            eliminate!(V, todict(D[g]), Dict(Int(g) => 1))
+            eliminate!(V, D[g], unitVec(Q, Int(g)))
         end
-        bs = collect(values(V.piv))
-        us = [w for (w, _) in values(U.piv)]
+        bs = reducedRows(V)
+        us = [u for (u, _) in reducedRows(U)]
         length(bs) == length(us) && continue
         # the combinations of the bs orthogonal to all us
         G = Eliminator()
-        perp = Dict{Int,Q}[]
+        perp = SparseVec{Q}[]
         for (i, (b, _)) in enumerate(bs)
-            g = Dict{Int,Q}()
-            for (j, u) in enumerate(us)
-                x = zero(Q)
-                for (k, y) in b
-                    x += y * get(u, k, zero(Q))
-                end
-                iszero(x) || (g[j] = x)
-            end
-            c = eliminate!(G, g, Dict(i => 1))
+            g = Dict{Int,Q}(j => sum(y * u[k] for (k, y) in zip(b.poss, b.vals))
+                            for (j, u) in enumerate(us))
+            c = eliminate!(G, g, unitVec(Q, i))
             isnothing(c) || push!(perp, c)
         end
         length(perp) == length(bs) - length(us) ||
             error("degenerate inner product in block $key")
+        # their span in reduced echelon form, pivots at the smallest subsets
+        N = 1 << X.n
         C = Eliminator()
         for c in perp
-            w = Dict{Int,Q}();  comb = Dict{Int,Q}()
-            for (i, x) in c
-                axpy!(w, x, bs[i][1]);  axpy!(comb, x, bs[i][2])
+            w = zero(SparseVec{Q});  comb = zero(SparseVec{Q})
+            for (i, x) in zip(c.poss, c.vals)
+                w += x * bs[i][1];  comb += x * bs[i][2]
             end
-            eliminate!(C, w, comb)
+            eliminate!(C, reversed(w, N), comb)
         end
-        for (w, comb) in rref_with_combs(C)
-            push!(quiver, (Dict{Int32,Q}(Int32(g) => x for (g, x) in comb), key[1], key[2]))
-            push!(avec, w)
+        for (w, comb) in reverse(reducedRows(C))
+            push!(quiver, (Dict{Int32,Q}(Int32(g) => x for (g, x) in zip(comb.poss, comb.vals)),
+                           key[1], key[2]))
+            push!(avec, todict(reversed(w, N)))
         end
     end
 
@@ -680,8 +658,8 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
     for (key, ps) in paths
         E = Eliminator();  ker = Dict{Int,Q}[]
         for (i, v) in enumerate(images[key])
-            c = eliminate!(E, v, Dict(i => 1))
-            isnothing(c) || push!(ker, c)
+            c = eliminate!(E, v, unitVec(Q, i))
+            isnothing(c) || push!(ker, todict(c))
         end
         kernel[key] = ker
     end
