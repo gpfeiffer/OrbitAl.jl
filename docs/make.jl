@@ -31,6 +31,7 @@ makedocs(
         "Permutations" => "permutation.md",
         "Orbits" => "orbits.md",
         "Permutation Groups" => "permgroup.md",
+        "Plotting" => "plotting.md",
         "On Demand" => [
             "Coxeter Groups" => "coxeter.md",
             "Schreier-Sims Groups" => "simsgroup.md",

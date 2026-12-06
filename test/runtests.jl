@@ -284,6 +284,18 @@ using OrbitAl.sparsevec
     end
 end
 
+@testset "Plotting" begin
+    P = OrbitAl.plotting
+    g = P.d3_json([(1, 2), (2, 3), (3, 1)])
+    @test [n["id"] for n in g["nodes"]] == ["1", "2", "3"] && length(g["links"]) == 3
+    g = P.d3_col_json([(2, 1, 1), (1, 3, 2)])
+    @test [n["id"] for n in g["nodes"]] == ["2", "1", "3"] && g["links"][2]["label"] == 2
+    @test isempty(P.d3_col_json(Tuple{Int,Int,Int}[])["nodes"])
+    @test occursin("color(d.label)", P.html_d3_col_force_graph("{}")) &&
+          !occursin("color(d.label)", P.html_d3_force_graph("{}"))
+    @test_throws ErrorException write_d3_edges([(1, 2)])           # without JSON
+end
+
 @testset "Sparse Vectors" begin
     e(i) = unitVec(Rational{Int}, i)
     v = SparseVec(3 => 2//1, 1 => 1//1, 3 => 1//1)

@@ -64,7 +64,7 @@ OrbitAl.jl is a Julia package for computational group theory and orbit algorithm
 - `scripts/chartabM24.jl` — not included in the package (`julia --project scripts/chartabM24.jl`): the character table of M24 from the restrictions of the characters of A24 of degree <= 10^6 and the characters induced from the linear characters of its cyclic subgroups, reduced by `charweyl`'s `sweep!` and `latticeRound!` on a `ClassHead`, over `Cyc{Int}`: one LLL round (the reduction about 0.3 s once compiled; a fresh run of the script spends about 3 s of it compiling) gives all 26 irreducibles.  Checks both orthogonality relations and the ATLAS degrees.
 
 **Visualization**
-- `plotting.jl` — D3.js force-directed graphs rendered in Jupyter notebooks; colored edge support.
+- `plotting.jl` — the data and the page for graphs of orbits: `d3_json`/`d3_col_json` (nodes in order of first appearance, ids as strings) and one d3 force-directed template `html_d3` (sizes, forces, links coloured by label).  The exported `plot_edges`, `write_d3_edges`, `write_d3_col_edges` are stubs in `OrbitAl.jl` (an error naming the package to load), given methods by the extensions in `ext/`: `OrbitAlGraphPlotExt` (Graphs, GraphPlot) and `OrbitAlJSONExt` (JSON, writes a standalone HTML file that loads d3 from d3js.org).  Docs page `plotting.md`.
 
 ## Key Conventions
 

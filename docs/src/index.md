@@ -9,6 +9,7 @@ Loaded automatically with `using OrbitAl`:
 - [Permutations](permutation.md)
 - [Orbits](orbits.md)
 - [Permutation Groups](permgroup.md)
+- [Plotting](plotting.md)
 
 ## On-demand modules
 
@@ -71,7 +72,7 @@ Pkg.add(url="https://github.com/gpfeiffer/OrbitAl.jl")
 - **Vector enumeration** (`vectorenum`) — a vector enumerator after Linton for modules of Hecke algebras induced from parabolic subalgebras.
 - **Combinatorics** (`syt`, `bfsdfs`) — partitions and partition tuples, compositions and subsets, standard Young tableaux; BFS and DFS on trees.
 - **Example groups** (`permgroups`, `presentations`) — the Mathieu groups, the Rubik's cube group and a few group presentations.
-- **Visualization** — D3.js force-directed graphs of orbits for Jupyter notebooks, with the `JSON` or `GraphPlot` package loaded.
+- **Visualization** — graphs of orbits: `plot_edges` by GraphPlot (with `Graphs` and `GraphPlot` loaded), or a web page with a D3.js force-directed graph (with `JSON` loaded).
 
 ## Usage
 
