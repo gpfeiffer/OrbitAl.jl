@@ -134,12 +134,15 @@ end
 
 Acc{T}(d::Integer, z::T) where T = Acc{T}(fill(z, d), Int32[], falses(d))
 
-##  add c s into slot y, recording the slot the first time it is reached
-@inline function addmul!(a::Acc{T}, y::Integer, c::T, s::T) where T
+##  add v into slot y, recording the slot the first time it is reached
+@inline function add!(a::Acc{T}, y::Integer, v::T) where T
     a.mark[y] || (a.mark[y] = true; push!(a.touched, y))
-    a.buf[y] += c * s
+    a.buf[y] += v
     nothing
 end
+
+##  add c s into slot y
+@inline addmul!(a::Acc{T}, y::Integer, c::T, s::T) where T = add!(a, y, c * s)
 
 ##  empty the touched slots into a canonical element, leaving the buffer zero
 function collect!(a::Acc{T}, z::T) where T
@@ -286,7 +289,9 @@ function cyclicAlg(params::AbstractVector{T}) where T
     o = one(params[1])
     words = [fill(1, j) for j in 0:k-1]
     ##  b_(j+1) T_1 = u^(j+1), which is a basis element until it folds back
-    rows = [j < k - 1 ? PElt{T}(Int32[j + 2], T[o]) : PElt{T}(Int32.(1:k), collect(T, params))
+    ##  (to the c_m that are not zero, so that the row is canonical)
+    fold = [m for m in 1:k if !iszero(params[m])]
+    rows = [j < k - 1 ? PElt{T}(Int32[j + 2], T[o]) : PElt{T}(Int32.(fold), T[params[m] for m in fold])
             for j in 0:k-1]
     PAlg("Z$k", [collect(T, params)], words, [rows], [rows])
 end
@@ -417,8 +422,7 @@ The sum of a list of elements, on one pass of the buffer.
 function sumall(A::PAlg{T}, xs) where T
     withAcc(A) do a
         for x in xs, k in eachindex(x.idx)
-            a.mark[x.idx[k]] || (a.mark[x.idx[k]] = true; push!(a.touched, x.idx[k]))
-            a.buf[x.idx[k]] += x.val[k]
+            add!(a, x.idx[k], x.val[k])
         end
         collect!(a, zeroc(A))
     end
@@ -461,8 +465,9 @@ function mul(A::PAlg{T}, x::PElt{T}, y::PElt{T}) where T
     length(x.idx) == 1 && x.idx[1] == 1 && return scale(x.val[1], y)
     A.cyclic && return cyclicmul(A, x, y)
 
-    need = Set{Int32}()   # x b_w for the words of supp(y) and their prefixes
-    for w in y.idx
+    need = Set{Int}()     # x b_w for the words of supp(y) and their prefixes
+    for v in y.idx
+        w = Int(v)
         while w != 1 && !(w in need)
             push!(need, w)
             w = A.parent[w]
@@ -480,7 +485,7 @@ function mul(A::PAlg{T}, x::PElt{T}, y::PElt{T}) where T
     costR = length(need) * min(A.d, 8 * length(x.idx))
     costL = length(sufs) * min(A.d, 8 * length(y.idx))
     if costR <= costL
-        memo = Dict{Int32,PElt{T}}(Int32(1) => x)
+        memo = Dict{Int,PElt{T}}(1 => x)
         for w in sort!(collect(need))
             memo[w] = rmulgen(A, memo[A.parent[w]], A.letter[w])
         end
@@ -591,8 +596,8 @@ end
 
 `h^-1` where `h` is `c b`, `c b^-1 b'` or `c b b'^-1` for basis elements `b`,
 `b'` and a unit `c` of `Lambda`; `nothing` otherwise, which does not say that
-`h` is not a unit.  The inverse is verified on both sides before it is
-returned.
+`h` is not a unit.  For `h = c b` the inverse is `c^-1 b^-1`; an inverse found
+by the search is verified on both sides before it is returned.
 """
 function findUnitInverse(A::PAlg{T}, h::PElt{T}, isunitcoeff;
                          limit::Integer = 64) where T
@@ -666,8 +671,9 @@ annihilates `u^2` by Cayley-Hamilton.
 
 The constant term is `(-1)^(d+1) c_0^2`, a unit exactly when `c_0` is.
 
-It is the minimal polynomial unless two roots of `m` differ by a sign;
-otherwise it is a proper multiple of it.
+It is the minimal polynomial of `u^2` if the squares of the roots of `m`,
+counted with multiplicity, are distinct; otherwise it may be a proper
+multiple of it.
 """
 function squareParams(params::AbstractVector{T}) where T
     d = length(params)
