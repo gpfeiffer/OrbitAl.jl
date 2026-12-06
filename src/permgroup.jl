@@ -317,7 +317,8 @@ end
     sizeOfGroup(group::PermGp)
 
 Return the order of `group` using the orbit-stabilizer theorem,
-without enumerating all elements.
+without enumerating all elements, as a `BigInt`, as for a group with a
+stabilizer chain.
 
 # Examples
 ```jldoctest
@@ -330,7 +331,7 @@ julia> sizeOfGroup(PermGp([s, t], one(s)))
 ```
 """
 function sizeOfGroup(group::PermGp)
-    is_trivial(group) && return 1
+    is_trivial(group) && return big(1)
     x = last_moved(group)
     orb = orbit_with_stabilizer(group.gens, x, onPoints)
     stab = PermGp(setdiff(orb.stab, [group.one]), group.one)

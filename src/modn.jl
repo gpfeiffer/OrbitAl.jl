@@ -144,6 +144,16 @@ function squarePart(n)
     return s, m
 end
 
+##  the p-part of n != 0: the largest power of p dividing it, of the type of n
+function ppart(n, p)
+    iszero(n) && throw(DomainError(n, "n must not be 0"))
+    q = one(n)
+    while n % p == 0
+        n ÷= p; q *= p
+    end
+    return q
+end
+
 ##  the Möbius function and Euler's totient, from the prime powers q = p^k
 ##  exactly dividing n
 mobius(n) = (pq = primePowers(n); all(p == q for (p, q) in pq) ? (-1)^length(pq) : 0)

@@ -15,7 +15,8 @@ module simsgroup
 import Base: intersect, getindex
 
 import ..permutation: Perm, isidentity, last_moved, degree, domain, order, shape, cycles
-import ..orbits: orbit, orbitl, onPoints, onSets
+import ..orbits: orbitl, onPoints, onSets
+import ..modn: isprime, ppart
 import ..unionfind: find, unite!
 import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support, orbitsOfGroup
 
@@ -141,7 +142,7 @@ A uniformly distributed random element of the group with stabilizer chain
 of the chain.
 """
 randomGroupElement(::Nothing, id) = id
-randomGroupElement(link::Link, id) = randomGroupElement(link.next, id) * rand(collect(values(link.reps)))
+randomGroupElement(link::Link, id) = randomGroupElement(link.next, id) * link.reps[rand(link.orbit)]
 
 """
     base(chain)
@@ -437,8 +438,6 @@ end
 ##  the cycles of z with a p-group as kernel.  Each step reduces the order of
 ##  the group, or its degree (in an image).
 
-ppart(n, p) = n % p == 0 ? p * ppart(n ÷ p, p) : one(n)
-
 # a block system from the chain: the first base point a, and G_a from the next link
 function blockSystem(G::ASimsGp)
     chain = stabChain(G)
@@ -611,6 +610,8 @@ A Sylow `p`-subgroup of `G`, as a `SimsGp`, by reduction to smaller groups:
    then the kernel of the action on the cycles of `z` is a `p`-group, and the
    preimage of a Sylow subgroup of the image is one of `G`.
 
+`p` must be a prime.
+
 # Examples
 ```jldoctest
 julia> using OrbitAl, OrbitAl.simsgroup, OrbitAl.permgroups
@@ -622,6 +623,7 @@ julia> size(sylowSubgroup(M24, 2))
 ```
 """
 function sylowSubgroup(G::ASimsGp, p::Int)
+    isprime(p) || throw(ArgumentError("p = $p is not a prime"))
     N = size(G)
     N % p == 0 || return SimsGp(Perm[], G.one)
     N == ppart(N, p) && return SimsGp(G.gens, G.one)

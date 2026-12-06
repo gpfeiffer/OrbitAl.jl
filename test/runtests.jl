@@ -1186,6 +1186,15 @@ end
     V4 = PermGp([Perm([2, 1, 4, 3]), Perm([3, 4, 1, 2])], Perm(4))
     @test_throws ArgumentError sylowSubgroup(V4, 4)
     @test size(sylowSubgroup(V4, 2)) == 4
+    @test_throws ArgumentError sylowSubgroup(SimsGp(V4.gens, V4.one), 4)
+end
+
+@testset "Group Orders beyond Int" begin
+    ps = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53]   # 53# > 2^63
+    n, starts = sum(ps), cumsum([1; ps[1:end-1]])
+    gens = [Perm(n, [collect(s:s+p-1)]) for (s, p) in zip(starts, ps)]
+    @test size(PermGp(gens, Perm(n))) == size(SimsGp(gens, Perm(n))) == prod(big.(ps))
+    @test OrbitAl.modn.ppart(big(2)^70 * 3, 2) == big(2)^70
 end
 
 @testset "Zuppos" begin
