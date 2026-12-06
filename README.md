@@ -18,6 +18,7 @@ A Julia package for working with permutations and orbits in a simple and composa
 - **Hecke algebras** (`hecke`) — `HeckeAlg` and `HElt`: Iwahori-Hecke algebras of finite Coxeter groups in the basis `T_w`, without storing the group elements, so `W` can be as large as E8.
 - **Prefix algebras** (`palg`) — `PAlg`: algebras free over a commutative ring, on a prefix-closed basis of words, with both multiplication tables stored and a minimal polynomial per generator.
 - **Streets and descent algebras** (`streets`) — the street algebra of a finite Coxeter group and a presentation of Solomon's descent algebra as a quiver with relations.
+- **Forests** (`forests`) — the quiver presentation of the descent algebra of the symmetric group after Bishop and Pfeiffer, on compositions, without alleys.
 - **Cyclotomic numbers** (`cyclotomics`) — `Cyc`: exact cyclotomic numbers in the Zumbroich basis, as in GAP, with Galois conjugates, square roots `ER` and the ATLAS irrationalities `EB`, …, `EH`.
 - **Character tables** (`chartab`, `charsym`, `charweyl`) — the character table of a permutation group by the Dixon-Schneider method; the tables of symmetric and alternating groups and of wreath products `G wr S_n` (including `G(r, 1, n)`) by the Murnaghan-Nakayama formula; and tables built from characters alone, by induction, reduction and LLL, as for the Weyl groups of type E.
 - **Union-Find** (`unionfind`) — for equivalence relations, as a forest, and for linear relations between basis vectors (linear Union-Find), with unit pivots when the coefficients come from a ring.

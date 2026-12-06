@@ -652,50 +652,72 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
         dfs(a[2], [i], avec[i])
     end
 
-    # the relations in each block, and the consequences of shorter ones
-    kernel = Dict{Tuple{Int32,Int32}, Vector{Dict{Int,Q}}}()
-    index = Dict(key => Dict(p => i for (i, p) in enumerate(ps)) for (key, ps) in paths)
-    for (key, ps) in paths
-        E = Eliminator();  ker = Dict{Int,Q}[]
-        for (i, v) in enumerate(images[key])
-            c = eliminate!(E, v, unitVec(Q, i))
-            isnothing(c) || push!(ker, todict(c))
-        end
-        kernel[key] = ker
+    # the relations in each block, and the minimal ones
+    kernel = Dict(key => pathKernel(ims) for (key, ims) in images)
+    relations, allrelations = minimalRelations(quiver, paths, kernel)
+    return (arrows = quiver, paths = paths, relations = relations,
+            allrelations = allrelations)
+end
+
+#############################################################################
+##
+##  Relations of a quiver presentation, from the images of the paths; shared
+##  with `forests`.
+##
+##  the relations among a list of paths: a basis of the kernel of the map
+##  from the paths (numbered 1, 2, ...) to their images
+function pathKernel(images)
+    E = Eliminator();  ker = Dict{Int,Q}[]
+    for (i, v) in enumerate(images)
+        c = eliminate!(E, v, unitVec(Q, i))
+        isnothing(c) || push!(ker, todict(c))
     end
-    relations = Dict{Tuple{Int32,Int32}, Vector{Dict{Int,Q}}}()
-    allrelations = Dict{Tuple{Int32,Int32}, Int}()
+    return ker
+end
+
+##  the minimal relations: in each block (lam, mu), a complement of the
+##  consequences e.rho and rho.e of the relations rho among shorter paths, in
+##  reduced echelon form.  The arrow i goes from arrows[i][2] to arrows[i][3];
+##  paths[(lam, mu)] lists the paths from lam to mu as lists of arrows, and
+##  kernel[(lam, mu)] is the list of the relations among them, from
+##  pathKernel.  Returns the minimal relations and the dimensions of the
+##  kernels, both by block.
+function minimalRelations(arrows, paths::Dict{K}, kernel::Dict{K}) where K
+    out = Dict{Any, Vector{Int}}();  inn = Dict{Any, Vector{Int}}()
+    for (i, a) in enumerate(arrows)
+        push!(get!(() -> Int[], out, a[2]), i)
+        push!(get!(() -> Int[], inn, a[3]), i)
+    end
+    index = Dict(key => Dict(p => i for (i, p) in enumerate(ps)) for (key, ps) in paths)
+    relations = Dict{K, Vector{Dict{Int,Q}}}()
+    allrelations = Dict{K, Int}()
     for (key, ker) in kernel
         isempty(ker) && continue
-        lam, mu_ = key;  idx = index[key]
+        lam, mu = key;  idx = index[key]
         cons = Dict{Int,Q}[]
-        for (i, a) in enumerate(quiver)          # e . rho and rho . e
-            if a[2] == lam
-                for rho in get(kernel, (a[3], mu_), Dict{Int,Q}[])
-                    ps = paths[(a[3], mu_)]
-                    push!(cons, Dict(idx[[i; ps[j]]] => x for (j, x) in rho))
-                end
+        for i in get(out, lam, Int[])            # e . rho
+            k = (arrows[i][3], mu)
+            for rho in get(kernel, k, Dict{Int,Q}[])
+                ps = paths[k]
+                push!(cons, Dict(idx[[i; ps[j]]] => x for (j, x) in rho))
             end
-            if a[3] == mu_
-                for rho in get(kernel, (lam, a[2]), Dict{Int,Q}[])
-                    ps = paths[(lam, a[2])]
-                    push!(cons, Dict(idx[[ps[j]; i]] => x for (j, x) in rho))
-                end
+        end
+        for i in get(inn, mu, Int[])             # rho . e
+            k = (lam, arrows[i][2])
+            for rho in get(kernel, k, Dict{Int,Q}[])
+                ps = paths[k]
+                push!(cons, Dict(idx[[ps[j]; i]] => x for (j, x) in rho))
             end
         end
         E = Eliminator()
         for c in cons
             eliminate!(E, c)
         end
-        new = Dict{Int,Q}[]
-        for rho in ker
-            isnothing(eliminate!(E, rho)) && push!(new, rho)
-        end
+        new = [rho for rho in ker if isnothing(eliminate!(E, rho))]
         allrelations[key] = length(ker)
         isempty(new) || (relations[key] = echelon(new))
     end
-    return (arrows = quiver, paths = paths, relations = relations,
-            allrelations = allrelations)
+    return relations, allrelations
 end
 
 end # module streets
