@@ -491,6 +491,18 @@ end
     end
 end
 
+@testset "Involutions" begin
+    using OrbitAl.coxeter, OrbitAl.involution
+    for (series, n) in [("A", 4), ("B", 4), ("D", 4), ("F", 4)]
+        W = CoxeterGp(series, n)
+        invs = Set(x for x in elements(W) if isone(x * x))
+        @test Set(involutions(W)) == invs
+        C = involutionClasses(W)
+        @test Set(C) == Set(c for c in conjClasses(W) if isone(c.elts[1]^2))
+        @test sum(size, C) == length(invs)
+    end
+end
+
 @testset "Poincaré Polynomials" begin
     for (series, n, degrees) in [("A", 4, [2, 3, 4, 5]), ("B", 4, [2, 4, 6, 8]), ("D", 4, [2, 4, 4, 6]),
                                  ("F", 4, [2, 6, 8, 12]), ("E", 6, [2, 5, 6, 8, 9, 12])]

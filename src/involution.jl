@@ -16,12 +16,17 @@ export onInvolutions, involutions, onInvolutionClasses, involutionClasses
     onInvolutions(x, s)
 
 The involution action of generator `s` on a group element `x`:
-- If `x` and `s` commute (`x*s == s*x`): return `x*s` (right multiplication).
-- Otherwise: return `s⁻¹*x*s` (conjugation by `s`).
+- If `x` and `s` commute (`x^s == x`): return `x*s` (right multiplication).
+- Otherwise: return `x^s = s⁻¹*x*s` (conjugation by `s`).
 
 Both cases preserve involutions: if `x² = 1` then the result squares to 1
-in either case. The orbit of the identity under this action via `involutions`
-yields all involutions of the group.
+in either case.  For a Coxeter group ``W`` and its simple reflections `s`,
+this is the action of Richardson and Springer on the involutions of ``W``
+(R. W. Richardson and T. A. Springer, The Bruhat order on symmetric
+varieties, Geom. Dedicata 35 (1990)), and every involution is reached from
+the identity: so the orbit of the identity, by `involutions`, is the set of
+all involutions of ``W``.  For other groups or other generators it may be
+smaller.
 
 # Examples
 ```jldoctest
@@ -35,13 +40,15 @@ julia> onInvolutions(W.one, s) == s
 true
 ```
 """
-onInvolutions(x, s) = x * s == s * x ? onRight(x, s) : x^s
+onInvolutions(x, s) = (y = x^s; y == x ? onRight(x, s) : y)
 
 """
     involutions(W)
 
-Return all involutions in `W` (elements `x` with `x² = 1`) as the orbit of
-the identity under the involution action `onInvolutions`.
+Return all involutions in the Coxeter group `W`, that is all elements `x`
+with `x² = 1`, the identity included, as the orbit of the identity under the
+involution action [`onInvolutions`](@ref OrbitAl.involution.onInvolutions)
+of the simple reflections.
 
 # Examples
 ```jldoctest
@@ -65,8 +72,18 @@ The action of reflection `a` on a conjugacy class of involutions `x`
 - Otherwise: `a` conjugates `y` within its class, so the class is fixed;
   return `x` unchanged.
 
-The orbit of the identity class under this action via `involutionClasses`
-yields all conjugacy classes of involutions.
+The orbit of the identity class under this action of the reflections of a
+finite Coxeter group ``W``, by `involutionClasses`, is the set of all classes
+of involutions of ``W``: every involution is a product of pairwise commuting
+reflections (see R. W. Richardson, Conjugacy classes of involutions in
+Coxeter groups, Bull. Austral. Math. Soc. 26 (1982)), and if `y` is conjugate to ``r_1 ⋯ r_{k-1}`` by
+``g``, then the conjugate ``r_k^g`` centralises `y`, so `y*r_k^g` is in the
+class of ``r_1 ⋯ r_k``.  The action is not well defined on classes, as it
+depends on the representative `y`, but the orbit algorithm needs no more.
+
+With a `Dict` `classOf` from involutions to their classes as a third
+argument, the class of `y*a` is looked up there first, and computed (and
+entered for all its elements) only if it is new.
 
 # Examples
 ```jldoctest
@@ -80,17 +97,30 @@ julia> size(onInvolutionClasses(cls, reflections(W)[1]))
 3
 ```
 """
-function onInvolutionClasses(x, a)
+function onInvolutionClasses(x, a, classOf = nothing)
     y = x.elts[1]
     # y^a == y means a centralises y, so y*a is a new involution
-    y^a != y ? x : onRight(y, a)^x.group
+    y^a == y || return x
+    z = onRight(y, a)
+    isnothing(classOf) && return z^x.group
+    c = get(classOf, z, nothing)
+    if isnothing(c)
+        c = z^x.group
+        for u in c.elts
+            classOf[u] = c
+        end
+    end
+    return c
 end
 
 """
     involutionClasses(W)
 
-Return all conjugacy classes of involutions in `W` as the orbit of the
-identity class under the action `onInvolutionClasses` by reflections.
+Return all conjugacy classes of involutions in the finite Coxeter group
+`W`, the class of the identity included, as the orbit of the identity class
+under the action
+[`onInvolutionClasses`](@ref OrbitAl.involution.onInvolutionClasses) of the
+reflections.
 Each element of the result is an `Orbit` (a conjugacy class).
 
 # Examples
@@ -103,6 +133,13 @@ julia> length(involutionClasses(W))
 2
 ```
 """
-involutionClasses(W) = orbit(reflections(W), W.one^W, onInvolutionClasses)
+function involutionClasses(W)
+    # each involution found so far => its class: as many reflections
+    # centralise a representative, a class would otherwise be computed again
+    # each time it is reached (262 times for the 10 classes of E7)
+    one = W.one^W
+    classOf = Dict(W.one => one)
+    return orbit(reflections(W), one, (x, a) -> onInvolutionClasses(x, a, classOf))
+end
 
 end # module
