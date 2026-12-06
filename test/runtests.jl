@@ -232,10 +232,23 @@ using OrbitAl.enumerator
     # the Fibonacci group F(2,7), cyclic of order 29, after many more cosets
     T = coset_table(presentations.F27, presentations.F27.sbgp)
     @test T.active == 29 && length(T.parent) == 123415
+
+    # the tables are complete, and the relators (signed letters in G24) and
+    # the subgroup generators close
+    for name in (:G4, :G12, :G333, :G24, :M12)
+        G = getfield(presentations, name)
+        P = perms(coset_table(G, G.sbgp))
+        g(s) = s < 0 ? G.invr[-s] : s
+        act(x, w) = foldl((y, s) -> y^P[g(s)], w; init = x)
+        n = length(P[1].list)
+        @test all(act(x, [l; -reverse(r)]) == x for x in 1:n for (l, r) in G.rels)   # l r^-1 = 1
+        @test all(act(1, w) == 1 for w in G.sbgp)
+    end
+    @test coset_table(presentations.A2, [Int[]]).active == 6      # the empty word
 end
 
 @testset "Reidemeister-Schreier" begin
-    for (name, counts) in [(:A3, (4, 6, 18)), (:G333, (9, 16, 57))]
+    for (name, counts) in [(:A3, (4, 6, 18)), (:G333, (9, 16, 57)), (:G24, (42, 34, 192))]   # G24: signed letters
         G = getfield(presentations, name)
         rs = reidemeister_schreier(G, G.sbgp)
         @test (rs.index, length(rs.edges), length(rs.rels)) == counts
