@@ -54,8 +54,7 @@ OrbitAl.jl is a Julia package for computational group theory and orbit algorithm
 **Coset enumeration** (experimental/in-progress)
 - `data/presentations.jl` — module `presentations`: group presentations as named tuples (`gens`, `invr`, `rels`, `sbgp`), e.g. `A2`, `G333`, `M12`, and the Fibonacci group `F27`, a hard case for coset enumeration.
 - `data/permgroups.jl` — module `permgroups`: generator lists of the Mathieu groups `m11` … `m24` (from GAP's `MathieuGroup`) and the Rubik's cube group `cube`.
-- `variants.jl` — Relation variant generation from presentations.
-- `enumerator.jl` — Todd-Coxeter-style modular coset enumerator.
+- `enumerator.jl` — Todd-Coxeter-style modular coset enumerator.  Includes `variantsRelations` (formerly the module `variants`): for each generator `s` the words `w` with `s = w` from the rotations of the relators and their inverses, sorted by length, then lexicographically.
 - `unionfind.jl` — Union-Find for equivalence relations, on parents of any integer type (`classNumbers`: the class number of each point, classes in the order of their smallest elements), and **linear** Union-Find for relations between basis vectors: `parent[i]` is the vector replacing `e_i`, `find` reduces, `unite!` solves a relation for its last position with a unit coefficient (`isunit`) or returns `-1` to say it must wait.  `echelon!` is one fraction-free pass over the waiting relations, which surfaces a unit that only a combination of them has; it forms `p[c]*r - r[c]*p`, so the coefficients must commute (`commutes`), and the caller checks.
 - `coset.jl` — `Coset{G}`: a right coset `H g` (`subgp`, `element`), `c * a` the coset `H g a`, `==` by `g / g' ∈ H`, hashed by the images under `g` of the orbits of `H` on the points (equal for every representative, and fine even when `H` fixes many points); `cosets(group, subgp)` the orbit of `H` under right multiplication, by `orbitl` (S7 over a subgroup of index 1680: 0.01 s).  On-demand: `using OrbitAl.coset`.
 
@@ -70,7 +69,7 @@ OrbitAl.jl is a Julia package for computational group theory and orbit algorithm
 - Permutations use **1-based indexing** throughout.
 - The caret `^` operator is heavily overloaded: `x ^ g` applies permutation `g` to point/set/word `x`, and `g ^ h` conjugates `g` by `h`.
 - Orbit functions follow a consistent BFS pattern.  `orbit` and `orbitl` both return the orbit as a `Vector`, in the same order: `orbit` tests membership by scanning the list (quadratic), `orbitl` with a `Dict` (linear).  `Orbit` (end of `orbits.jl`) is something else: the type of a class `x^G`, made by `^` and `conjClasses`, equal and hashed by its first element.
-- The coset enumeration files (`presentations.jl`, `variants.jl`, `enumerator.jl`, `coset.jl`) are experimental and not yet part of the exported API.
+- The coset enumeration files (`presentations.jl`, `enumerator.jl`, `coset.jl`) are experimental and not yet part of the exported API.
 
 ## Documentation
 
