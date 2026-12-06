@@ -28,7 +28,7 @@ julia> tree_print(root)
 """
 struct Node
     id
-    next::Array{Node}
+    next::Vector{Node}
 end
 
 """
@@ -81,15 +81,17 @@ end
 """
     tree_print(x)
 
-Print the tree with root `x`, one branch per line, each child indented
-below its parent (see [`Node`](@ref OrbitAl.bfsdfs.Node) for an example).
+Print the tree with root `x`, one branch per line, each child below the
+first child of its parent (see [`Node`](@ref OrbitAl.bfsdfs.Node) for an
+example).
 """
 function tree_print(x, indent = "", first = true)
     first || print("\n", indent)
-    print("-", x.id);
+    label = "-" * string(x.id)
+    print(label)
     first = true
     for c in x.next
-        tree_print(c, indent * "  ", first)
+        tree_print(c, indent * " "^length(label), first)   # the width of the label
         first = false
     end
 end

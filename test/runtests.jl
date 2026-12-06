@@ -76,6 +76,13 @@ using OrbitAl.bfsdfs
         read(path, String)
     end
     @test out == "-6-5-4-2\n      -3-1\n  -7"
+    # labels wider than one character: children below the first child
+    out = mktemp() do path, io
+        redirect_stdout(() -> tree_print(Node(10, [Node(2, [Node(4, [])]), Node(3, [Node(5, []), Node(6, [])])])), io)
+        flush(io)
+        read(path, String)
+    end
+    @test out == "-10-2-4\n   -3-5\n     -6"
 end
 
 @testset "Permutation Products" begin
