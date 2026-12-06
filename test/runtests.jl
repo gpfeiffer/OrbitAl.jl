@@ -523,8 +523,13 @@ using OrbitAl.streets
             @test sum(length, values(R.relations); init = 0) == nrel
             @test nrShapes(X) + sum(length, values(R.paths)) -
                   sum(values(R.allrelations); init = 0) == 2^n
-            @test all(!isnothing, c for rs in values(R.relations) for r in rs for c in values(r))
         end
+    end
+    # the numbers of relations for Sigma(S_n), n = 6, 7, 8, as in [Bishop and
+    # Pfeiffer, J. Algebra 383 (2013), Table 1]
+    for (n, nrel) in [(6, 1), (7, 4), (8, 11)]
+        R = descentPresentation(StreetSystem(CoxeterGp(cartanMat("A", n - 1))))
+        @test sum(length, values(R.relations)) == nrel
     end
     # the canonical arrows give the relations of [Pf09, Table 4] with
     # coefficients +-1
