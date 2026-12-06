@@ -13,8 +13,9 @@ export SparseVec, unitVec, drop
     SparseVec{T}
 
 A sparse vector over `T`: the positions `poss` of its nonzero coefficients,
-in increasing order, and the coefficients `vals`.  A `SparseVec` has no
-length and its positions can be any positive integers.
+in increasing order, and the coefficients `vals`.  It has no dimension: its
+positions can be any positive integers, and `length(v)` is the number of its
+nonzero coefficients, so `length(v) > 0` means `!iszero(v)`.
 """
 struct SparseVec{T}
     poss::Vector{Int}  # the positions of the nonzero coefficients, increasing
@@ -28,7 +29,9 @@ nonzero(poss, vals) = (nz = .!iszero.(vals); SparseVec(poss[nz], vals[nz]))
     SparseVec(i => c, ...)
 
 The sparse vector with coefficient `c` at position `i`, for each pair.  The
-coefficients of repeated positions are added up.
+coefficients of repeated positions are added up.  There has to be at least
+one pair, to give the coefficient type; `zero(SparseVec{T})` is the zero
+vector.
 """
 function SparseVec(pairs::Pair...)
     poss = sort(unique(first.(pairs)))
@@ -67,10 +70,13 @@ Base.iszero(v::SparseVec) = isempty(v.poss)
 ##  the number of nonzero coefficients
 Base.length(v::SparseVec) = length(v.poss)
 
-##  the coefficient at position i, by binary search
+##  the coefficient at position i, by binary search.  Off the support, the
+##  zero comes from a coefficient if there is one: a ring that makes its own
+##  elements, such as a Hecke algebra, has no zero(T)
 function Base.getindex(v::SparseVec, i::Int)
     k = searchsortedfirst(v.poss, i)
-    return k <= length(v.poss) && v.poss[k] == i ? v.vals[k] : zero(eltype(v))
+    k <= length(v.poss) && v.poss[k] == i && return v.vals[k]
+    return isempty(v.vals) ? zero(eltype(v)) : zero(v.vals[1])
 end
 
 """
@@ -107,7 +113,11 @@ function Base.:+(v::SparseVec, w::SparseVec)
     return SparseVec(poss, vals)
 end
 
+##  a scalar c acts from the left; c is untyped, for coefficients that are not
+##  Numbers (Hecke algebras), but an array would be broadcast entry by entry
 Base.:*(c, v::SparseVec) = nonzero(v.poss, c .* v.vals)
+Base.:*(c::AbstractArray, v::SparseVec) =
+    throw(ArgumentError("an array is not a scalar for a SparseVec"))
 Base.:-(v::SparseVec) = SparseVec(v.poss, -v.vals)
 Base.:-(v::SparseVec, w::SparseVec) = v + (-w)
 

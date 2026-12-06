@@ -295,6 +295,10 @@ end
     @test length(Set([e(1) + e(2), e(2) + e(1)])) == 1
     @test sprint(show, v) == "e1 + (3)e3"
     @test sprint(show, zero(v)) == "0"
+    # off the support, the zero of a coefficient: Hecke algebras have no zero(HElt)
+    H = OrbitAl.hecke.HeckeAlg(OrbitAl.coxeter.CoxeterGp("A", 2), 2//1)
+    @test iszero(unitVec(H, 3)[2]) && isone(unitVec(H, 3)[3])
+    @test_throws ArgumentError [1, 2] * SparseVec(1 => 3, 2 => 4)
 end
 
 using OrbitAl.unionfind
