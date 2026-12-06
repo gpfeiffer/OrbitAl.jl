@@ -13,19 +13,33 @@ using ..permutation
 using ..orbits
 using ..permgroup
 
-import ..permutation: Perm
-import ..permgroup: APermGp
-
 export Coset, cosets
 
 """
     Coset(subgp, element)
 
-A right coset of `subgp` represented by `element`.
-Two cosets are equal if their representatives differ by an element of `subgp`.
+The right coset ``H g`` of the subgroup `subgp` ``= H`` represented by
+`element` ``= g``.  Two cosets are equal if they belong to equal subgroups
+and their representatives differ by an element of the subgroup; `c * a` is
+the coset ``H g a``.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.coset
+
+julia> s = Perm([2, 1, 3]); t = Perm([1, 3, 2]);
+
+julia> H = PermGp([s], Perm(3));
+
+julia> Coset(H, t) == Coset(H, s * t)
+true
+
+julia> Coset(H, t) == Coset(H, t * s)
+false
+```
 """
-struct Coset
-    subgp::APermGp
+struct Coset{G <: APermGp}
+    subgp::G
     element::Perm
 end
 
@@ -34,17 +48,46 @@ end
 ==(c::Coset, other::Coset) =
     c.subgp == other.subgp && c.element / other.element ∈ c.subgp
 
-# the images of 1 under the elements of `H g`, the same for every representative
-hash(c::Coset, h::UInt) =
-    hash(sort([x^c.element for x in orbit(c.subgp.gens, 1, onPoints)]), hash(c.subgp, h))
+# the images under g of the orbits of H on the points, the same for every
+# representative g of H g (the orbits of H alone would be too weak a hash
+# when H fixes many points)
+function hash(c::Coset, h::UInt)
+    g = c.element
+    gens = c.subgp.gens
+    seen = falses(length(g.list))
+    h = hash(c.subgp, h)
+    for i in eachindex(seen)
+        seen[i] && continue
+        orb = orbitl(gens, i, onPoints)
+        seen[orb] .= true
+        h = hash(sort!([x^g for x in orb]), h)
+    end
+    return h
+end
 
 """
     cosets(group, subgp)
 
-Return the right cosets of `subgp` in `group` as a vector of `Coset` objects,
-computed by orbit enumeration under right multiplication by `group`'s generators.
+The right cosets of `subgp` in `group`, as `Coset`s, the trivial coset
+first: the orbit of `subgp` itself under right multiplication by the
+generators of `group`, by `orbitl`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.coset
+
+julia> G = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4));    # S4
+
+julia> H = PermGp([Perm([2, 3, 1, 4]), Perm([2, 1, 3, 4])], Perm(4));    # S3, fixing 4
+
+julia> C = cosets(G, H); length(C)
+4
+
+julia> print([4^c.element for c in C])     # H g is determined by the image of 4
+[4, 1, 2, 3]
+```
 """
 cosets(group::APermGp, subgp::APermGp) =
-    orbit(group.gens, Coset(subgp, group.one), onRight)
+    orbitl(group.gens, Coset(subgp, group.one), onRight)
 
 end # module

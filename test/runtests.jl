@@ -256,6 +256,21 @@ end
 
 using OrbitAl.sparsevec
 
+@testset "Cosets" begin
+    using OrbitAl.coset
+    G = PermGp([Perm([2, 3, 4, 5, 6, 7, 1]), Perm([2, 1, 3, 4, 5, 6, 7])], Perm(7))   # S7
+    for H in [PermGp([Perm([2, 3, 4, 5, 1, 6, 7]), Perm([2, 3, 1, 4, 5, 6, 7])], Perm(7)),  # A5
+              PermGp([Perm([1, 2, 3, 4, 5, 7, 6])], Perm(7))]                               # fixing 1
+        C = cosets(G, H)
+        @test length(C) == sizeOfGroup(G) ÷ sizeOfGroup(H) && allunique(C)
+        length(C) < 100 && @test C == orbit(G.gens, Coset(H, G.one), onRight)    # same order
+        # equal cosets, different representatives and subgroup objects: equal hashes
+        H2 = PermGp(reverse(H.gens), H.one)
+        @test all(Coset(H, h * c.element) == c && hash(Coset(H2, h * c.element)) == hash(c)
+                  for c in C[1:20] for h in H.gens)
+    end
+end
+
 @testset "Sparse Vectors" begin
     e(i) = unitVec(Rational{Int}, i)
     v = SparseVec(3 => 2//1, 1 => 1//1, 3 => 1//1)
