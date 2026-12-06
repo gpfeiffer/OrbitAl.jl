@@ -11,8 +11,10 @@
 
 `OrbitAl.presentations` holds presentations for coset enumeration
 (`OrbitAl.enumerator`) and vector enumeration (`OrbitAl.vectorenum`).  Each is
-a named tuple with the generators `gens`, their inverses `invr`, the relations
-`rels` as pairs of words, and generators of some subgroups `sbgp`:
+a named tuple with the generators `gens`, their inverses `invr` (a generator
+`s` with `invr[s] == s` is an involution), the relations `rels` as pairs of
+words (a letter `-t` stands for `invr[t]`), and words `sbgp` that generate
+one subgroup, as for `coset_table(G, G.sbgp)`:
 
 - the Coxeter groups `A2` and `A3`;
 - the exceptional complex reflection groups `G4`, …, `G13`, `G17`, `G24`, `G29`,
