@@ -189,7 +189,9 @@ end
 Enumerate a basis of the module ``H \\otimes_{H_J} M`` of the Hecke algebra
 ``H`` with parameter `q` of the presentation `genrel` (with fields `gens` and
 `rels`, the relations `l = r` holding in ``H`` for the ``T_s``, alongside the
-quadratic relations ``T_s^2 = (q-1)T_s + q``).  The generators `J` act on the
+quadratic relations ``T_s^2 = (q-1)T_s + q``; the relations have to be
+positive words, as ``T_s^{-1}`` is not a letter here: a signed letter `-t`,
+as the coset enumerator allows, is an `ArgumentError`).  The generators `J` act on the
 first coset ``x_1`` as the coefficients `Jcoef`: scalars, such as `q`, or
 elements of the Hecke algebra ``H_J``, such as [`HElt`](@ref
 OrbitAl.hecke.HElt)s, acting from the left.
@@ -201,6 +203,8 @@ waits; if any are left at the end, the active cosets span the module but need
 not be a basis.
 """
 function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[])
+    all(s -> s > 0, Iterators.flatten(Iterators.flatten(genrel.rels))) ||
+        throw(ArgumentError("vector_enum needs relations in positive words"))
     c = isempty(Jcoef) ? one(q) : one(first(Jcoef))
     T = VectorTable(c, relators(genrel, q, c), length(genrel.gens))
     x = newcoset!(T, Int[])
@@ -228,13 +232,15 @@ end
     matrices(T::VectorTable)
 
 The matrices of the generators on the active cosets, renumbered `1, ..., n`:
-row `k` of the matrix of `s` holds the coefficients of ``x_k.s``.
+row `k` of the matrix of `s` holds the coefficients of ``x_k.s``.  The table
+has to be complete: an `ArgumentError` otherwise.
 """
 function matrices(T::VectorTable)
     acti = active_cosets(T)
     idx = Dict(x => k for (k, x) in enumerate(acti))
     mats = [fill(zero(T.one), length(acti), length(acti)) for _ in 1:T.ngens]
     for (k, x) in enumerate(acti), s in 1:T.ngens
+        isnothing(T.next[x][s]) && throw(ArgumentError("the table is not complete: x$x.$s is unknown"))
         v = find(T.parent, T.next[x][s])
         for (j, h) in zip(v.poss, v.vals)
             mats[s][k, idx[j]] = h

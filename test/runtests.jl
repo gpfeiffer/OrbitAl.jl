@@ -686,6 +686,12 @@ using OrbitAl.vectorenum
                          ((1 - q) * t1) * x[7] + (q * (1 - q) * (t1 * t0p)) * x[3]
     V = vector_enum(G, q, [1, 2, 3], [t0, t1, t2])
     @test length(active_cosets(V)) == 9 && holds(V)
+
+    # signed letters (G24) are for the coset enumerator only; an incomplete table has no matrices
+    @test_throws ArgumentError vector_enum(presentations.G24, q, [1], [q])
+    V = VectorTable(q, OrbitAl.vectorenum.relators(presentations.A2, q, q), 2)
+    OrbitAl.vectorenum.newcoset!(V, Int[])
+    @test_throws ArgumentError matrices(V)
 end
 
 using OrbitAl.modn
