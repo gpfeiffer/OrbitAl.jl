@@ -27,7 +27,7 @@ using ..permgroup: PermGp
 using ..cyclotomics: Cyc, conductor, coefficients, galoisOrbit
 using ..modn: mobius, totient
 using ..sparsevec: SparseVec, unitVec
-using ..unionfind: find_with_coeffs
+using ..unionfind: Eliminator, eliminate!
 using ..chartab: CharTable
 using ..syt: partitions
 using ..charsym: charTableSymmetric
@@ -251,22 +251,19 @@ end
 
 ##  a Z-basis of the lattice spanned by cands: an independent subset B and
 ##  the coordinates of all candidates in B, by linear Union-Find with
-##  witnesses (as `coordinates!` in `linear.spinning_with_images`: a
-##  candidate that does not reduce to 0 is new, and joins B), cleared of
+##  witnesses (an `Eliminator`, as `coordinates!` in
+##  `linear.spinning_with_images`: a candidate that does not reduce to 0 is
+##  new, and joins B), cleared of
 ##  denominators and brought to echelon form over Z.  Returns B, the basis as
 ##  coordinates in B, and the Gram matrix of B.
 function zBasis(h, cands)
     B = eltype(cands)[]
-    parent = Dict{Int, SparseVec{Q}}()   # the span of B, as relations
-    coeffs = Dict{Int, SparseVec{Q}}()   # the relations as combinations of B
+    E = Eliminator{Q}()                            # the span of B
     function coordinates!(z, rz)                   # rz: z as a rational vector
-        v, c = find_with_coeffs(parent, coeffs, rz, zero(SparseVec{Q}))
-        length(v) > 0 || return c                  # z = sum of c[l] B[l]
+        m = length(B) + 1                          # z as the input b_m
+        r = eliminate!(E, rz, unitVec(Q, m))
+        isnothing(r) || return unitVec(Q, m) - r   # r = e_m - coordinates of z
         push!(B, z)
-        m = length(B)
-        i, g = v.poss[end], v.vals[end]            # v = z - sum of c[l] B[l]
-        parent[i] = unitVec(Q, i) - v / g
-        coeffs[i] = (unitVec(Q, m) - c) / g
         return unitVec(Q, m)
     end
     cs = [coordinates!(v, rv) for (v, rv) in zip(cands, rationalVecs(cands))]

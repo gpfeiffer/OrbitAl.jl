@@ -22,7 +22,8 @@ module streets
 
 using ..coxeter: ACoxeterGp, longestElt
 using ..sparsevec: SparseVec, unitVec
-using ..unionfind: unite!, find_with_coeffs, classNumbers
+using ..unionfind: unite!, find_with_coeffs, classNumbers, Eliminator
+import ..unionfind
 
 export StreetSystem, nrAlleys, nrStreets, nrShapes, shapeReps
 export xiQuiver, descentQuiver, descentPresentation
@@ -256,25 +257,11 @@ function tosparse(v)
 end
 todict(v::SparseVec) = Dict{Int,Q}(zip(v.poss, v.vals))
 
-##  the vectors added so far, solved for their last positions (`parent`), and
-##  each relation e_i - parent[i] as a combination of the inputs (`coeffs`)
-struct Eliminator
-    parent::Dict{Int, SparseVec{Q}}
-    coeffs::Dict{Int, SparseVec{Q}}
-end
-Eliminator() = Eliminator(Dict{Int, SparseVec{Q}}(), Dict{Int, SparseVec{Q}}())
-
-##  reduce v, which is the combination c of the inputs, and add it unless it
-##  reduces to 0.  Returns the combination of the inputs that v reduces to 0
-##  with, a relation among them, and nothing otherwise.
-function eliminate!(E::Eliminator, v, c = zero(SparseVec{Q}))
-    # find_with_coeffs keeps v + c.b fixed, which is 0 for the input -c
-    v, c = find_with_coeffs(E.parent, E.coeffs, tosparse(v), -tosparse(c))
-    iszero(v) && return -c
-    i = unite!(E.parent, v, zero(v))             # v = -c.b, solved for e_i
-    E.coeffs[i] = inv(v[i]) * (-c)
-    return nothing
-end
+##  `unionfind.eliminate!` on an `Eliminator{Q}`, for vectors given as
+##  SparseVecs, Dicts or lists of pairs: a relation among the inputs if v
+##  reduces to 0, and nothing otherwise
+eliminate!(E::Eliminator{Q}, v, c = zero(SparseVec{Q})) =
+    unionfind.eliminate!(E, tosparse(v), tosparse(c))
 
 ##  the span of E in reduced echelon form, pivots at the largest positions,
 ##  sorted by pivot, with the combinations: the row of the pivot k is
@@ -291,7 +278,7 @@ end
 
 ##  the rank of a list of sparse rows
 function rowRank(rows)
-    E = Eliminator()
+    E = Eliminator{Q}()
     for v in rows
         eliminate!(E, v)
     end
@@ -494,7 +481,7 @@ end
 ##  a basis of the span of the vectors vs in reduced echelon form, pivots at
 ##  the largest positions, as Dicts
 function echelon(vs)
-    E = Eliminator()
+    E = Eliminator{Q}()
     for v in vs
         eliminate!(E, v)
     end
@@ -575,7 +562,7 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
     # the arrows (comb, source, target), with their images Delta(L o arrow)
     quiver = Tuple{Dict{Int32,Q},Int32,Int32}[];  avec = Dict{Int,Q}[]
     for (key, gs) in sort(collect(blocks(X)))
-        U = Eliminator()
+        U = Eliminator{Q}()
         for v in (addup(D, s) for s in rad2_generators(X, gs))
             eliminate!(U, v)
         end
@@ -588,7 +575,7 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
             end
             continue
         end
-        V = Eliminator()                      # a basis of Delta(block), with streets
+        V = Eliminator{Q}()                      # a basis of Delta(block), with streets
         for g in gs
             eliminate!(V, D[g], unitVec(Q, Int(g)))
         end
@@ -596,7 +583,7 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
         us = [u for (u, _) in reducedRows(U)]
         length(bs) == length(us) && continue
         # the combinations of the bs orthogonal to all us
-        G = Eliminator()
+        G = Eliminator{Q}()
         perp = SparseVec{Q}[]
         for (i, (b, _)) in enumerate(bs)
             g = Dict{Int,Q}(j => sum(y * u[k] for (k, y) in zip(b.poss, b.vals))
@@ -608,7 +595,7 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
             error("degenerate inner product in block $key")
         # their span in reduced echelon form, pivots at the smallest subsets
         N = 1 << X.n
-        C = Eliminator()
+        C = Eliminator{Q}()
         for c in perp
             w = zero(SparseVec{Q});  comb = zero(SparseVec{Q})
             for (i, x) in zip(c.poss, c.vals)
@@ -667,7 +654,7 @@ end
 ##  the relations among a list of paths: a basis of the kernel of the map
 ##  from the paths (numbered 1, 2, ...) to their images
 function pathKernel(images)
-    E = Eliminator();  ker = Dict{Int,Q}[]
+    E = Eliminator{Q}();  ker = Dict{Int,Q}[]
     for (i, v) in enumerate(images)
         c = eliminate!(E, v, unitVec(Q, i))
         isnothing(c) || push!(ker, todict(c))
@@ -709,7 +696,7 @@ function minimalRelations(arrows, paths::Dict{K}, kernel::Dict{K}) where K
                 push!(cons, Dict(idx[[ps[j]; i]] => x for (j, x) in rho))
             end
         end
-        E = Eliminator()
+        E = Eliminator{Q}()
         for c in cons
             eliminate!(E, c)
         end

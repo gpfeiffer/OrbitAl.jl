@@ -10,6 +10,7 @@ module unionfind
 using ..sparsevec
 
 export find, find_with_coeffs, unite!, classes, classNumbers, isunit, commutes, echelon!
+export Eliminator, eliminate!
 
 #############################################################################
 ##
@@ -242,6 +243,58 @@ function find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict, v::SparseV
         c += a * coeffs[i]                         # ... and collect its coefficients
     end
     return v, c
+end
+
+"""
+    Eliminator{T}()
+
+Linear Union-Find with witnesses, over a field `T`: the vectors added so far
+by [`eliminate!`](@ref OrbitAl.unionfind.eliminate!), each solved for its last
+position as by [`unite!`](@ref OrbitAl.unionfind.unite!) (`parent`), and each
+relation ``e_i - `` `parent[i]` as a combination of the inputs (`coeffs`), as
+in extended Gaussian elimination.  The positions that have become inactive,
+the keys of `parent`, are the pivots, so `length(E.parent)` is the rank.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind, OrbitAl.sparsevec
+
+julia> e(i) = unitVec(Rational{Int}, i);
+
+julia> E = Eliminator{Rational{Int}}();
+
+julia> eliminate!(E, e(1) + e(2), e(1)), eliminate!(E, e(2), e(2))   # inputs b_1, b_2: new
+(nothing, nothing)
+
+julia> eliminate!(E, e(1), e(3))      # input b_3 = e_1 = b_1 - b_2: -b_1 + b_2 + b_3 = 0
+(-1)e1 + e2 + e3
+```
+"""
+struct Eliminator{T}
+    parent::Dict{Int, SparseVec{T}}
+    coeffs::Dict{Int, SparseVec{T}}
+end
+
+Eliminator{T}() where T = Eliminator{T}(Dict{Int, SparseVec{T}}(), Dict{Int, SparseVec{T}}())
+
+"""
+    eliminate!(E::Eliminator, v, c = zero(v))
+
+Reduce the vector `v`, which is the combination `c` of the inputs (for an
+input ``b_m`` of its own, `c` is ``e_m``).  If it reduces to `0`, return the
+relation among the inputs that this gives, a combination of the inputs that
+is `0`, and leave `E` unchanged; otherwise add it to `E`, solved for its last
+position, and return `nothing`.  The coefficients have to be a field, such as
+`Rational` or `Zn{p}`: an `ArgumentError` otherwise.
+"""
+function eliminate!(E::Eliminator{T}, v::SparseVec{T}, c::SparseVec{T} = zero(v)) where T
+    # find_with_coeffs keeps v + c.b fixed, which is 0 for the input -c
+    v, c = find_with_coeffs(E.parent, E.coeffs, v, -c)
+    iszero(v) && return -c
+    i = unite!(E.parent, v, zero(v))             # v = -c.b, solved for e_i
+    i > 0 || throw(ArgumentError("no unit coefficient in $v: eliminate! needs a field"))
+    E.coeffs[i] = inv(v[i]) * (-c)
+    return nothing
 end
 
 """

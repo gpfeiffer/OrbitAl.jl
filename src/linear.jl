@@ -15,13 +15,22 @@ import ..modn: modulus
 
 export spinning, spinning_with_images, left_nullspace, meataxe
 
+##  the field to compute in, for coefficients of type T: the rationals for an
+##  integer type (inv(2) would be 0.5), and T itself otherwise
+fieldOf(::Type{T}) where T <: Integer = Rational{T}
+fieldOf(::Type{T}) where T = T
+
 """
     spinning(aaa, x, under)
 
 The spinning algorithm, the linear version of the orbit algorithm: returns a
 basis of the smallest subspace that contains the vector `x` and is invariant
 under the operators in `aaa`, acting via `under`.  The basis consists of `x`
-and images of earlier basis vectors.
+and images of earlier basis vectors.  The coefficients have to be a field,
+such as `Rational` or `Zn{p}`, here and in the other functions of this
+module, or integers: an `Int` vector is computed with over `Rational{Int}`
+(whose arithmetic is checked for overflow), but the basis vectors returned
+are the vectors themselves.
 
 A vector is new if it is not in the span of the basis so far.  Linear
 Union-Find tests this incrementally: each basis vector `v` is entered as the
@@ -30,12 +39,15 @@ relation `v = 0`, and `unite!` returns `0` exactly for the vectors in the span.
 function spinning(aaa, x, under)
 
     # the span of list, as relations v = 0
-    parent = Dict{Int, SparseVec{eltype(x)}}()
+    F = fieldOf(eltype(x))
+    parent = Dict{Int, SparseVec{F}}()
 
     # records v, if new
     function inSpan!(v)
-        v = SparseVec(v)
-        return unite!(parent, v, zero(v)) == 0
+        v = SparseVec(F.(v))
+        i = unite!(parent, v, zero(v))
+        i < 0 && throw(ArgumentError("no unit coefficient in $v: spinning needs a field"))
+        return i == 0
     end
 
     inSpan!(x)
@@ -55,28 +67,21 @@ for each operator `a` in `aaa` the list of the images `under(y, a)` of the
 basis vectors `y`, as `SparseVec`s of coordinates in terms of `list`.  These
 are the rows of the matrices of the operators on the subspace.
 
-The coordinates come from linear Union-Find with witnesses: alongside each
-relation `e_i - parent[i]`, `coeffs[i]` records it as a combination of the
-basis vectors.  Reducing a vector to `0` then expresses it in terms of the
-basis, as in extended Gaussian elimination.
+The coordinates come from linear Union-Find with witnesses, an
+[`Eliminator`](@ref OrbitAl.unionfind.Eliminator): a vector that reduces to
+`0` gives a relation among the basis vectors and itself, and so its
+coordinates, as in extended Gaussian elimination.
 """
 function spinning_with_images(aaa, x, under)
-    T = eltype(x)
-
-    # the span of list, as relations, and the relations as combinations of list
-    parent = Dict{Int, SparseVec{T}}()
-    coeffs = Dict{Int, SparseVec{T}}()
+    T = fieldOf(eltype(x))
+    E = Eliminator{T}()            # the span of list
 
     # the coordinates of z in terms of list, after adding z to list if it is new
     function coordinates!(z)
-        v = SparseVec(z)
-        v, c = find_with_coeffs(parent, coeffs, v, zero(v))
-        length(v) > 0 || return c                  # z = sum of c[l] list[l]
+        m = length(list) + 1                       # z as the input b_m
+        r = eliminate!(E, SparseVec(T.(z)), unitVec(T, m))
+        isnothing(r) || return unitVec(T, m) - r   # r = e_m - coordinates of z
         push!(list, z)
-        m = length(list)
-        i, g = v.poss[end], v.vals[end]            # v = z - sum of c[l] list[l]
-        parent[i] = unitVec(T, i) - v / g
-        coeffs[i] = (unitVec(T, m) - c) / g
         return unitVec(T, m)
     end
 
@@ -93,34 +98,23 @@ end
     left_nullspace(A)
 
 A basis of the left null space `{d : d A = 0}` of the matrix `A`, as a list
-of row vectors.
+of row vectors; over the rationals if `A` has integer entries.
 
-The rows of `A` are entered one by one into linear Union-Find, as relations,
-and `coeffs` records each relation as a combination of the rows, as in
-`spinning_with_images`.  A row that reduces to `0` gives a null vector
-`d = e_k - c`; its last nonzero entry is at position `k`, so the null vectors
-are linearly independent.
+The rows of `A` are entered one by one into an
+[`Eliminator`](@ref OrbitAl.unionfind.Eliminator), as in
+`spinning_with_images`.  A row `k` that reduces to `0` gives a null vector
+`d`, a relation among the rows; its last nonzero entry is `d[k] = 1`, so the
+null vectors are linearly independent.
 """
 function left_nullspace(A)
     n = size(A, 1)
-    T = eltype(A)
-
-    # the rows of A, as relations, and the relations as combinations of the rows
-    parent = Dict{Int, SparseVec{T}}()
-    coeffs = Dict{Int, SparseVec{T}}()
+    T = fieldOf(eltype(A))
+    E = Eliminator{T}()            # the span of the rows so far
 
     nulls = Matrix{T}[]
     for k in 1:n
-        v = SparseVec(A[k, :])
-        v, c = find_with_coeffs(parent, coeffs, v, zero(v))    # v = (e_k - c) A
-        if length(v) == 0
-            d = unitVec(T, k) - c                                # d A = 0
-            push!(nulls, permutedims([d[i] for i in 1:n]))
-        else
-            i, g = v.poss[end], v.vals[end]        # a new relation, as in unite!
-            parent[i] = unitVec(T, i) - v / g
-            coeffs[i] = (unitVec(T, k) - c) / g
-        end
+        d = eliminate!(E, SparseVec(T.(A[k, :])), unitVec(T, k))
+        isnothing(d) || push!(nulls, permutedims([d[i] for i in 1:n]))   # d A = 0
     end
     return nulls
 end
@@ -138,6 +132,12 @@ under the transposed matrices.
 Returns `(irreducible = false, submodule = U)` or `(irreducible = false,
 dual_submodule = W)` with a basis of a proper submodule, `(irreducible = true,)`,
 or `(irreducible = missing,)` if no suitable θ was found in `tries` attempts.
+
+Only θ − λ for λ in the prime field are tried, so a suitable θ has a null
+space of dimension 1.  For a module that is irreducible but not absolutely
+irreducible (its endomorphism ring a larger field ``\\mathbb{F}_{p^k}``), the
+null space of every singular θ has a dimension divisible by ``k``: no θ
+qualifies, and the result is always `missing`.
 
 # Examples
 ```jldoctest

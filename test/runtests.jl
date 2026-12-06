@@ -416,6 +416,15 @@ using OrbitAl.linear
         res = spinning_with_images(B, x, onRight)
         @test res.list == spinning(B, x, onRight) && acts(res, B)
     end
+
+    # integer vectors: computed with over the rationals, returned as they are
+    Ai = Int[0 1 0 0 0; 0 0 1 0 0; 0 0 0 1 0; 0 0 0 0 1; -1 -1 -1 -1 -1]
+    for v in ([0 0 2 0 0], [1 1 0 1 1], [3 0 3 0 3])
+        @test spinning([Ai], v, onRight) == spinning([A], Rational{Int}.(v), onRight)
+        res = spinning_with_images([Ai], v, onRight)
+        @test eltype(res.list[1]) == Int && res.images == spinning_with_images([A], Rational{Int}.(v), onRight).images
+    end
+    @test left_nullspace([2 4; 1 2]) == [Rational{Int}[-1//2 1]]
 end
 
 using OrbitAl.coxeter, OrbitAl.hecke

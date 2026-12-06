@@ -99,6 +99,8 @@ OrbitAl.unionfind.unite!
 OrbitAl.unionfind.classes
 OrbitAl.unionfind.classNumbers
 OrbitAl.unionfind.find_with_coeffs
+OrbitAl.unionfind.Eliminator
+OrbitAl.unionfind.eliminate!
 OrbitAl.unionfind.isunit(::Any)
 OrbitAl.unionfind.commutes
 OrbitAl.unionfind.echelon!
