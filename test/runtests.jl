@@ -479,6 +479,18 @@ end
     @test all(coxeterLength(W, o.list[i]) == coxeterLength(W, o.list[j]) + 1 for (i, j) in o.edges)
 end
 
+@testset "Cyclic Shifts" begin
+    using OrbitAl.coxeter, OrbitAl.shifts
+    W = CoxeterGp("E", 6)
+    for w in coxeterConjugacyClasses(W; progress = false)    # minimal length
+        C = cyclic_shifts(W, w)
+        @test Set(C) == Set(OrbitAl.coxeter.minLenCons(W, w))
+        @test allequal(coxeterLength(W, x) for x in C)
+        o = cyclic_shifts_with_edges(W, w)
+        @test o.list == C && all(any(o.list[j] == o.list[i]^g for g in W.gens) for (i, j) in o.edges)
+    end
+end
+
 @testset "Poincaré Polynomials" begin
     for (series, n, degrees) in [("A", 4, [2, 3, 4, 5]), ("B", 4, [2, 4, 6, 8]), ("D", 4, [2, 4, 4, 6]),
                                  ("F", 4, [2, 6, 8, 12]), ("E", 6, [2, 5, 6, 8, 9, 12])]
