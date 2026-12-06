@@ -454,6 +454,20 @@ end
     @test coxeterMat("B", 2) == [1 4; 4 1] && coxeterMat("F", 4)[3, 4] == 4
 end
 
+@testset "Coxeter Series and Ranks" begin
+    using OrbitAl.coxeter
+    for (series, n) in [("E", 9), ("G", 2), ("H", 3), ("C", 1), ("D", 1), ("Z", 4), ("a", 3), ("F", 5)]
+        @test_throws ArgumentError cartanMat(series, n)
+    end
+    @test [size(CoxeterGp(s, n)) for (s, n) in [("F", 4), ("D", 3), ("E", 5)]] == [1152, 24, 1920]
+    @test [size(CoxeterGp(s, n)) for (s, n) in [("A", 0), ("B", 1), ("D", 2)]] == [1, 2, 4]
+    @test cartanMat("B", 1) == cartanMat("A", 1) && cartanMat("D", 2) == [2 0; 0 2]
+    A0 = CoxeterGp("A", 0)
+    @test poincareByChain(A0) == [1] && coxeterNumber(A0) == 1
+    W = CoxeterGp("A", 3)
+    @test shape(W, [1]) == [[1], [2], [3]] && shape(Perm([2, 3, 1])) == [3]   # one function
+end
+
 @testset "Weak Order" begin
     using OrbitAl.coxeter
     W = CoxeterGp(cartanMat("A", 2))

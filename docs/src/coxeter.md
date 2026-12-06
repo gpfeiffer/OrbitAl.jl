@@ -36,6 +36,7 @@ OrbitAl.coxeter.reflections
 ```@docs
 OrbitAl.coxeter.longestElt
 OrbitAl.coxeter.parabolicTransversal
+OrbitAl.coxeter.reducedWord
 OrbitAl.coxeter.prefixes
 OrbitAl.coxeter.prefixes_with_edges
 ```
@@ -59,7 +60,10 @@ OrbitAl.coxeter.coxeterNumber
 ## Shapes and Conjugacy
 
 ```@docs
-OrbitAl.coxeter.shape
+OrbitAl.coxeter.shape(::OrbitAl.coxeter.ACoxeterGp, ::AbstractVector{<:Integer})
+OrbitAl.coxeter.shape_with_edges
+OrbitAl.coxeter.shape_with_transversal
+OrbitAl.coxeter.parabolicComplement
 OrbitAl.coxeter.shapes
 OrbitAl.coxeter.coxeterConjugacyClasses
 OrbitAl.coxeter.classReps(::OrbitAl.coxeter.ACoxeterGp)

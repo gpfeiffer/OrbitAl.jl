@@ -29,7 +29,7 @@ OrbitAl.permutation.rand
 ```@docs
 OrbitAl.permutation.degree
 OrbitAl.permutation.domain
-OrbitAl.permutation.shape
+OrbitAl.permutation.shape(::OrbitAl.permutation.Perm)
 OrbitAl.permutation.order
 OrbitAl.permutation.sign
 OrbitAl.permutation.last_moved

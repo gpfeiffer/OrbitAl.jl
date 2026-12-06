@@ -8,6 +8,7 @@
 module orbits
 
 using ..permutation
+import ..permutation: Perm
 
 import Base: in, isless, size, ==, show, hash
 
@@ -169,6 +170,23 @@ julia> print(onWords([1, 2], 1))
 ```
 """
 onWords(word::Vector, s) = [word; s]
+
+"""
+    Perm(a, xxx, under)
+
+The permutation induced by `a` on the list `xxx`, under the action `under`:
+it maps `i` to the position of `under(xxx[i], a)` in `xxx`.  The list must be
+closed under the action of `a`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl
+
+julia> Perm(Perm([2, 1, 3]), [Set([1, 2]), Set([1, 3]), Set([2, 3])], onSets)
+Perm([1, 3, 2])
+```
+"""
+Perm(a, xxx, under::Function) = Perm(indexin([under(x, a) for x in xxx], xxx))
 
 ## orbit with words
 """

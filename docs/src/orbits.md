@@ -22,6 +22,7 @@ OrbitAl.orbits.onPoints
 OrbitAl.orbits.onRight
 OrbitAl.orbits.onPairs
 OrbitAl.orbits.onSets
+OrbitAl.orbits.Perm(::Any, ::Any, ::Function)
 OrbitAl.orbits.onWords
 ```
 
