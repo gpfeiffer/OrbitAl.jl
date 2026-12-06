@@ -49,5 +49,5 @@ OrbitAl.syt.histogram
 ```@docs
 OrbitAl.syt.standardYTs
 OrbitAl.syt.hookFormula
-OrbitAl.syt.tableau_path
+OrbitAl.syt.tableauPath
 ```

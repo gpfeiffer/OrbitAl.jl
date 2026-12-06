@@ -14,6 +14,7 @@ using ..permgroup
 import ..permutation: isidentity, last_moved, shape
 import ..permgroup: PermGp
 import ..simsgroup: ASimsGp, stabChain, schreier_sims, classReps, centralizer
+import ..syt: takeAway
 
 export coxeterGraph, coxeterMat, cartanMat, CoxeterGp, coxeterConjugacyClasses
 export coxeterLength, coxeterWord, permCoxeterWord, reflections
@@ -443,8 +444,6 @@ julia> coxeterNumber(CoxeterGp(cartanMat("E", 8)))
 coxeterNumber(W) = order(prod(W.gens; init = W.one))
 
 tackOn(x, s) = sort(union(x, [s]))
-
-takeAway(x, s) = sort(setdiff(x, [s]))
 
 onSortedTuples(tup, a) = sort([x^a for x in tup])
 

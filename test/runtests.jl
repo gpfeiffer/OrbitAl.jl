@@ -101,7 +101,7 @@ using OrbitAl.syt
 end
 
 @testset "Hook Length Formula" begin
-    @test all(hookFormula(lambda) == length(standardYTs(lambda)) for n in 1:7 for lambda in partitions(n))
+    @test all(hookFormula(lambda) == length(standardYTs(lambda)) for n in 0:7 for lambda in partitions(n))
     @test sum(hookFormula(lambda)^2 for lambda in partitions(8)) == factorial(8)
 end
 

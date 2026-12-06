@@ -11,7 +11,7 @@ using ..orbits
 
 export newtonDif, newtonSum, newtonDifR, newtonSumR
 export compositionSubset, subsetComposition
-export takeAway, subsets, partitions, partitionTuples, histogram, standardYTs, hookFormula, tableau_path
+export takeAway, subsets, partitions, partitionTuples, histogram, standardYTs, hookFormula, tableauPath
 
 #############################################################################
 ##
@@ -42,8 +42,8 @@ julia> print(newtonDif([1, 3, 6, 10]))
 [1, 2, 3, 4]
 ```
 """
-function newtonDif(list::Vector)
-    isempty(list) && return []
+function newtonDif(list::AbstractVector)
+    isempty(list) && return collect(list)
     return [list[1]; diff(list)]
 end
 
@@ -64,10 +64,7 @@ julia> print(newtonSum([1, 2, 3, 4]))
 [1, 3, 6, 10]
 ```
 """
-function newtonSum(list::Vector)
-    isempty(list) && return []
-    return cumsum(list)
-end
+newtonSum(list::AbstractVector) = cumsum(list)
 
 ##  right handed versions:
 ##    newtonDifR(newtonSumR(list)) = list
@@ -93,7 +90,7 @@ julia> print(newtonDifR([6, 5, 3]))
 [1, 2, 3]
 ```
 """
-newtonDifR(list::Vector) = reverse(newtonDif(reverse(list)))
+newtonDifR(list::AbstractVector) = reverse(newtonDif(reverse(list)))
 
 ## [s_1, s_2 ..  s_n] -> [s_1 + ... + s_n, s_2 + ... + s_n .. s_n]
 """
@@ -113,7 +110,7 @@ julia> print(newtonSumR([1, 2, 3]))
 [6, 5, 3]
 ```
 """
-newtonSumR(list::Vector) = reverse(newtonSum(reverse(list)))
+newtonSumR(list::AbstractVector) = reverse(newtonSum(reverse(list)))
 
 #############################################################################
 ##
@@ -179,7 +176,7 @@ julia> print(takeAway([1, 2, 3], 2))
 [1, 3]
 ```
 """
-takeAway(set::Union{Set,Vector}, s) = setdiff(set, s)
+takeAway(set::Union{Set,Vector}, s) = setdiff(set, (s,))
 
 ##  power set as orbit under take-away
 """
@@ -236,7 +233,10 @@ function partitions(n::Int)
     # the partitions m followed by t
     prepend(m, t) = (s = Vector{Int}(undef, length(t) + 1); s[1] = m; copyto!(s, 2, t, 1, length(t)); s)
 
-    # pm[k]: the partitions of k with largest part at most m, for k <= n - m
+    # pm[k]: the partitions of k with largest part at most m, for k <= n - m.
+    # A part m only ever goes into pm[k] for k <= n - m, so in the end pm[k]
+    # holds exactly the partitions of k with parts at most n - k.  Stopping at
+    # m = n÷2 loses none: either n - k <= n÷2, or k <= n÷2 bounds the parts.
     pm = [Vector{Int}[] for _ in 1:n-1]
     for m in 1:n÷2
         push!(pm[m], [m])
@@ -247,7 +247,8 @@ function partitions(n::Int)
         end
     end
 
-    # a first part k, then a partition of n - k, whose parts are at most k
+    # a first part k, then a partition of n - k from pm[n - k], whose parts
+    # are therefore at most n - (n - k) = k
     res = Vector{Int}[]
     sizehint!(res, sum(length, pm; init = 0) + 1)
     for k in 1:n-1
@@ -353,17 +354,23 @@ end
 ##
 
 # Decrement part k of partition lambda (caller ensures lambda[k] > lambda[k+1]).
-function remove1Hook2(lambda, k)
+function removeBox2(lambda, k)
     new = copy(lambda)
     new[k] -= 1
     return new
 end
 
 # Remove a box from row k: drops the row entirely when lambda[k] == 1.
-function remove1Hook1(lambda, k)
+function removeBox1(lambda, k)
     lambda[k] == 1 && return lambda[1:k-1]
-    remove1Hook2(lambda, k)
+    removeBox2(lambda, k)
 end
+
+# an edge of the Young lattice, to the partition at position `pos`, removing
+# the box (row, col); a box (row, col); a path of boxes
+const Edge = @NamedTuple{pos::Int, row::Int, col::Int}
+const Box = Tuple{Int, Int}
+const Path = Vector{Box}
 
 # Build the Hasse diagram of the Young lattice from `lambda` down to the empty
 # partition via a BFS. Each directed edge records the (row, col) of the removed
@@ -378,15 +385,15 @@ function youngLattice(lambda)
         pos = findfirst(==(y), list)
         if isnothing(pos)
             push!(list, y)
-            push!(next, [])
+            push!(next, Edge[])
             pos = length(list)
         end
         push!(next[i], (pos = pos, row = r, col = c))
     end
 
     ## orbit-with-edges
-    list = [lambda]
-    next = [[]]
+    list = Vector{Int}[lambda]
+    next = [Edge[]]
     i = 0
     while i < length(list)
         i += 1
@@ -394,9 +401,9 @@ function youngLattice(lambda)
         l = length(x)
         if l > 0
             dif = newtonDifR(x)   # ;-)
-            grow(list, remove1Hook1(x, l), l, x[l])  # dif[l] > 0
+            grow(list, removeBox1(x, l), l, x[l])  # dif[l] > 0
             for k in reverse(1:l-1)
-                dif[k] > 0 && grow(list, remove1Hook2(x, k), k, x[k])
+                dif[k] > 0 && grow(list, removeBox2(x, k), k, x[k])
             end
         end
     end
@@ -408,13 +415,15 @@ end
 # position (row, col) of entry i in the standard Young tableau.
 function pathfinder(x, next, path)
     if isnothing(path[x])
-        path[x] = []
+        path[x] = Path[]
         for z in next[x]
             for p in pathfinder(z.pos, next, path)
-                push!(path[x], vcat(p, [(z.row, z.col)]))
+                q = copyto!(Path(undef, length(p) + 1), p)
+                q[end] = (z.row, z.col)
+                push!(path[x], q)
             end
         end
-        path[x] == [] && push!(path[x], [])   # base case: empty partition
+        isempty(path[x]) && push!(path[x], Box[])   # base case: empty partition
     end
     return path[x]
 end
@@ -427,7 +436,7 @@ non-increasing integer vector). Each tableau is represented as a path in the
 Young lattice: a vector of `(row, col)` pairs where the `i`-th pair is the
 position of entry `i` in the tableau.
 
-See also `tableau_path` to convert a path into a row-array representation.
+See also `tableauPath` to convert a path into a row-array representation.
 
 # Examples
 ```jldoctest
@@ -442,7 +451,8 @@ julia> length(standardYTs([3, 2, 1]))
 """
 function standardYTs(lambda)
     next = youngLattice(lambda).next
-    return pathfinder(1, next, Any[nothing for x in next])
+    path = Union{Nothing, Vector{Path}}[nothing for x in next]
+    return pathfinder(1, next, path)
 end
 
 """
@@ -466,13 +476,14 @@ true
 ```
 """
 function hookFormula(lambda)
+    isempty(lambda) && return 1
     cols = [count(>=(j), lambda) for j in 1:lambda[1]]     # the column lengths
     hooks = prod(big(lambda[i] - j + cols[j] - i + 1) for i in eachindex(lambda) for j in 1:lambda[i])
     return Int(factorial(big(sum(lambda))) ÷ hooks)
 end
 
 """
-    tableau_path(path)
+    tableauPath(path)
 
 Convert a standard Young tableau path (a vector of `(row, col)` pairs, as
 returned by `standardYTs`) into a row array, where `tab[r][c]` is the entry
@@ -484,19 +495,19 @@ julia> using OrbitAl, OrbitAl.syt
 
 julia> paths = standardYTs([2, 1]);
 
-julia> tableau_path(paths[1])
-2-element Vector{Array{Int64}}:
+julia> tableauPath(paths[1])
+2-element Vector{Vector{Int64}}:
  [1, 2]
  [3]
 
-julia> tableau_path(paths[2])
-2-element Vector{Array{Int64}}:
+julia> tableauPath(paths[2])
+2-element Vector{Vector{Int64}}:
  [1, 3]
  [2]
 ```
 """
-function tableau_path(path)
-    tab = Array{Int}[]
+function tableauPath(path)
+    tab = Vector{Int}[]
     for i in eachindex(path)
         r, c = path[i]
         c == 1 && push!(tab, [])
