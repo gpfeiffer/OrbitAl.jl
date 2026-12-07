@@ -8,9 +8,10 @@
 module involution
 
 using ..orbits
-import ..coxeter: reflections
+import ..coxeter: reflections, leftRightMeet
 
 export onInvolutions, involutions, onInvolutionClasses, involutionClasses
+export longestInvolutionPrefix
 
 """
     onInvolutions(x, s)
@@ -141,5 +142,31 @@ function involutionClasses(W)
     classOf = Dict(W.one => one)
     return orbit(reflections(W), one, (x, a) -> onInvolutionClasses(x, a, classOf))
 end
+
+"""
+    longestInvolutionPrefix(W, w)
+
+The unique longest involution ``u`` with ``u \\leq_R w``:
+``\\mathrm{lr}(w^{-1}, w)``, by `leftRightMeet` (in `OrbitAl.coxeter`).  It lies above every
+involution prefix of `w` in the Bruhat order (Gaetz and Gao, Corollary 1.2,
+a conjecture of Hart and Rowley).  No elements of `W` are listed, so this
+works in `E_8`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.coxeter, OrbitAl.involution
+
+julia> W = CoxeterGp("A", 3);
+
+julia> w = permCoxeterWord(W, [1, 2, 3, 1]);
+
+julia> coxeterWord(W, longestInvolutionPrefix(W, w))
+3-element Vector{Int64}:
+ 1
+ 2
+ 1
+```
+"""
+longestInvolutionPrefix(W, w) = leftRightMeet(W, w^-1, w)
 
 end # module

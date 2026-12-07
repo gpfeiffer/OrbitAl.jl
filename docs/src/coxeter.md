@@ -43,6 +43,24 @@ OrbitAl.coxeter.prefixes_with_edges
 
 ---
 
+## Weak Order Meets
+
+After C. Gaetz and Y. Gao, *Separable elements and Bruhat orders*,
+arXiv:2610.22857: the suffixes of `x` that are prefixes of `y` have a greatest
+element in the Bruhat order, found by alternating two half-meets, each one pass
+of the downward 0-Hecke action.  For `x = w^-1`, `y = w` this is the unique
+longest involution prefix of `w`; see
+[`longestInvolutionPrefix`](@ref) in the module `involution`.
+
+```@docs
+OrbitAl.coxeter.downAction
+OrbitAl.coxeter.leftBruhatMeet
+OrbitAl.coxeter.bruhatRightMeet
+OrbitAl.coxeter.leftRightMeet
+```
+
+---
+
 ## Poincaré Polynomials
 
 Polynomials are lists of coefficients, constant term first.

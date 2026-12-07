@@ -23,3 +23,11 @@ OrbitAl.involution.onInvolutionClasses
 OrbitAl.involution.involutions
 OrbitAl.involution.involutionClasses
 ```
+
+---
+
+## Involution Prefixes
+
+```@docs
+OrbitAl.involution.longestInvolutionPrefix
+```

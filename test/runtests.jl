@@ -570,6 +570,30 @@ end
     @test all(coxeterLength(W, o.list[i]) == coxeterLength(W, o.list[j]) + 1 for (i, j) in o.edges)
 end
 
+@testset "Weak Order Meets" begin
+    using OrbitAl.coxeter, OrbitAl.involution
+    isSuffix(W, t, x) = coxeterLength(W, x * t^-1) == coxeterLength(W, x) - coxeterLength(W, t)
+    for (series, n, m...) in [("A", 3), ("B", 3), ("H", 3), ("I", 2, 5)]
+        W = CoxeterGp(series, n, m...)
+        els = elements(W)
+        for x in els, y in els                            # lr is in the set and longest there
+            z = leftRightMeet(W, x, y)
+            P = [t for t in prefixes(W, y) if isSuffix(W, t, x)]
+            @test z in P && coxeterLength(W, z) == maximum(coxeterLength(W, t) for t in P)
+        end
+    end
+    for (series, n) in [("A", 4), ("B", 4), ("D", 4), ("F", 4), ("H", 3)]
+        W = CoxeterGp(series, n)
+        for w in elements(W)                              # against all involution prefixes
+            u = longestInvolutionPrefix(W, w)
+            I = [t for t in prefixes(W, w) if isone(t * t)]
+            l = maximum(coxeterLength(W, t) for t in I)
+            @test isone(u * u) && u in I && coxeterLength(W, u) == l
+            @test count(t -> coxeterLength(W, t) == l, I) == 1
+        end
+    end
+end
+
 @testset "Cyclic Shifts" begin
     using OrbitAl.coxeter
     W = CoxeterGp("E", 6)
