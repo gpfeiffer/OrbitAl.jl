@@ -512,11 +512,42 @@ end
         @test CoxeterGp(series, n).gens == CoxeterGp(cartanMat(series, n)).gens
     end
     @test coxeterMat("B", 2) == [1 4; 4 1] && coxeterMat("F", 4)[3, 4] == 4
+    for (series, n, m) in [("H", 3, ()), ("I", 2, (7,)), ("I", 2, (8,))]
+        G = OrbitAl.coxeter.coxeterPresentation(series, n, m...)
+        @test coset_table(G, Vector{Int}[]).active == sizeOfGroup(CoxeterGp(series, n, m...))
+    end
+end
+
+@testset "Non-crystallographic Types" begin
+    using OrbitAl.coxeter, OrbitAl.cyclotomics
+    tau = -(E(5)^2 + E(5)^3)
+    @test cartanMat("H", 3) == [2 -tau 0; -tau 2 -1; 0 -1 2]
+    @test cartanMat("H", 2) == cartanMat("I", 2, 5)                  # H2 = I2(5), as in CHEVIE
+    @test coxeterMat("H", 4) == [1 5 2 2; 5 1 3 2; 2 3 1 3; 2 2 3 1]
+    # order, positive roots, Coxeter number, classes; the degrees 2, 6, 10 and 2, 12, 20, 30
+    for (n, size, N, h, k, degs) in [(3, 120, 15, 10, 10, [2, 6, 10]), (4, 14400, 60, 30, 34, [2, 12, 20, 30])]
+        W = CoxeterGp("H", n)
+        @test (sizeOfGroup(W), W.data[:N], coxeterNumber(W)) == (size, N, h)
+        @test length(coxeterConjugacyClasses(W; progress = false)) == k
+        @test poincareByChain(W) == reduce(conv, qint.(degs))
+    end
+    for m in 2:13
+        W = CoxeterGp("I", 2, m)
+        @test (sizeOfGroup(W), W.data[:N], coxeterNumber(W)) == (2m, m, m)
+        @test coxeterMat("I", 2, m) == [1 m; m 1]
+        @test length(coxeterConjugacyClasses(W; progress = false)) == (isodd(m) ? (m + 3) ÷ 2 : (m + 6) ÷ 2)
+    end
+    @test cartanMat("I", 2, 3) == cartanMat("A", 2) && cartanMat("I", 2, 4) == cartanMat("C", 2)
+    @test cartanMat("I", 2, 6) == [2 -1; -3 2]
+    for args in [("I", 2), ("I", 3, 5), ("I", 2, 1), ("H", 1), ("H", 5)]
+        @test_throws ArgumentError cartanMat(args...)
+    end
+    @test_throws ArgumentError coxeterMat([2 -1; -4 2])     # affine A1: s_1 s_2 of infinite order
 end
 
 @testset "Coxeter Series and Ranks" begin
     using OrbitAl.coxeter
-    for (series, n) in [("E", 9), ("G", 2), ("H", 3), ("C", 1), ("D", 1), ("Z", 4), ("a", 3), ("F", 5)]
+    for (series, n) in [("E", 9), ("G", 2), ("H", 5), ("C", 1), ("D", 1), ("Z", 4), ("a", 3), ("F", 5)]
         @test_throws ArgumentError cartanMat(series, n)
     end
     @test [size(CoxeterGp(s, n)) for (s, n) in [("F", 4), ("D", 3), ("E", 5)]] == [1152, 24, 1920]

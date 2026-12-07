@@ -232,4 +232,5 @@ OrbitAl.cyclotomics.galoisOrbit
 OrbitAl.cyclotomics.starCyc
 OrbitAl.cyclotomics.quadratic
 OrbitAl.cyclotomics.inv(::OrbitAl.cyclotomics.Cyc)
+Base.ComplexF64(::OrbitAl.cyclotomics.Cyc)
 ```

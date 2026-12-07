@@ -15,6 +15,7 @@ import ..permutation: isidentity, last_moved, shape
 import ..permgroup: PermGp
 import ..simsgroup: ASimsGp, stabChain, schreier_sims, classReps, centralizer
 import ..syt: takeAway
+using ..cyclotomics: Cyc, E, conductor
 
 export coxeterGraph, coxeterMat, cartanMat, CoxeterGp, coxeterConjugacyClasses
 export coxeterLength, coxeterWord, permCoxeterWord, reflections
@@ -28,11 +29,12 @@ export qint, conv, lengthPoly, poincareByChain, coxeterNumber
     coxeterGraph(series, rank)
 
 Return the edge list of the Coxeter diagram for the finite Coxeter group of
-the given `series` and `rank`: A (rank at least 0), B (at least 1), C and D (at least 2), E (4 to 8) or
-F (rank 4).  Other
-series and ranks throw an `ArgumentError`.  Each edge `(i, j)` indicates that
-generators `s_i` and `s_j` have Coxeter order 3; the double bonds of types B,
-C and F come from [`cartanMat`](@ref).
+the given `series` and `rank`: A (rank at least 0), B (at least 1), C and D (at least 2), E (4 to 8),
+F (rank 4), H (rank 2 to 4, with ``H_2 = I_2(5)``) or I (rank 2).  Other
+series and ranks throw an `ArgumentError`.  Each edge `(i, j)` joins
+generators `s_i` and `s_j` that do not commute; the order of `s_i s_j`, 3
+unless stated otherwise, comes from [`cartanMat`](@ref): 4 on the double bonds of types B,
+C and F, 5 on the edge `(1, 2)` of type H, and `m` for type ``I_2(m)``.
 
 # Examples
 ```jldoctest
@@ -45,9 +47,11 @@ julia> print(coxeterGraph("A", 3))
 function coxeterGraph(series::String, rank::Int)
     ok = series == "A" ? rank >= 0 : series == "B" ? rank >= 1 :
          series in ("C", "D") ? rank >= 2 : series == "E" ? 4 <= rank <= 8 :
-         series == "F" ? rank == 4 : false
+         series == "F" ? rank == 4 : series == "H" ? rank in (2, 3, 4) :
+         series == "I" ? rank == 2 : false
     ok || throw(ArgumentError("no finite Coxeter group of type $series$rank"))
     edges = [(j-1,j) for j in 2:rank]     # type A: chain
+    series in ("H", "I") && return edges  # chains as well (no forks below)
     series == "D" && rank == 2 && empty!(edges)              # D2 = A1 x A1
     series >= "D" && rank >= 3 && (edges[1] = (1,3))   # type D: add fork
     series >= "E" && (edges[2] = (2,4))   # type E: another fork
@@ -56,10 +60,13 @@ end
 
 """
     coxeterMat(series, rank)
+    coxeterMat("I", 2, m)
+    coxeterMat(C)
 
-Return the Coxeter matrix for the group of given `series` and `rank`.
-Entry `m[i,j]` is the order of the product `s_i * s_j` of generators, read off
-the Cartan matrix: ``m_{ij} = 2, 3, 4, 6`` for ``a_{ij} a_{ji} = 0, 1, 2, 3``.
+Return the Coxeter matrix for the group of given `series` and `rank`, or of the
+Cartan matrix `C`.  Entry `m[i,j]` is the order of the product `s_i * s_j` of
+generators, computed from the reflections of the Cartan matrix: for an integer
+one, ``m_{ij} = 2, 3, 4, 6`` for ``a_{ij} a_{ji} = 0, 1, 2, 3``.
 
 # Examples
 ```jldoctest
@@ -77,19 +84,34 @@ julia> coxeterMat("B", 3)
  2  3  1
 ```
 """
-function coxeterMat(series::String, n::Int)
-    C = cartanMat(series, n)
-    return [i == j ? 1 : [2, 3, 4, 6][C[i,j] * C[j,i] + 1] for i in 1:n, j in 1:n]
+coxeterMat(series::String, n::Int, m::Int...) = coxeterMat(cartanMat(series, n, m...))
+
+##  The order of s_i s_j is at most 6 for an integer Cartan matrix, and at most
+##  twice the conductor of a cyclotomic one (a_ij a_ji = 2 + E(m) + E(m)^-1,
+##  conductor m or m/2): beyond that the product has infinite order.
+function coxeterMat(C::AbstractMatrix)
+    n = size(C, 1)
+    R = [reflection(C, s) for s in 1:n]
+    bound = 6 + 2 * maximum(x -> x isa Cyc ? conductor(x) : 1, C; init = 1)
+    function order(P)
+        X, k = P, 1
+        while X != one(X)
+            X, k = X * P, k + 1
+            k > bound && throw(ArgumentError("s_i s_j has infinite order"))
+        end
+        return k
+    end
+    return [i == j ? 1 : order(R[i] * R[j]) for i in 1:n, j in 1:n]
 end
 
 
 mij(i, j, m) = repeat([i,j], div(m+1,2))[1:m]
 
 ##  the braid relations (s_i s_j ...) = (s_j s_i ...), m_ij factors on each side
-function coxeterPresentation(series::String, rank::Int)
+function coxeterPresentation(series::String, rank::Int, mm::Int...)
     gens = collect(1:rank)
     genrel = (gens = gens, invr = gens, rels = [])
-    m = coxeterMat(series, rank)
+    m = coxeterMat(series, rank, mm...)
     for j in gens
         for i in 1:j-1
             push!(genrel.rels, [mij(i, j, m[i,j]), mij(j, i, m[i,j])])
@@ -100,8 +122,16 @@ end
 
 """
     cartanMat(series, rank)
+    cartanMat("I", 2, m)
 
-Return the Cartan matrix for the Lie algebra of given `series` and `rank`.
+Return the Cartan matrix for the Lie algebra of given `series` and `rank`, or
+for the finite Coxeter group of that type: as CHEVIE's `CartanMat`, an integer
+matrix for the series A to F, and a matrix of cyclotomics (`Cyc{Int}`) for
+types ``H_2 = I_2(5)``, ``H_3``, ``H_4`` (with ``-\\tau = E(5)^2 + E(5)^3``, ``\\tau`` the golden
+ratio, on the edge `(1, 2)`) and the dihedral type ``I_2(m)``, ``m \\geq 2``
+(symmetric with ``-2 \\cos(\\pi/m)`` for odd `m`, and with ``-1`` and
+``-4 \\cos^2(\\pi/m)`` for even `m`, so that ``I_2(4)`` and ``I_2(6)`` are
+``C_2`` and ``G_2``).
 
 # Examples
 ```jldoctest
@@ -111,9 +141,21 @@ julia> cartanMat("A", 2)
 2×2 Matrix{Int64}:
   2  -1
  -1   2
+
+julia> cartanMat("I", 2, 5)
+2×2 Matrix{OrbitAl.cyclotomics.Cyc{Int64}}:
+             2  E(5)^2+E(5)^3
+ E(5)^2+E(5)^3              2
 ```
 """
 function cartanMat(series::String, rank::Int)
+    series == "I" && throw(ArgumentError("type I2(m) needs m: cartanMat(\"I\", 2, m)"))
+    if series == "H"
+        coxeterGraph(series, rank)          # checks the rank
+        C = Cyc.(cartanMat("A", rank))
+        C[1,2] = C[2,1] = E(5)^2 + E(5)^3   # -tau
+        return C
+    end
     C = [i == j ? 2 : 0 for i in 1:rank, j in 1:rank]
     for (i,j) in coxeterGraph(series, rank)
         C[i,j] = -1;  C[j,i] = -1
@@ -124,7 +166,31 @@ function cartanMat(series::String, rank::Int)
     return C
 end
 
-absRoot(r) = sum(r) < 0 ? -r : r
+function cartanMat(series::String, rank::Int, m::Int)
+    series == "I" && rank == 2 && m >= 2 ||
+        throw(ArgumentError("no finite Coxeter group of type $series$rank($m)"))
+    C = Cyc.([2 0; 0 2])
+    m == 2 && return C                          # I2(2) = A1 x A1
+    if isodd(m)                                 # -2 cos(pi/m), symmetric
+        C[1,2] = C[2,1] = E(m)^div(m-1, 2) + E(m)^div(m+1, 2)
+    else                                        # -1 and -4 cos^2(pi/m)
+        C[1,2] = Cyc(-1)
+        C[2,1] = -2 - E(m) - E(m)^(m-1)
+    end
+    return C
+end
+
+##  All coordinates of a root have the same sign, so its sum decides whether
+##  it is negative.  A cyclotomic sum (types H and I) is real, and decided by
+##  its numerical value, with a check that it is not close to 0 (the root
+##  sums of H3, H4 and I2(m) are at least 1).
+isNegative(x::Real) = x < 0
+function isNegative(x::Cyc)
+    v = real(ComplexF64(x))
+    abs(v) > 1e-6 || error("cannot decide the sign of the root sum $x")
+    return v < 0
+end
+absRoot(r) = isNegative(sum(r)) ? -r : r
 onRoots(x, a) = absRoot(onRight(x, a))
 
 abstract type ACoxeterGp <: ASimsGp end
@@ -134,8 +200,8 @@ struct CoxeterGp <: ACoxeterGp
     data::Dict{Symbol, Any}
 end
 
-function reflection(C::Matrix{Int}, s::Int)
-    mat = C^0
+function reflection(C::AbstractMatrix, s::Int)
+    mat = one(C)
     mat[:,s] = mat[s,:] - C[s,:]
     return mat
 end
@@ -146,6 +212,8 @@ end
 Construct a Coxeter group from the Cartan matrix `C`, realized as a permutation
 group acting on its root system. The generators correspond to simple reflections.
 The group must be finite: for an infinite one, the root system has no end.
+The entries of `C` are integers, or cyclotomics for the non-crystallographic
+types (see [`cartanMat`](@ref)).
 
 # Examples
 ```jldoctest
@@ -157,8 +225,8 @@ julia> sizeOfGroup(W)
 6
 ```
 """
-function CoxeterGp(C::Matrix{Int})
-    one = C^0
+function CoxeterGp(C::AbstractMatrix)
+    one = Base.one(C)
     S = axes(C, 1)
     mats = [reflection(C, s) for s in S]
     roots = orbitx_with_words(mats, [one[i:i,:] for i in S], onRoots)
@@ -171,9 +239,11 @@ end
 
 """
     CoxeterGp(series, rank)
+    CoxeterGp("I", 2, m)
 
 The finite Coxeter group of the given `series` and `rank` (as for
-[`coxeterGraph`](@ref)): a shortcut for `CoxeterGp(cartanMat(series, rank))`.
+[`coxeterGraph`](@ref)): a shortcut for `CoxeterGp(cartanMat(series, rank))`,
+and for the dihedral group of order `2m`, `CoxeterGp(cartanMat("I", 2, m))`.
 
 # Examples
 ```jldoctest
@@ -181,9 +251,12 @@ julia> using OrbitAl, OrbitAl.coxeter
 
 julia> sizeOfGroup(CoxeterGp("B", 3))
 48
+
+julia> sizeOfGroup(CoxeterGp("H", 4)), sizeOfGroup(CoxeterGp("I", 2, 7))
+(14400, 14)
 ```
 """
-CoxeterGp(series::String, rank::Int) = CoxeterGp(cartanMat(series, rank))
+CoxeterGp(series::String, rank::Int, m::Int...) = CoxeterGp(cartanMat(series, rank, m...))
 
 """
     stabChain(W::CoxeterGp)

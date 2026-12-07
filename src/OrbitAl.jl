@@ -67,12 +67,12 @@ export plot_edges, write_d3_edges, write_d3_col_edges
 # on-demand modules: load with e.g. `using OrbitAl.syt`
 include("simsgroup.jl")
 include("syt.jl")
+include("cyclotomics.jl")
 include("coxeter.jl")
 include("streets.jl")
 include("forests.jl")
 include("involution.jl")
 include("coset.jl")
-include("cyclotomics.jl")
 include("chartab.jl")
 include("charsym.jl")
 include("charweyl.jl")

@@ -495,6 +495,22 @@ end
 conj(x::Cyc) = galois(x, -1)
 
 """
+    ComplexF64(x::Cyc)
+
+The numerical value of the cyclotomic `x`, with ``E(n) = e^{2 \\pi i/n}``.
+For example, it decides the sign of a real cyclotomic that is not close to 0.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.cyclotomics
+
+julia> ComplexF64(E(5)^2 + E(5)^3) ≈ -(1 + sqrt(5)) / 2
+true
+```
+"""
+Base.ComplexF64(x::Cyc) = sum(c * cispi(2e / x.n) for (e, c) in zip(x.exps, x.cofs); init = 0.0im)
+
+"""
     galoisOrbit(x, n)
 
 The distinct Galois conjugates of the cyclotomic `x`, or of the vector `x` of
