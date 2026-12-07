@@ -8,7 +8,7 @@
 module involution
 
 using ..orbits
-import ..coxeter: reflections, leftRightMeet
+import ..coxeter: reflections, bruhatRightMeet
 
 export onInvolutions, involutions, onInvolutionClasses, involutionClasses
 export longestInvolutionPrefix
@@ -146,11 +146,21 @@ end
 """
     longestInvolutionPrefix(W, w)
 
-The unique longest involution ``u`` with ``u \\leq_R w``:
-``\\mathrm{lr}(w^{-1}, w)``, by `leftRightMeet` (in `OrbitAl.coxeter`).  It lies above every
-involution prefix of `w` in the Bruhat order (Gaetz and Gao, Corollary 1.2,
-a conjecture of Hart and Rowley).  No elements of `W` are listed, so this
-works in `E_8`.
+The unique longest involution ``u`` with ``u \\leq_R w`` (Gaetz and Gao,
+Corollary 1.2, a conjecture of Hart and Rowley).  It lies above every
+involution prefix of `w` in the Bruhat order.
+
+Iterates the single map ``a \\mapsto \\mathrm{br}(a^{-1}, w)``, the
+Bruhat-greatest prefix of `w` below ``a^{-1}`` (by `bruhatRightMeet` in
+`OrbitAl.coxeter`), from ``a = w``: the sequence decreases in the Bruhat
+order, its fixed points are the involution prefixes of `w`, and the first
+involution in it is ``u``.  This is the alternation of
+``\\mathrm{lr}(w^{-1}, w)`` with every other term inverted.  No elements of
+`W` are listed, so this works in `E_8`.
+
+In ``S_n``, acting from the right, ``\\mathrm{br}(a^{-1}, w)`` is the
+trajectory of the list of `w` through a comparator network for `a`: it maps
+``i`` to the final position of the entry in position ``i``.
 
 # Examples
 ```jldoctest
@@ -167,6 +177,12 @@ julia> coxeterWord(W, longestInvolutionPrefix(W, w))
  1
 ```
 """
-longestInvolutionPrefix(W, w) = leftRightMeet(W, w^-1, w)
+function longestInvolutionPrefix(W, w)
+    a = w
+    while a != a^-1
+        a = bruhatRightMeet(W, a^-1, w)
+    end
+    return a
+end
 
 end # module
