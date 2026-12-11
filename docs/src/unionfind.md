@@ -61,7 +61,9 @@ a combination of them does.
 
 [`echelon!`](@ref OrbitAl.unionfind.echelon!) is one fraction-free pass over
 the waiting relations that brings such a unit to the surface.  It replaces
-rather than appends, so the number of relations never grows.  Clearing a
+a relation `r` by the combination when the pivot coefficient `p[c]` is a
+unit; otherwise it keeps `r` and adds the combination, so that the relations
+still span the same submodule.  Clearing a
 position forms `p[c] * r - r[c] * p`, whose entry at that position is the
 commutator of the two coefficients, so the coefficients have to commute —
 [`commutes`](@ref OrbitAl.unionfind.commutes) is the test, and the caller
@@ -80,12 +82,12 @@ julia> unite!(parent, r1, zero(r1)), unite!(parent, r2, zero(r2))
 (-1, -1)
 
 julia> rels = [r1, r2]; echelon!(parent, rels)
-1
+2
 
-julia> rels[2]                          # 2 r2 - 3 r1 = -5 e2, and -5 is a unit
+julia> rels[3]                          # 2 r2 - 3 r1 = -5 e2, and -5 is a unit
 (7)e2
 
-julia> unite!(parent, rels[2], zero(rels[2]))
+julia> unite!(parent, rels[3], zero(rels[3]))
 2
 ```
 

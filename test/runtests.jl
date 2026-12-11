@@ -291,7 +291,16 @@ using OrbitAl.sparsevec
         H2 = PermGp(reverse(H.gens), H.one)
         @test all(Coset(H, h * c.element) == c && hash(Coset(H2, h * c.element)) == hash(c)
                   for c in C[1:20] for h in H.gens)
+        # the hash is that of the lexicographically smallest element of H g
+        hs = elements(H)
+        @test all(OrbitAl.coset.lexMin(c).list ==
+                  minimum((h * c.element).list for h in hs) for c in C[1:20])
     end
+    # M12 over a cyclic subgroup with an orbit of length 11 and a fixed point:
+    # hashing by the images of the orbits would have only 12 values
+    M = PermGp(OrbitAl.permgroups.m12, Perm(12))
+    C = cosets(M, PermGp(M.gens[1:1], Perm(12)))
+    @test length(C) == 8640 && allunique(C) && length(unique(hash.(C))) == 8640
 end
 
 @testset "Plotting" begin
@@ -442,7 +451,8 @@ using OrbitAl.linear
     acts(res, aaa) = all(onRight(res.list[j], a) ==
                          sum(c * res.list[l] for (l, c) in zip(res.images[k][j].poss, res.images[k][j].vals))
                          for (k, a) in enumerate(aaa) for j in eachindex(res.list))
-    for v in (Rational{Int}[0 0 1 0 0], Rational{Int}[1 1 0 1 1], Rational{Int}[1 0 1 0 1])
+    for v in (Rational{Int}[0 0 1 0 0], Rational{Int}[1 1 0 1 1],
+              Rational{Int}[1 0 1 0 1], Rational{Int}[0 0 0 0 0])   # 0: empty
         res = spinning_with_images([A], v, onRight)
         @test res.list == spinning([A], v, onRight)
         @test acts(res, [A])
@@ -1605,16 +1615,22 @@ end
     @test unite!(parent, r2, zero(r2)) == -1
 
     ##  but a combination of them does: 2 r2 - 3 r1 = -5 e2, and -5 = 7 is a
-    ##  unit mod 12
+    ##  unit mod 12.  As the pivot coefficient 2 is not a unit, r2 is kept.
     rels = [r1, r2]
-    @test echelon!(parent, rels) == 1
-    @test rels[2] == SparseVec([2], [Z(7)])
-    @test unite!(parent, rels[2], zero(rels[2])) == 2
+    @test echelon!(parent, rels) > 0 && rels[1:2] == [r1, r2]
+    @test SparseVec([2], [Z(7)]) in rels
+    @test unite!(parent, rels[3], zero(rels[3])) == 2
     @test find(parent, rels[1]) == SparseVec([1], [Z(2)])
+    @test find(parent, rels[2]) == SparseVec([1], [Z(3)])
 
-    ##  a second pass over an echeloned system changes nothing, and relations
-    ##  that collapse are dropped
-    rels = [SparseVec([1, 2], [Z(2), Z(3)]), SparseVec([1, 2], [Z(4), Z(6)])]
+    ##  2 e1 and 3 e1 span all of Z/6 e1: neither may be dropped
+    R = Zn{6}
+    rels = [SparseVec([1], [R(2)]), SparseVec([1], [R(3)])]
+    @test echelon!(Dict(), rels) == 0 && length(rels) == 2
+
+    ##  over a field, a relation is replaced; one that collapses is dropped,
+    ##  and a second pass changes nothing
+    rels = [SparseVec([1, 2], [2//1, 3//1]), SparseVec([1, 2], [4//1, 6//1])]
     @test echelon!(Dict(), rels) == 1
     @test length(rels) == 1                       # the second was 2 x the first
     @test echelon!(Dict(), rels) == 0

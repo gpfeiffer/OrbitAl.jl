@@ -12,6 +12,7 @@ import Base: ==, *, hash
 using ..permutation
 using ..orbits
 using ..permgroup
+import ..simsgroup: Link, schreier_sims, memberOfGroup
 
 export Coset, cosets
 
@@ -41,29 +42,33 @@ false
 struct Coset{G <: APermGp}
     subgp::G
     element::Perm
+    chain::Union{Nothing, Link}     # of subgp, with base 1, 2, ..., n
 end
 
-*(c::Coset, a::Perm) = Coset(c.subgp, c.element * a)
+function Coset(subgp::APermGp, element::Perm)
+    base = collect(eachindex(element.list))
+    return Coset(subgp, element, schreier_sims(subgp.gens, subgp.one; base))
+end
+
+*(c::Coset, a::Perm) = Coset(c.subgp, c.element * a, c.chain)
 
 ==(c::Coset, other::Coset) =
-    c.subgp == other.subgp && c.element / other.element ∈ c.subgp
+    (c.subgp === other.subgp || c.subgp == other.subgp) &&
+    memberOfGroup(c.chain, c.element / other.element)
 
-# the images under g of the orbits of H on the points, the same for every
-# representative g of H g (the orbits of H alone would be too weak a hash
-# when H fixes many points)
-function hash(c::Coset, h::UInt)
-    g = c.element
-    gens = c.subgp.gens
-    seen = falses(length(g.list))
-    h = hash(c.subgp, h)
-    for i in eachindex(seen)
-        seen[i] && continue
-        orb = orbitl(gens, i, onPoints)
-        seen[orb] .= true
-        h = hash(sort!([x^g for x in orb]), h)
+##  the lexicographically smallest element of H g, minimizing the image of
+##  each base point 1, 2, ... in turn along the chain
+function lexMin(c::Coset)
+    g, link = c.element, c.chain
+    while !isnothing(link)
+        y = argmin(y -> y^g, link.orbit)
+        g = link.reps[y] * g
+        link = link.next
     end
-    return h
+    return g
 end
+
+hash(c::Coset, h::UInt) = hash(lexMin(c), h)
 
 """
     cosets(group, subgp)
@@ -76,14 +81,14 @@ generators of `group`, by `orbitl`.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.coset
 
-julia> G = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4));    # S4
+julia> G = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4));  # S4
 
-julia> H = PermGp([Perm([2, 3, 1, 4]), Perm([2, 1, 3, 4])], Perm(4));    # S3, fixing 4
+julia> H = PermGp([Perm([2, 3, 1, 4]), Perm([2, 1, 3, 4])], Perm(4));  # S3
 
 julia> C = cosets(G, H); length(C)
 4
 
-julia> print([4^c.element for c in C])     # H g is determined by the image of 4
+julia> print([4^c.element for c in C])     # H g is given by the image of 4
 [4, 1, 2, 3]
 ```
 """

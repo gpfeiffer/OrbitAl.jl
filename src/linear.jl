@@ -26,15 +26,16 @@ fieldOf(::Type{T}) where T = T
 The spinning algorithm, the linear version of the orbit algorithm: returns a
 basis of the smallest subspace that contains the vector `x` and is invariant
 under the operators in `aaa`, acting via `under`.  The basis consists of `x`
-and images of earlier basis vectors.  The coefficients have to be a field,
-such as `Rational` or `Zn{p}`, here and in the other functions of this
-module, or integers: an `Int` vector is computed with over `Rational{Int}`
-(whose arithmetic is checked for overflow), but the basis vectors returned
-are the vectors themselves.
+and images of earlier basis vectors; it is empty if `x` is `0`.  The
+coefficients have to be a field, such as `Rational` or `Zn{p}`, here and in
+the other functions of this module, or integers: an `Int` vector is computed
+with over `Rational{Int}` (whose arithmetic is checked for overflow), but
+the basis vectors returned are the vectors themselves.
 
 A vector is new if it is not in the span of the basis so far.  Linear
 Union-Find tests this incrementally: each basis vector `v` is entered as the
-relation `v = 0`, and `unite!` returns `0` exactly for the vectors in the span.
+relation `v = 0`, and `unite!` returns `0` exactly for the vectors in the
+span.
 """
 function spinning(aaa, x, under)
 
@@ -46,11 +47,12 @@ function spinning(aaa, x, under)
     function inSpan!(v)
         v = SparseVec(F.(v))
         i = unite!(parent, v, zero(v))
-        i < 0 && throw(ArgumentError("no unit coefficient in $v: spinning needs a field"))
+        i < 0 && throw(ArgumentError(
+            "no unit coefficient in $v: spinning needs a field"))
         return i == 0
     end
 
-    inSpan!(x)
+    inSpan!(x) && return typeof(x)[]            # x = 0
     list = [x]
     for y in list, a in aaa
         z = under(y, a)
@@ -76,11 +78,12 @@ function spinning_with_images(aaa, x, under)
     T = fieldOf(eltype(x))
     E = Eliminator{T}()            # the span of list
 
-    # the coordinates of z in terms of list, after adding z to list if it is new
+    # the coordinates of z in terms of list, after adding z if it is new
     function coordinates!(z)
         m = length(list) + 1                       # z as the input b_m
         r = eliminate!(E, SparseVec(T.(z)), unitVec(T, m))
-        isnothing(r) || return unitVec(T, m) - r   # r = e_m - coordinates of z
+        # r = e_m - the coordinates of z
+        isnothing(r) || return unitVec(T, m) - r
         push!(list, z)
         return unitVec(T, m)
     end
@@ -114,7 +117,8 @@ function left_nullspace(A)
     nulls = Matrix{T}[]
     for k in 1:n
         d = eliminate!(E, SparseVec(T.(A[k, :])), unitVec(T, k))
-        isnothing(d) || push!(nulls, permutedims([d[i] for i in 1:n]))   # d A = 0
+        # d A = 0
+        isnothing(d) || push!(nulls, permutedims([d[i] for i in 1:n]))
     end
     return nulls
 end
@@ -130,14 +134,16 @@ whole space, and a vector in the null space of θ^T spins to the whole space
 under the transposed matrices.
 
 Returns `(irreducible = false, submodule = U)` or `(irreducible = false,
-dual_submodule = W)` with a basis of a proper submodule, `(irreducible = true,)`,
-or `(irreducible = missing,)` if no suitable θ was found in `tries` attempts.
+dual_submodule = W)` with a basis of a proper submodule,
+`(irreducible = true,)`, or `(irreducible = missing,)` if no suitable θ was
+found in `tries` attempts.
 
-Only θ − λ for λ in the prime field are tried, so a suitable θ has a null
-space of dimension 1.  For a module that is irreducible but not absolutely
-irreducible (its endomorphism ring a larger field ``\\mathbb{F}_{p^k}``), the
-null space of every singular θ has a dimension divisible by ``k``: no θ
-qualifies, and the result is always `missing`.
+Only the linear factors of the characteristic polynomial are used: θ − λ,
+for λ in the prime field, is suitable if its null space has dimension 1.
+For a module that is irreducible but not absolutely irreducible (its
+endomorphism ring a larger field ``\\mathbb{F}_{p^k}``), the null space of
+every singular θ has a dimension divisible by ``k``: no θ qualifies, and the
+result is always `missing`.
 
 # Examples
 ```jldoctest
@@ -145,10 +151,10 @@ julia> using OrbitAl.linear, OrbitAl.modn
 
 julia> F = Zn{2};
 
-julia> meataxe([F[0 1; 1 0], F[0 1; 1 1]])        # S3 on its 2-dimensional module
+julia> meataxe([F[0 1; 1 0], F[0 1; 1 1]])      # S3 on its 2-dim. module
 (irreducible = true,)
 
-julia> meataxe([F[0 1 0; 0 0 1; 1 0 0]]).irreducible     # a 3-cycle, permuting coordinates
+julia> meataxe([F[0 1 0; 0 0 1; 1 0 0]]).irreducible   # a 3-cycle
 false
 ```
 """
@@ -165,7 +171,8 @@ function meataxe(gens; tries = 50)
             length(N) == 1 || continue
             U = spinning(gens, N[1], onRight)
             length(U) < n && return (irreducible = false, submodule = U)
-            W = spinning(transpose.(gens), left_nullspace(transpose(θ))[1], onRight)
+            w = left_nullspace(transpose(θ))[1]
+            W = spinning(transpose.(gens), w, onRight)
             length(W) < n && return (irreducible = false, dual_submodule = W)
             return (irreducible = true,)
         end

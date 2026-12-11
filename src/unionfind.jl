@@ -9,7 +9,8 @@ module unionfind
 
 using ..sparsevec
 
-export find, find_with_coeffs, unite!, classes, classNumbers, isunit, commutes, echelon!
+export find, find_with_coeffs, unite!, classes, classNumbers
+export isunit, commutes, echelon!
 export Eliminator, eliminate!
 
 #############################################################################
@@ -68,7 +69,8 @@ julia> print(parent)
 [1, 2, 3, 1, 5, 4]
 ```
 """
-function unite!(parent::AbstractVector{T}, i::Integer, j::Integer) where T <: Integer
+function unite!(parent::AbstractVector{T}, i::Integer,
+                 j::Integer) where T <: Integer
     i, j = minmax(find(parent, i), find(parent, j))
     i < j || return zero(T)
     parent[j] = i    # the larger root points to the smaller one
@@ -101,7 +103,8 @@ julia> classes(parent, [6, 5, 4])
  [5]
 ```
 """
-function classes(parent::AbstractVector{T}, points = eachindex(parent)) where T <: Integer
+function classes(parent::AbstractVector{T},
+                 points = eachindex(parent)) where T <: Integer
     cls = Dict{T, Vector{Int}}()
     for x in points
         push!(get!(cls, find(parent, x), Int[]), x)
@@ -141,15 +144,15 @@ end
 
 #############################################################################
 ##
-##  Linear Union-Find: linear relations between the basis vectors e_1, e_2, ...
+##  Linear Union-Find: linear relations between basis vectors e_1, e_2, ...
 ##
-##  A dictionary `parent` maps each inactive index i to the sparse vector that
-##  replaces e_i, in terms of the indices that were active when i became
-##  inactive.  The index i is active if it is not a key of `parent`.
+##  A dictionary `parent` maps each inactive index i to the sparse vector
+##  that replaces e_i, in terms of the indices that were active when i
+##  became inactive.  The index i is active if it is not a key of `parent`.
 ##
-##  A relation is solved for its last position with a unit coefficient: over
-##  a field, simply its last position, and then parent[i] involves e_j, j < i,
-##  only.  Coefficient types with non-units extend `isunit`.
+##  A relation is solved for its last position with a unit coefficient:
+##  over a field, simply its last position, and then parent[i] involves e_j,
+##  j < i, only.  Coefficient types with non-units extend `isunit`.
 ##
 
 """
@@ -209,10 +212,11 @@ function find(parent::AbstractDict, v::SparseVec)
 end
 
 """
-    find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict, v::SparseVec, c::SparseVec)
+    find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict,
+                     v::SparseVec, c::SparseVec)
 
-`find`, collecting coefficients: reduce `v` as `find` does, and add to `c` the
-same multiples of the `coeffs` as `find` subtracts of the relations
+`find`, collecting coefficients: reduce `v` as `find` does, and add to `c`
+the same multiples of the `coeffs` as `find` subtracts of the relations
 `e_i - parent[i]`.  Returns the reduced `v` and the new `c`.
 
 If `coeffs[i]` expresses the relation `e_i - parent[i]` as a combination of
@@ -232,15 +236,16 @@ julia> unite!(parent, e(4), e(1) + e(3));        # b_1 = e_4 - e_1 - e_3
 
 julia> coeffs = Dict(4 => e(1));                 # e_4 - parent[4] is b_1
 
-julia> find_with_coeffs(parent, coeffs, e(4), zero(e(1)))    # e_4 = (e_1 + e_3) + b_1
+julia> find_with_coeffs(parent, coeffs, e(4), zero(e(1))) # e4 = e1+e3+b1
 (e1 + e3, e1)
 ```
 """
-function find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict, v::SparseVec, c::SparseVec)
+function find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict,
+                          v::SparseVec, c::SparseVec)
     while (k = lastInactive(parent, v)) > 0
         i, a = v.poss[k], v.vals[k]
-        v = drop(v, i) + a * parent[i]             # replace e_i by parent[i] ...
-        c += a * coeffs[i]                         # ... and collect its coefficients
+        v = drop(v, i) + a * parent[i]     # replace e_i by parent[i] ...
+        c += a * coeffs[i]                 # ... and collect its coefficients
     end
     return v, c
 end
@@ -249,8 +254,9 @@ end
     Eliminator{T}()
 
 Linear Union-Find with witnesses, over a field `T`: the vectors added so far
-by [`eliminate!`](@ref OrbitAl.unionfind.eliminate!), each solved for its last
-position as by [`unite!`](@ref OrbitAl.unionfind.unite!) (`parent`), and each
+by [`eliminate!`](@ref OrbitAl.unionfind.eliminate!), each solved for its
+last position as by [`unite!`](@ref OrbitAl.unionfind.unite!) (`parent`), and
+each
 relation ``e_i - `` `parent[i]` as a combination of the inputs (`coeffs`), as
 in extended Gaussian elimination.  The positions that have become inactive,
 the keys of `parent`, are the pivots, so `length(E.parent)` is the rank.
@@ -263,10 +269,10 @@ julia> e(i) = unitVec(Rational{Int}, i);
 
 julia> E = Eliminator{Rational{Int}}();
 
-julia> eliminate!(E, e(1) + e(2), e(1)), eliminate!(E, e(2), e(2))   # inputs b_1, b_2: new
+julia> eliminate!(E, e(1) + e(2), e(1)), eliminate!(E, e(2), e(2))
 (nothing, nothing)
 
-julia> eliminate!(E, e(1), e(3))      # input b_3 = e_1 = b_1 - b_2: -b_1 + b_2 + b_3 = 0
+julia> eliminate!(E, e(1), e(3))      # b_3 = e_1 = b_1 - b_2
 (-1)e1 + e2 + e3
 ```
 """
@@ -275,7 +281,8 @@ struct Eliminator{T}
     coeffs::Dict{Int, SparseVec{T}}
 end
 
-Eliminator{T}() where T = Eliminator{T}(Dict{Int, SparseVec{T}}(), Dict{Int, SparseVec{T}}())
+Eliminator{T}() where T =
+    Eliminator{T}(Dict{Int, SparseVec{T}}(), Dict{Int, SparseVec{T}}())
 
 """
     eliminate!(E::Eliminator, v, c = zero(v))
@@ -287,12 +294,14 @@ is `0`, and leave `E` unchanged; otherwise add it to `E`, solved for its last
 position, and return `nothing`.  The coefficients have to be a field, such as
 `Rational` or `Zn{p}`: an `ArgumentError` otherwise.
 """
-function eliminate!(E::Eliminator{T}, v::SparseVec{T}, c::SparseVec{T} = zero(v)) where T
+function eliminate!(E::Eliminator{T}, v::SparseVec{T},
+                    c::SparseVec{T} = zero(v)) where T
     # find_with_coeffs keeps v + c.b fixed, which is 0 for the input -c
     v, c = find_with_coeffs(E.parent, E.coeffs, v, -c)
     iszero(v) && return -c
     i = unite!(E.parent, v, zero(v))             # v = -c.b, solved for e_i
-    i > 0 || throw(ArgumentError("no unit coefficient in $v: eliminate! needs a field"))
+    i > 0 || throw(ArgumentError(
+        "no unit coefficient in $v: eliminate! needs a field"))
     E.coeffs[i] = inv(v[i]) * (-c)
     return nothing
 end
@@ -320,8 +329,12 @@ commutes(::Any) = false
 
 One fraction-free pass over `rels`, the relations that [`unite!`](@ref) could
 not solve: for each position in turn a pivot relation is locked and that
-position is cleared from every other one, *replacing* rather than appending.
-Relations that collapse to zero are dropped.  Returns how many were changed.
+position is cleared from every other one, by
+``r \\mapsto \\alpha r - \\gamma p`` for the pivot ``p`` with coefficient
+``\\alpha``.  The result replaces ``r``
+if ``\\alpha`` is a unit; otherwise it is added, and ``r`` kept, so that the
+relations span the same submodule.  Relations that collapse to zero, and
+duplicates, are dropped.  Returns the number of relations changed or added.
 
 A unit coefficient that exists only in a *combination* of the relations
 surfaces here as a coefficient of one of them, which `unite!` can then solve.
@@ -339,7 +352,7 @@ julia> e(i) = unitVec(Rational{Int}, i);
 
 julia> rels = [e(1) + e(2), e(1) - e(2)];
 
-julia> echelon!(Dict{Int, SparseVec{Rational{Int}}}(), rels)     # e_1 cleared from the second
+julia> echelon!(Dict{Int, SparseVec{Rational{Int}}}(), rels)  # e_1 cleared
 1
 
 julia> rels
@@ -355,7 +368,8 @@ function echelon!(parent::Dict, rels::Vector)
     ispivot = falses(length(rels))
     changed = 0
     for c in sort(unique(i for r in rels for i in r.poss))
-        piv = findfirst(k -> !ispivot[k] && !iszero(rels[k][c]), eachindex(rels))
+        piv = findfirst(k -> !ispivot[k] && !iszero(rels[k][c]),
+                        eachindex(rels))
         isnothing(piv) && continue
         ispivot[piv] = true
         alpha = rels[piv][c]
@@ -363,11 +377,20 @@ function echelon!(parent::Dict, rels::Vector)
             ispivot[k] && continue
             gamma = rels[k][c]
             iszero(gamma) && continue
-            rels[k] = alpha * rels[k] - gamma * rels[piv]
+            r = alpha * rels[k] - gamma * rels[piv]
+            if isunit(alpha)
+                rels[k] = r                 # the same span
+            elseif !iszero(r)
+                push!(rels, r)              # alpha r_k is not r_k: keep r_k
+                push!(ispivot, false)
+            else
+                continue
+            end
             changed += 1
         end
     end
     filter!(!iszero, rels)
+    unique!(rels)
     return changed
 end
 
@@ -394,18 +417,20 @@ julia> parent = Dict{Int, SparseVec{Rational{Int}}}();
 julia> unite!(parent, e(4), e(1) + e(3)), unite!(parent, e(3), 2 * e(2))
 (4, 3)
 
-julia> parent[4], unite!(parent, e(4), e(1) + 2 * e(2))     # follows from the two
+julia> parent[4], unite!(parent, e(4), e(1) + 2 * e(2))  # follows
 (e1 + e3, 0)
 ```
 """
 function unite!(parent::Dict, u::SparseVec, w::SparseVec)
     v = find(parent, u - w)                    # the relation u = w, reduced
     iszero(v) && return 0
-    k = findlast(isunit, v.vals)               # the last position with a unit coefficient ...
+    # the last position with a unit coefficient is replaced by the others:
+    # c e_i + r = 0 means e_i = -c⁻¹ r
+    k = findlast(isunit, v.vals)
     isnothing(k) && return -1
     i, c = v.poss[k], v.vals[k]
-    parent[i] = -(inv(c) * drop(v, i))         # ... is replaced by the others:
-    return i                                   # c e_i + r = 0 means e_i = -c⁻¹ r
+    parent[i] = -(inv(c) * drop(v, i))
+    return i
 end
 
 end # module
