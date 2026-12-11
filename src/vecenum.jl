@@ -19,9 +19,10 @@ const Row{C} = Union{Nothing, SparseVec{C}}
 """
     VectorTable{C}
 
-A vector table under construction, with coefficients of type `C`.  The cosets
-`1, 2, 3, ...` are basis vectors ``e_1, e_2, e_3, \\dots``; `next[x][s]` is the
-image ``e_x.s``, as a `SparseVec`, or `nothing` if not yet known.  `parent`
+A vector table under construction, with coefficients of type `C`.  The
+cosets `1, 2, 3, ...` are basis vectors ``e_1, e_2, e_3, \\dots``;
+`next[x][s]` is the image ``e_x.s``, as a `SparseVec`, or `nothing` if not
+yet known.  `parent`
 holds the linear relations between the cosets (see
 [`OrbitAl.unionfind`](@ref Union-Find)), `dead` the rows `(i, s, w)` of
 eliminated cosets, which still have to be satisfied, `pending` the relations
@@ -32,10 +33,10 @@ first, ``x_1`` (on its image under `parent`, should it be eliminated).
 mutable struct VectorTable{C}
     one::C                                     # the coefficient 1
     next::Vector{Vector{Row{C}}}               # next[x][s]: x.s, or nothing
-    words::Vector{Vector{Int}}                 # the word that defined each coset
-    parent::Dict{Int, SparseVec{C}}            # linear Union-Find on the cosets
-    dead::Vector{Tuple{Int, Int, SparseVec{C}}}    # rows (i, s, w) of eliminated cosets
-    pending::Vector{SparseVec{C}}              # relations without a unit coefficient
+    words::Vector{Vector{Int}}                 # the defining words
+    parent::Dict{Int, SparseVec{C}}            # linear Union-Find
+    dead::Vector{Tuple{Int, Int, SparseVec{C}}}    # rows of dead cosets
+    pending::Vector{SparseVec{C}}              # relations without a unit
     relators::Vector{Vector{Tuple{C, Vector{Int}}}}
     ngens::Int
     modrels::Vector{Vector{Tuple{C, Vector{Int}}}}  # relators at x_1 only
@@ -59,7 +60,8 @@ is_active(T::VectorTable, x) = !haskey(T.parent, x)
 The list of active cosets of `T`.  Once the enumeration is complete, these
 form a basis of the module.
 """
-active_cosets(T::VectorTable) = filter(x -> is_active(T, x), eachindex(T.next))
+active_cosets(T::VectorTable) =
+    filter(x -> is_active(T, x), eachindex(T.next))
 
 function newcoset!(T::VectorTable, word)
     push!(T.next, fill(nothing, T.ngens))
@@ -70,7 +72,8 @@ end
 ##  the quadratic relators T_s^2 - (q-1) T_s - q, and l - r for the relations
 ##  l = r of the presentation, as lists of pairs (coefficient, word)
 function heckeRelators(genrel, q, c)
-    rels = [[(c, [s, s]), (-(q - 1) * c, [s]), (-q * c, Int[])] for s in genrel.gens]
+    rels = [[(c, [s, s]), (-(q - 1) * c, [s]), (-q * c, Int[])]
+            for s in genrel.gens]
     append!(rels, [[(c, l), (-c, r)] for (l, r) in genrel.rels])
 end
 
@@ -120,8 +123,8 @@ function evaluate!(T::VectorTable, terms, constant)
     return :wait
 end
 
-##  a relation v = 0 eliminates a coset, whose row becomes a list of equations,
-##  or waits for a unit coefficient
+##  a relation v = 0 eliminates a coset, whose row becomes a list of
+##  equations, or waits for a unit coefficient
 function relation!(T::VectorTable, v)
     i = unite!(T.parent, v, zero(v))
     if i == -1
@@ -156,8 +159,9 @@ function terms_at(T::VectorTable, v::SparseVec, rel)
     return terms, constant
 end
 
-##  apply all relators at all active cosets, the module relators at x_1, the
-##  rows of eliminated cosets, and the pending relations, until nothing changes
+##  apply all relators at all active cosets, the module relators at x_1,
+##  the rows of eliminated cosets, and the pending relations, until nothing
+##  changes
 function close!(T::VectorTable)
     changed = true
     while changed
@@ -168,7 +172,7 @@ function close!(T::VectorTable)
             isnothing(tc) && continue
             evaluate!(T, tc...) in (:relation, :deduced) && (changed = true)
         end
-        for rel in T.modrels                   # at x_1, or what it has become
+        for rel in T.modrels               # at x_1, or what it has become
             tc = terms_at(T, find(T.parent, basis(T, 1)), rel)
             isnothing(tc) && continue
             evaluate!(T, tc...) in (:relation, :deduced) && (changed = true)
@@ -181,7 +185,7 @@ function close!(T::VectorTable)
             end
         end
         pending, T.pending = T.pending, empty(T.pending)
-        for v in pending                       # retry, with what is known now
+        for v in pending                   # retry, with what is known now
             relation!(T, v) == :relation && (changed = true)
         end
         # stuck: reduce the waiting relations against each other, and retry
@@ -196,16 +200,17 @@ function close!(T::VectorTable)
 end
 
 """
-    vector_enum(genrel, q, J, Jcoef; defs = [], relators = nothing, modrels = [])
+    vector_enum(genrel, q, J, Jcoef;
+                defs = [], relators = nothing, modrels = [])
 
 Enumerate a basis of the module ``H \\otimes_{H_J} M`` of the Hecke algebra
 ``H`` with parameter `q` of the presentation `genrel` (with fields `gens` and
 `rels`, the relations `l = r` holding in ``H`` for the ``T_s``, alongside the
 quadratic relations ``T_s^2 = (q-1)T_s + q``; the relations have to be
 positive words, as ``T_s^{-1}`` is not a letter here: a signed letter `-t`,
-as the coset enumerator allows, is an `ArgumentError`).  The generators `J` act on the
-first coset ``x_1`` as the coefficients `Jcoef`: scalars, such as `q`, or
-elements of the Hecke algebra ``H_J``, such as [`HElt`](@ref
+as the coset enumerator allows, is an `ArgumentError`).  The generators `J`
+act on the first coset ``x_1`` as the coefficients `Jcoef`: scalars, such as
+`q`, or elements of the Hecke algebra ``H_J``, such as [`HElt`](@ref
 OrbitAl.hecke.HElt)s, acting from the left.  Scalar coefficients come from a
 field, such as `Rational{Int}`: integers are an `ArgumentError`.
 
@@ -217,16 +222,17 @@ not be a basis.
 
 For an algebra that is not a Hecke algebra, pass its relations as
 `relators`: a list of relators, each a list of pairs `(coefficient, word)`
-standing for the element ``\\sum c\\, T_w``, which acts as 0.  They replace the
-quadratic relations and the relations of `genrel`, which then only supplies
-the generators `genrel.gens`, and `q` is not used.  The words have to be
-positive.  The enumeration closes only if the relators determine the action,
-typically through a relation for each generator whose leading coefficient is a
-unit (for instance ``e^2 = \\delta e``, or ``T^2 = 0``).
+standing for the element ``\\sum c\\, T_w``, which acts as 0.  They replace
+the quadratic relations and the relations of `genrel`, which then only
+supplies the generators `genrel.gens`, and `q` is not used.  The words have
+to be positive.  The enumeration closes only if the relators determine the
+action, typically through a relation for each generator whose leading
+coefficient is a unit (for instance ``e^2 = \\delta e``, or ``T^2 = 0``).
 
 Further relations of the module go in `modrels`, in the same form: each
-relator ``m = \\sum c\\, T_w`` acts as 0 on ``x_1`` only, so the module is the
-quotient by the right ideal they generate together with the ``T_t - h_t``,
+relator ``m = \\sum c\\, T_w`` acts as 0 on ``x_1`` only, so the module is
+the quotient by the right ideal they generate together with the
+``T_t - h_t``,
 ``t \\in J``.  (`x_1.t = h_t x_1` is the relator `[(1, [t]), (-h_t, [])]`.)
 
 # Examples
@@ -240,7 +246,8 @@ julia> using OrbitAl.vecenum
 julia> d = 2//1;
 
 julia> rels = [[(1//1, [1, 1]), (-d, [1])], [(1//1, [2, 2]), (-d, [2])],
-               [(1//1, [1, 2, 1]), (-1//1, [1])], [(1//1, [2, 1, 2]), (-1//1, [2])]];
+               [(1//1, [1, 2, 1]), (-1//1, [1])],
+               [(1//1, [2, 1, 2]), (-1//1, [2])]];
 
 julia> V = vector_enum((gens = [1, 2],), d, [1], [0//1]; relators = rels);
 
@@ -266,7 +273,8 @@ julia> using OrbitAl.vecenum
 julia> d = 2//1;
 
 julia> rels = [[(1//1, [1, 1]), (-d, [1])], [(1//1, [2, 2]), (-d, [2])],
-               [(1//1, [1, 2, 1]), (-1//1, [1])], [(1//1, [2, 1, 2]), (-1//1, [2])]];
+               [(1//1, [1, 2, 1]), (-1//1, [1])],
+               [(1//1, [2, 1, 2]), (-1//1, [2])]];
 
 julia> V = vector_enum((gens = [1, 2],), d, [1], [0//1]; relators = rels,
                        modrels = [[(1//1, [2, 1]), (-1//1, [2])]]);
@@ -281,17 +289,22 @@ julia> matrices(V)
  [0;;]
 ```
 """
-function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[], relators = nothing, modrels = [])
+function vector_enum(genrel, q, J, Jcoef;
+                     defs = Vector{Int}[], relators = nothing, modrels = [])
     n = length(genrel.gens)
     words = isnothing(relators) ? collect(Iterators.flatten(genrel.rels)) :
                                   [w for rel in relators for (_, w) in rel]
     append!(words, [w for rel in modrels for (_, w) in rel])
-    all(s -> 1 <= s <= n, Iterators.flatten(words)) && all(t -> 1 <= t <= n, J) ||
-        throw(ArgumentError("vector_enum needs relations in positive words in the generators 1:$n"))
+    all(s -> 1 <= s <= n, Iterators.flatten(words)) &&
+        all(t -> 1 <= t <= n, J) ||
+        throw(ArgumentError("vector_enum needs relations in positive " *
+                            "words in the generators 1:$n"))
     c = isempty(Jcoef) ? one(q) : one(first(Jcoef))
-    c isa Integer && throw(ArgumentError("the coefficients must lie in a field, such as Rational{Int}, not $(typeof(c))"))
+    c isa Integer && throw(ArgumentError("the coefficients must lie in a " *
+        "field, such as Rational{Int}, not $(typeof(c))"))
     conv(rel) = [(a * c, collect(Int, w)) for (a, w) in rel]
-    rels = isnothing(relators) ? heckeRelators(genrel, q, c) : map(conv, relators)
+    rels = isnothing(relators) ? heckeRelators(genrel, q, c) :
+                                 map(conv, relators)
     T = VectorTable(c, rels, n, map(conv, modrels))
     x = newcoset!(T, Int[])
     for (t, h) in zip(J, Jcoef)
@@ -299,9 +312,10 @@ function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[], relators = nothi
     end
     while true
         close!(T)
-        open = [(x, s) for x in active_cosets(T) for s in 1:T.ngens if isnothing(T.next[x][s])]
+        open = [(x, s) for x in active_cosets(T) for s in 1:T.ngens
+                if isnothing(T.next[x][s])]
         isempty(open) && break
-        for w in defs                          # a prescribed definition, if possible
+        for w in defs              # a prescribed definition, if possible
             k = findfirst(==(w[1:end-1]), T.words)
             if !isnothing(k) && (k, w[end]) in open
                 open = [(k, w[end])]; break
@@ -310,7 +324,8 @@ function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[], relators = nothi
         (x, s) = first(open)
         T.next[x][s] = basis(T, newcoset!(T, [T.words[x]; s]))
     end
-    isempty(T.pending) || @warn "$(length(T.pending)) relations without a unit coefficient left"
+    left = length(T.pending)
+    left == 0 || @warn "$left relations without a unit coefficient left"
     return T
 end
 
@@ -326,7 +341,8 @@ function matrices(T::VectorTable)
     idx = Dict(x => k for (k, x) in enumerate(acti))
     mats = [fill(zero(T.one), length(acti), length(acti)) for _ in 1:T.ngens]
     for (k, x) in enumerate(acti), s in 1:T.ngens
-        isnothing(T.next[x][s]) && throw(ArgumentError("the table is not complete: x$x.$s is unknown"))
+        isnothing(T.next[x][s]) && throw(ArgumentError(
+            "the table is not complete: x$x.$s is unknown"))
         v = find(T.parent, T.next[x][s])
         for (j, h) in zip(v.poss, v.vals)
             mats[s][k, idx[j]] = h
@@ -338,16 +354,20 @@ end
 function Base.show(io::IO, ::MIME"text/plain", T::VectorTable)
     acti = active_cosets(T)
     num = Dict(x => k for (k, x) in enumerate(acti))
-    println(io, "VectorTable: ", length(acti), " active of ", length(T.next), " cosets")
-    cf(h) = isone(h) ? "" : "(" * sprint(show, h; context = :typeinfo => typeof(h)) * ")"
+    println(io, "VectorTable: ", length(acti), " active of ",
+            length(T.next), " cosets")
+    cf(h) = isone(h) ? "" :
+        "(" * sprint(show, h; context = :typeinfo => typeof(h)) * ")"
     function vstr(v)
         isnothing(v) && return "?"
         v = find(T.parent, v)
         iszero(v) && return "0"
-        join([cf(h) * "x" * string(num[j]) for (j, h) in zip(v.poss, v.vals)], " + ")
+        join([cf(h) * "x" * string(num[j])
+              for (j, h) in zip(v.poss, v.vals)], " + ")
     end
     for x in acti[1:min(end, 8)]
-        println(io, "x", num[x], isempty(T.words[x]) ? "" : " = x1." * join(T.words[x], "."))
+        println(io, "x", num[x], isempty(T.words[x]) ? "" :
+                " = x1." * join(T.words[x], "."))
         for s in 1:T.ngens
             println(io, "    .", s, " = ", vstr(T.next[x][s]))
         end

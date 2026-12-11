@@ -6,8 +6,9 @@
 #C  Character tables of permutation groups, by the Dixon-Schneider method.
 ##
 ##  The characters are the common eigenvectors of the class matrices mod a
-##  prime p = 1 mod the exponent, found by splitting the space piece by piece,
-##  then lifted to cyclotomics.  The method is described on docs/src/chartab.md.
+##  prime p = 1 mod the exponent, found by splitting the space piece by
+##  piece, then lifted to cyclotomics.  The method is described on
+##  docs/src/chartab.md.
 ##
 ##  References: J. D. Dixon, High speed computation of group characters,
 ##  Numer. Math. 10 (1967) 446-450.
@@ -38,8 +39,9 @@ row for each character, sorted by degree.  The labels `classnames` and
 `charnames` are used for printing; by default, the classes are named as in
 GAP, by the element order and a letter, and the characters `X.1`, `X.2`, ….
 The class lengths are `Int`s, or `BigInt`s for a group too large for them
-(as the tables of [`charTableSymmetric`](@ref OrbitAl.charsym.charTableSymmetric)
-for ``n > 20``).
+(as the tables of
+[`charTableSymmetric`](@ref OrbitAl.charsym.charTableSymmetric) for
+``n > 20``).
 """
 struct CharTable{L <: Integer}
     group
@@ -51,9 +53,10 @@ struct CharTable{L <: Integer}
     charnames::Vector{String}
 end
 
-##  by default, the classes are named as in GAP, and the characters X.1, X.2, ...
+##  by default, the classes are named as in GAP, the characters X.1, X.2, ...
 CharTable(group, reps, lens, ords, irrs) =
-    CharTable(group, reps, lens, ords, irrs, gapClassNames(ords), ["X.$i" for i in axes(irrs, 1)])
+    CharTable(group, reps, lens, ords, irrs, gapClassNames(ords),
+              ["X.$i" for i in axes(irrs, 1)])
 
 """
     charTable(G)
@@ -80,7 +83,8 @@ Galois class is lifted to cyclotomics; the others are its orbit under
 ```jldoctest
 julia> using OrbitAl, OrbitAl.chartab
 
-julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[]));
+julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
+                  Perm(5, Vector{Int}[]));
 
 julia> charTable(A5)
      1a  3a  5a  5b  2a
@@ -108,7 +112,7 @@ function charTable(G)
     p = first(q for q in e+1:e:typemax(Int) if isprime(q) && q^2 > 4n)
 
     # split the space into lines: a piece is a basis B (columns) in column
-    # echelon form, its pivot rows P, and the next class js[i] to split it by;
+    # echelon form, its pivot rows P, and the next class js[i] to split it;
     # M_j acts on it by the matrix M_j[P, :] B
     js = sort(2:r, by = j -> lens[j])
     spaces = Matrix{Int}[]
@@ -126,7 +130,8 @@ function charTable(G)
         end
     end
 
-    pw = [[class[reps[k]^l] for l in 0:ords[k]-1] for k in 1:r]   # power maps
+    # the power maps
+    pw = [[class[reps[k]^l] for l in 0:ords[k]-1] for k in 1:r]
     g = primitiveRoot(p)
     chis = Vector{Int}[]
     for B in spaces
@@ -173,20 +178,23 @@ function classRows(j, ls, cls, class, reps)
     return m
 end
 
-##  the value chi(z) for z of order m with power map pw (z^l in class pw[l+1])
-##  from the multiplicities mod p of its eigenvalues E(m)^a, E(m) = g^((p-1)/m)
+##  the value chi(z) for z of order m with power map pw (z^l in class
+##  pw[l+1]) from the multiplicities mod p of its eigenvalues E(m)^a,
+##  E(m) = g^((p-1)/m)
 function lift(chi, pw, m, g, p)
     z = powermod(g, (p - 1) ÷ m, p)
     zs = [powermod(z, k, p) for k in 0:m-1]          # zs[k+1] = z^k
     im = invmod(m, p)
-    mult = [mod(im * sum(chi[pw[l+1]] * zs[mod(-a * l, m) + 1] for l in 0:m-1), p)
+    mult = [mod(im * sum(chi[pw[l+1]] * zs[mod(-a * l, m) + 1]
+                         for l in 0:m-1), p)
             for a in 0:m-1]
     return sum(mult[a+1] * E(m)^a for a in 0:m-1)
 end
 
 ##  the image mod p of a cyclotomic, with E(c) = g^((p-1)/c)
 modp(x::Cyc, g, p) =
-    mod(sum(c * powermod(g, (p - 1) ÷ conductor(x) * e, p) for (e, c) in zip(x.exps, x.cofs); init = 0), p)
+    mod(sum(c * powermod(g, (p - 1) ÷ conductor(x) * e, p)
+            for (e, c) in zip(x.exps, x.cofs); init = 0), p)
 
 """
     galoisClasses(t::CharTable)
@@ -201,7 +209,8 @@ one character per class and gets the others as its Galois orbit.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.chartab
 
-julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[]));
+julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
+                  Perm(5, Vector{Int}[]));
 
 julia> galoisClasses(charTable(A5))
 4-element Vector{Vector{Int64}}:
@@ -230,7 +239,8 @@ many rational classes as Galois classes of characters (see
 ```jldoctest
 julia> using OrbitAl, OrbitAl.chartab
 
-julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[]));
+julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
+                  Perm(5, Vector{Int}[]));
 
 julia> rationalClasses(charTable(A5))
 4-element Vector{Vector{Int64}}:
@@ -265,7 +275,8 @@ end
 function eigenspaces(A, p)
     d = size(A, 1)
     c = charpoly_mod(A, p)
-    return [nullspace_mod(A - λ * I(d), p) for λ in 0:p-1 if iszero(evalpoly_mod(c, λ, p))]
+    return [nullspace_mod(A - λ * I(d), p)
+            for λ in 0:p-1 if iszero(evalpoly_mod(c, λ, p))]
 end
 
 ##  the same column space as B, in reduced column echelon form mod p, and
@@ -290,7 +301,8 @@ function rref_mod!(A, p)
         A[[row, i], :] = A[[i, row], :]
         A[row, :] = mod.(A[row, :] * invmod(A[row, j], p), p)
         for k in 1:r
-            k == row || iszero(A[k, j]) || (A[k, :] = mod.(A[k, :] - A[k, j] * A[row, :], p))
+            k == row || iszero(A[k, j]) ||
+                (A[k, :] = mod.(A[k, :] - A[k, j] * A[row, :], p))
         end
         push!(piv, j)
         row += 1
@@ -317,7 +329,8 @@ end
 ##  the characteristic polynomial det(x - A) of a square matrix A mod p, as
 ##  its coefficients, constant term first: reduce A to upper Hessenberg form
 ##  H by similarity, then expand det(x - H) along the last column,
-##      P_k = (x - H[k, k]) P_{k-1} - sum_{i<k} H[i, k] H[i+1, i] ... H[k, k-1] P_{i-1}
+##      P_k = (x - H[k, k]) P_{k-1}
+##            - sum_{i<k} H[i, k] H[i+1, i] ... H[k, k-1] P_{i-1}
 function charpoly_mod(A, p)
     H = mod.(A, p)
     n = size(H, 1)
@@ -339,7 +352,7 @@ function charpoly_mod(A, p)
     end
     P = [[1]]
     for k in 1:n
-        q = vcat(0, P[k]) - H[k, k] * vcat(P[k], 0)    # (x - H[k, k]) P_{k-1}
+        q = vcat(0, P[k]) - H[k, k] * vcat(P[k], 0)   # (x - H[k,k]) P_{k-1}
         t = 1
         for i in k-1:-1:1
             t = mod(t * H[i+1, i], p)
@@ -350,7 +363,8 @@ function charpoly_mod(A, p)
     return P[end]
 end
 
-##  the value of the polynomial with coefficients c (constant first) at x mod p
+##  the value at x mod p of the polynomial with coefficients c (constant
+##  first)
 evalpoly_mod(c, x, p) = foldr((a, s) -> mod(s * x + a, p), c; init = 0)
 
 I(r) = [i == j ? 1 : 0 for i in 1:r, j in 1:r]
@@ -368,7 +382,7 @@ end
 ##  GAP's class names: the element order, and letters numbering the classes
 ##  of that order
 function gapClassNames(ords)
-    seen = Dict{Int,Int}()           # the number of classes of order m so far
+    seen = Dict{Int,Int}()       # the number of classes of order m so far
     names = String[]
     for m in ords
         seen[m] = get(seen, m, 0) + 1
@@ -402,7 +416,8 @@ end
 function show(io::IO, t::CharTable)
     r = size(t.irrs, 1)
     irrs = Tuple{Cyc{Int}, Cyc{Int}, Union{Cyc{Int}, Nothing}}[]
-    vals = permutedims(hcat(t.classnames, [[irrString!(irrs, x) for x in t.irrs[i, :]] for i in 1:r]...))
+    rows = [[irrString!(irrs, x) for x in t.irrs[i, :]] for i in 1:r]
+    vals = permutedims(hcat(t.classnames, rows...))
     labs = ["", t.charnames...]
     wl = maximum(length, labs)
     wd = [maximum(length, vals[:, k]) for k in axes(vals, 2)]

@@ -3,8 +3,8 @@
 #A  enumerator.jl                                                     OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  A simple coset enumerator: orbit algorithm + Union-Find + relation variants,
-#C  and the Reidemeister-Schreier method.
+#C  A simple coset enumerator: orbit algorithm + Union-Find + relation
+#C  variants, and the Reidemeister-Schreier method.
 ##
 module enumerator
 
@@ -27,7 +27,8 @@ export schreier_edges, rewrite, reidemeister_schreier
 letter(genrel, s::Int) = s < 0 ? genrel.invr[-s] : s
 
 ##  the relators l r^-1 of the relations l = r, in generator numbers
-relators(genrel) = [Int[letter(genrel, s) for s in [l; -reverse(r)]] for (l, r) in genrel.rels]
+relators(genrel) = [Int[letter(genrel, s) for s in [l; -reverse(r)]]
+                    for (l, r) in genrel.rels]
 
 """
     variantsRelations(genrel)
@@ -47,7 +48,7 @@ pairs, which is harmless, but wasteful.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.presentations, OrbitAl.enumerator
 
-julia> variantsRelations(presentations.A2)       # s1 s2 s1 = s2 s1 s2, involutions
+julia> variantsRelations(presentations.A2)   # s1 s2 s1 = s2 s1 s2
 2-element Vector{Vector{Vector{Int64}}}:
  [[2, 1, 2, 1, 2]]
  [[1, 2, 1, 2, 1]]
@@ -63,7 +64,7 @@ function variantsRelations(genrel)
             push!(variants[invr[s]], vu)                 #  s^-1 = v u
         end
     end
-    # by length, and canonically among equal lengths (not in the order of the Set)
+    # by length, and canonically among equal lengths (not in Set order)
     return [sort(collect(v), by = w -> (length(w), w)) for v in variants]
 end
 
@@ -76,12 +77,13 @@ end
 
 A coset table under construction.  Cosets are numbered `1, 2, 3, ...`;
 `next[x][s]` is the image of coset `x` under generator `s` (`0` if not yet
-known), `parent` is a Union-Find forest on the cosets (`parent[x] == x` if `x`
-is active), `queue` holds the pending coincidences, and `words[x]` is the word that defined coset `x`.
+known), `parent` is a Union-Find forest on the cosets (`parent[x] == x` if
+`x` is active), `queue` holds the pending coincidences, and `words[x]` is the
+word that defined coset `x`.
 """
 mutable struct CosetTable
     next::Vector{Vector{Int}}             # next[x][s], 0 = not yet known
-    parent::Vector{Int}                   # the Union-Find forest on the cosets
+    parent::Vector{Int}                   # Union-Find forest on the cosets
     queue::Vector{Tuple{Int,Int}}         # the pending coincidences
     words::Vector{Vector{Int}}            # the word that defined each coset
     invr::Vector{Int}                     # invr[s] is the inverse of s
@@ -89,7 +91,8 @@ mutable struct CosetTable
     active::Int                           # the number of active cosets
 end
 
-CosetTable(genrel) = CosetTable([], [], [], [], genrel.invr, variantsRelations(genrel), 0)
+CosetTable(genrel) =
+    CosetTable([], [], [], [], genrel.invr, variantsRelations(genrel), 0)
 
 ##  Union-Find: the active coset that x has been merged into
 find(T::CosetTable, x) = find(T.parent, x)
@@ -107,7 +110,8 @@ is_active(T::CosetTable, x) = T.parent[x] == x
 The list of active cosets of `T`.  Once the enumeration is complete, these
 are the cosets of the subgroup, and their number is `T.active`.
 """
-active_cosets(T::CosetTable) = filter(x -> is_active(T, x), eachindex(T.parent))
+active_cosets(T::CosetTable) =
+    filter(x -> is_active(T, x), eachindex(T.parent))
 
 ##  x.s as an active coset, or 0 if not yet known
 image(T::CosetTable, x, s) = (y = T.next[x][s]; y > 0 ? find(T, y) : 0)
@@ -130,9 +134,11 @@ end
 
 function Base.show(io::IO, ::MIME"text/plain", T::CosetTable)
     acti = active_cosets(T)
-    println(io, "CosetTable: ", length(acti), " active of ", length(T.parent), " cosets")
+    println(io, "CosetTable: ", length(acti), " active of ",
+            length(T.parent), " cosets")
     for x in acti[1:min(end, 12)]
-        println(io, lpad(x, 4), ": ", rpad(join(T.words[x]), 10), [image(T, x, s) for s in eachindex(T.invr)])
+        println(io, lpad(x, 4), ": ", rpad(join(T.words[x]), 10),
+                [image(T, x, s) for s in eachindex(T.invr)])
     end
     length(acti) > 12 && print(io, "   ...")
 end
@@ -187,7 +193,7 @@ end
 ##  set x.s = y, and process the resulting coincidences
 function updateEdge!(T::CosetTable, x, s, y)
     link!(T, x, s, y)
-    for (a, b) in T.queue                      # the queue grows while we loop
+    for (a, b) in T.queue                  # the queue grows while we loop
         unite!(T, a, b)
     end
     empty!(T.queue)                            # ready for the next edge
@@ -224,7 +230,9 @@ The subgroup must have finite index: otherwise the enumeration does not stop.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.presentations, OrbitAl.enumerator
 
-julia> T = coset_table(presentations.A2, presentations.A2.sbgp);   # <s2> in S3
+julia> A2 = presentations.A2;
+
+julia> T = coset_table(A2, A2.sbgp);           # <s2> in S3
 
 julia> T.active, length(T.parent)
 (3, 3)
@@ -252,7 +260,8 @@ end
 """
     perms(T::CosetTable)
 
-The permutations of the generators on the active cosets, renumbered `1, ..., n`.
+The permutations of the generators on the active cosets, renumbered
+`1, ..., n`.
 """
 function perms(T::CosetTable)
     acti = active_cosets(T)
@@ -335,7 +344,9 @@ the permutations `perms` of the generators on the cosets.
 ```jldoctest
 julia> using OrbitAl, OrbitAl.presentations, OrbitAl.enumerator
 
-julia> P = reidemeister_schreier(presentations.A2, presentations.A2.sbgp);   # <s2> in S3
+julia> A2 = presentations.A2;
+
+julia> P = reidemeister_schreier(A2, A2.sbgp);   # <s2> in S3
 
 julia> P.index, P.edges
 (3, [(1, 2), (3, 1)])
@@ -343,13 +354,15 @@ julia> P.index, P.edges
 """
 function reidemeister_schreier(genrel, sbgp)
     P = perms(coset_table(genrel, sbgp))
-    tvl = orbit_with_words(P[genrel.gens], 1, onPoints)     # a Schreier transversal
+    # a Schreier transversal
+    tvl = orbit_with_words(P[genrel.gens], 1, onPoints)
     label, edges, rels = schreier_edges(genrel, P, tvl.list)
     for x in tvl.list, w in relators(genrel)
         rel = rewrite(P, label, x, w)
         isempty(rel) || push!(rels, rel)
     end
-    return (index = length(tvl.list), word = Dict(zip(tvl.list, tvl.words)), edges = edges, rels = rels, perms = P)
+    return (index = length(tvl.list), word = Dict(zip(tvl.list, tvl.words)),
+            edges = edges, rels = rels, perms = P)
 end
 
 end # module
