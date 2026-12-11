@@ -101,7 +101,11 @@ function evaluate!(T::VectorTable, terms, constant)
         u = find(T.parent, u)
         for (j, h) in zip(u.poss, u.vals)
             w = T.next[j][s]
-            isnothing(w) ? (unknown[(j, s)] = get(unknown, (j, s), zero(h)) + h) : (v += h * w)
+            if isnothing(w)
+                unknown[(j, s)] = get(unknown, (j, s), zero(h)) + h
+            else
+                v += h * w
+            end
         end
     end
     filter!(p -> !iszero(p.second), unknown)
@@ -120,7 +124,7 @@ end
 ##  or waits for a unit coefficient
 function relation!(T::VectorTable, v)
     i = unite!(T.parent, v, zero(v))
-    i == -1 && begin
+    if i == -1
         push!(T.pending, v)
         return :wait
     end
@@ -180,8 +184,7 @@ function close!(T::VectorTable)
         for v in pending                       # retry, with what is known now
             relation!(T, v) == :relation && (changed = true)
         end
-        ##  a unit that no waiting relation has on its own, but a combination
-        ##  of them does: reduce them against each other and retry once
+        # stuck: reduce the waiting relations against each other, and retry
         if !changed && length(T.pending) > 1 && commutes(T.one) &&
                 echelon!(T.parent, T.pending) > 0
             pending, T.pending = T.pending, empty(T.pending)
@@ -203,7 +206,8 @@ positive words, as ``T_s^{-1}`` is not a letter here: a signed letter `-t`,
 as the coset enumerator allows, is an `ArgumentError`).  The generators `J` act on the
 first coset ``x_1`` as the coefficients `Jcoef`: scalars, such as `q`, or
 elements of the Hecke algebra ``H_J``, such as [`HElt`](@ref
-OrbitAl.hecke.HElt)s, acting from the left.
+OrbitAl.hecke.HElt)s, acting from the left.  Scalar coefficients come from a
+field, such as `Rational{Int}`: integers are an `ArgumentError`.
 
 New cosets are defined in breadth-first order, or along the words `defs`
 first, where possible.  Returns a [`VectorTable`](@ref
@@ -278,14 +282,17 @@ julia> matrices(V)
 ```
 """
 function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[], relators = nothing, modrels = [])
-    words = isnothing(relators) ? Iterators.flatten(genrel.rels) :
-                                  (w for rel in relators for (_, w) in rel)
-    all(s -> s > 0, Iterators.flatten(words)) && all(s -> s > 0, (s for rel in modrels for (_, w) in rel for s in w)) ||
-        throw(ArgumentError("vector_enum needs relations in positive words"))
+    n = length(genrel.gens)
+    words = isnothing(relators) ? collect(Iterators.flatten(genrel.rels)) :
+                                  [w for rel in relators for (_, w) in rel]
+    append!(words, [w for rel in modrels for (_, w) in rel])
+    all(s -> 1 <= s <= n, Iterators.flatten(words)) && all(t -> 1 <= t <= n, J) ||
+        throw(ArgumentError("vector_enum needs relations in positive words in the generators 1:$n"))
     c = isempty(Jcoef) ? one(q) : one(first(Jcoef))
+    c isa Integer && throw(ArgumentError("the coefficients must lie in a field, such as Rational{Int}, not $(typeof(c))"))
     conv(rel) = [(a * c, collect(Int, w)) for (a, w) in rel]
     rels = isnothing(relators) ? heckeRelators(genrel, q, c) : map(conv, relators)
-    T = VectorTable(c, rels, length(genrel.gens), map(conv, modrels))
+    T = VectorTable(c, rels, n, map(conv, modrels))
     x = newcoset!(T, Int[])
     for (t, h) in zip(J, Jcoef)
         T.next[x][t] = h * basis(T, x)

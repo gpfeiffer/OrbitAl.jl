@@ -763,6 +763,11 @@ using OrbitAl.vecenum
 
     # signed letters (G24) are for the coset enumerator only; an incomplete table has no matrices
     @test_throws ArgumentError vector_enum(presentations.G24, q, [1], [q])
+    # integer coefficients (inv(2) is a Float64), and letters beyond the generators
+    @test_throws ArgumentError vector_enum(presentations.A2, 2, Int[], Int[])
+    @test_throws ArgumentError vector_enum(presentations.A2, q, [3], [q])
+    @test_throws ArgumentError vector_enum((gens = [1, 2],), q, Int[], Rational{Int}[];
+                                           relators = [[(1//1, [3])]])
     V = VectorTable(q, OrbitAl.vecenum.heckeRelators(presentations.A2, q, q), 2)
     OrbitAl.vecenum.newcoset!(V, Int[])
     @test_throws ArgumentError matrices(V)
