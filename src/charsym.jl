@@ -511,4 +511,147 @@ B = 2*E(3)
 """
 charTableImprimitive(r::Int, n::Int) = charTableWreathSymmetric(charTableCyclic(r), n)
 
+##  -- G(r, p, n), a normal subgroup of G(r, 1, n) --
+
+##  E(a)^k as CHEVIE writes it at the end of a label: +, -, E3, E3^2, I, -I
+function rootName(a, k)
+    s = string(E(a)^k)
+    s == "1" && return "+"
+    s == "-1" && return "-"
+    return replace(s, "E(4)" => "I", r"E\((\d+)\)" => s"E\1")
+end
+
+"""
+    charTableImprimitive(r, p, n)
+
+The character table of the complex reflection group ``G(r, p, n)``, for `p`
+a divisor of `r`: the matrices of ``G(r, 1, n)`` whose nonzero entries have
+a product that is an ``(r/p)``-th root of unity.  It is a normal subgroup of
+index `p` in ``G(r, 1, n)``, and its table is found from that of
+[`charTableImprimitive(r, n)`](@ref charTableImprimitive) by Clifford
+theory, with the classes, characters and names of CHEVIE's
+`CharTable(ComplexReflectionGroup(r, p, n))` (for ``G(2, 2, n)``, the Weyl
+group of type ``D_n``, too), except for ``n = 2`` with ``p = r`` (the
+dihedral groups) or `p` even, which CHEVIE labels otherwise.
+
+A class ``S = (S_0, …, S_{r-1})`` of ``G(r, 1, n)`` lies in ``G(r, p, n)``
+if ``\\sum_i i |S_i|`` is a multiple of `p`, and splits into `a` classes,
+where `a` is the gcd of `p`, the parts of ``S`` and the `i` with ``S_i``
+nonempty (Hughes): the conjugates of a representative by ``t^k``, for
+``k = 0, …, a-1``, ``t`` the diagonal matrix ``\\mathrm{diag}(E(r), 1, …, 1)``,
+named by the label of ``S`` and ``E(a)^k``.  A character ``χ^α`` restricts to
+the same irreducible as its rotations by ``r/p`` places; if ``α`` is
+``m`` copies of an ``(r/m)``-tuple, it splits into `m` characters ``χ^α_j``,
+named by that tuple and ``E(m)^j``.  The values of ``χ^α_j`` on the class
+``S`` split as ``S_k`` are
+```math
+χ^α_j(S_k) = \\frac{1}{m} \\sum_{l=0}^{m-1} E(m)^{(j+k)l} τ_l,
+```
+where ``τ_0 = χ^α(S)`` and, for ``l > 0`` and ``e = m/\\gcd(l, m)``,
+``τ_l = e^{ℓ(S)} χ^{α'}(S')`` if ``e`` divides `a`, else 0: ``α'`` is the
+first ``r/e`` components of ``α``, a character of ``G(r/e, 1, n/e)``, ``S'``
+the class ``(S_0/e, S_e/e, S_{2e}/e, …)`` of that group, its parts divided
+by ``e``, and ``ℓ(S)`` the number of parts of ``S``.  For the Weyl group
+of type ``D_n``, ``G(2, 2, n)``, this is the formula of Pfeiffer,
+Character tables of Weyl groups in GAP, Theorem 5.1.
+
+The group acts on ``r n`` points as ``G(r, 1, n)`` does.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.charsym
+
+julia> t = charTableImprimitive(3, 3, 3);
+
+julia> print(t.classnames)
+["111..", "1.1.1", ".111.", "..111", "21..", ".1.2", ".2.1", "3..+", "3..E3", "3..E3^2"]
+
+julia> print(t.charnames)
+["1+", "1E3", "1E3^2", ".11.1", ".1.11", "..111", ".1.2", ".2.1", "..21", "..3"]
+
+julia> Int.(t.irrs[1:3, 8:10])      # the split characters on the split classes
+3×3 Matrix{Int64}:
+  2  -1  -1
+ -1  -1   2
+ -1   2  -1
+```
+"""
+function charTableImprimitive(r::Int, p::Int, n::Int)
+    (p >= 1 && r % p == 0 && n >= 1) ||
+        throw(ArgumentError("G(r, p, n) needs p to divide r, and n >= 1"))
+    t1 = charTableImprimitive(r, n)
+    p == 1 && return t1
+    d = r ÷ p
+    tuples = partitionTuples(n, r)
+
+    # the classes (c, a, k): the k-th of the a classes into which the c-th
+    # class of G(r, 1, n) splits, the colour of its i-th component being i-1
+    cols = NTuple{3,Int}[]
+    for (c, S) in enumerate(tuples)
+        sum((i - 1) * length(S[i]) for i in 1:r) % p == 0 || continue
+        a = p
+        for i in 1:r, part in S[i]
+            a = gcd(a, part, i - 1)
+        end
+        append!(cols, (c, a, k) for k in 0:a-1)
+    end
+
+    # the characters (c, m, j): the j-th of the m into which the restriction
+    # of the c-th character splits, c the smallest of its rotations by d
+    rows = NTuple{3,Int}[]
+    for (c, alpha) in enumerate(tuples)
+        rots = [circshift(alpha, -i * d) for i in 1:p]
+        alpha == minimum(rots) || continue
+        m = p ÷ findfirst(==(alpha), rots)
+        append!(rows, (c, m, j) for j in 0:m-1)
+    end
+
+    # the twisted values e^l(S) chi^alpha'(S') of the formula, for each e
+    # dividing p and each split class (c, a) with e | a, as columns of the
+    # table of G(r/e, 1, n/e), and the positions of its characters
+    twisted = Dict{Tuple{Int,Int}, Vector{Cyc{Int}}}()
+    position = Dict{Int, Dict{Vector{Vector{Int}}, Int}}()
+    ms = Set(m for (_, m, _) in rows)
+    for e in 2:p
+        any(m -> m % e == 0, ms) || continue
+        cs = unique(c for (c, a, _) in cols if a % e == 0)
+        isempty(cs) && continue
+        re = r ÷ e
+        classes = [[tuples[c][1 + i * e] .÷ e for i in 0:re-1] for c in cs]
+        X = wreathColumns(charTableCyclic(re).irrs, n ÷ e, classes)
+        for (i, c) in enumerate(cs)
+            twisted[(e, c)] = e^sum(length, tuples[c]) * X[:, i]
+        end
+        position[e] = Dict(beta => i for (i, beta) in enumerate(partitionTuples(n ÷ e, re)))
+    end
+
+    function value((c, m, j), (c1, a, k))
+        x = t1.irrs[c, c1]
+        m == 1 && return x
+        for l in 1:m-1
+            e = m ÷ gcd(l, m)
+            a % e == 0 || continue
+            tau = twisted[(e, c1)][position[e][tuples[c][1:r÷e]]]
+            x += E(m)^((j + k) * l) * tau
+        end
+        return Cyc{Int}(x / m)
+    end
+    irrs = [value(row, col) for row in rows, col in cols]
+
+    # the group, on the points (b-1) r + j + 1 for E(r)^j e_b, as G(r, 1, n)
+    point(b, j) = (b - 1) * r + mod(j, r) + 1
+    diagonal(b, s) = Perm([x in point(b, 0):b*r ? point(b, x - 1 + s) : x for x in 1:r*n])
+    blocks(c) = Perm(r * n, [[point(b, j) for b in c] for j in 0:r-1])
+    t = diagonal(1, 1)
+    gens = [t^p]
+    n >= 2 && append!(gens, [t * diagonal(2, -1), blocks([1, 2]), blocks(collect(1:n))])
+
+    reps = [t1.reps[c]^(t^k) for (c, _, k) in cols]
+    lens = [t1.lens[c] ÷ a for (c, a, _) in cols]
+    ords = [t1.ords[c] for (c, _, _) in cols]
+    cnames = [a == 1 ? t1.classnames[c] : t1.classnames[c] * rootName(a, k) for (c, a, k) in cols]
+    xnames = [m == 1 ? t1.charnames[c] : tupleLabel(tuples[c][1:r÷m]) * rootName(m, j) for (c, m, j) in rows]
+    return CharTable(PermGp(gens, Perm(r * n)), reps, lens, ords, irrs, cnames, xnames)
+end
+
 end # module charsym

@@ -80,7 +80,7 @@ include("hecke.jl")
 include("palg.jl")
 include("linear.jl")
 include("enumerator.jl")
-include("vectorenum.jl")
+include("vecenum.jl")
 
 # data: presentations and perm groups
 include("data/presentations.jl")

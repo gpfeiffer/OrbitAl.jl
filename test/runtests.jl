@@ -703,7 +703,7 @@ using OrbitAl.forests
     @test_throws ArgumentError symmetricPresentation(0)
 end
 
-using OrbitAl.vectorenum
+using OrbitAl.vecenum
 
 @testset "Vector Enumeration" begin
     # every relator acts as 0 on every active coset
@@ -763,9 +763,38 @@ using OrbitAl.vectorenum
 
     # signed letters (G24) are for the coset enumerator only; an incomplete table has no matrices
     @test_throws ArgumentError vector_enum(presentations.G24, q, [1], [q])
-    V = VectorTable(q, OrbitAl.vectorenum.relators(presentations.A2, q, q), 2)
-    OrbitAl.vectorenum.newcoset!(V, Int[])
+    V = VectorTable(q, OrbitAl.vecenum.heckeRelators(presentations.A2, q, q), 2)
+    OrbitAl.vecenum.newcoset!(V, Int[])
     @test_throws ArgumentError matrices(V)
+
+    # other algebras, by their relators: Temperley-Lieb TL_n(delta), e_i^2 = delta e_i,
+    # e_i e_j e_i = e_i for |i - j| = 1, e_i e_j = e_j e_i otherwise
+    function tl(n, d)
+        rels = [[(1//1, [i, i]), (-d, [i])] for i in 1:n-1]
+        for i in 1:n-1, j in 1:n-1
+            abs(i - j) == 1 && push!(rels, [(1//1, [i, j, i]), (-1//1, [i])])
+            abs(i - j) > 1 && i < j && push!(rels, [(1//1, [i, j]), (-1//1, [j, i])])
+        end
+        return rels
+    end
+    for d in (2//1, 1//1, 0//1)
+        rels = tl(3, d)
+        V = vector_enum((gens = [1, 2],), d, [1], [0//1]; relators = rels)
+        @test length(active_cosets(V)) == 3 && holds(V) && isempty(V.pending)
+        E = matrices(V)
+        @test E[1]^2 == d * E[1] && E[1] * E[2] * E[1] == E[1] && E[2] * E[1] * E[2] == E[2]
+        # the regular module: dim TL_3 = Catalan(3) = 5
+        V = vector_enum((gens = [1, 2],), d, Int[], Rational{Int}[]; relators = rels)
+        @test length(active_cosets(V)) == 5 && holds(V)
+    end
+    # TL_4 regular: Catalan(4) = 14; the nil-Coxeter algebra of A_2 (T_s^2 = 0): |W| = 6
+    V = vector_enum((gens = [1, 2, 3],), 2//1, Int[], Rational{Int}[]; relators = tl(4, 2//1))
+    @test length(active_cosets(V)) == 14 && holds(V)
+    nil = [[(1//1, [1, 1])], [(1//1, [2, 2])], [(1//1, [1, 2, 1]), (-1//1, [2, 1, 2])]]
+    V = vector_enum((gens = [1, 2],), 0//1, Int[], Rational{Int}[]; relators = nil)
+    @test length(active_cosets(V)) == 6 && holds(V)
+    @test_throws ArgumentError vector_enum((gens = [1, 2],), 0//1, Int[], Rational{Int}[];
+                                           relators = [[(1//1, [1, -2])]])
 end
 
 using OrbitAl.modn
@@ -1103,7 +1132,7 @@ end
 end
 
 @testset "Wreath Products" begin
-    using OrbitAl.charsym, OrbitAl.syt, OrbitAl.cyclotomics
+    using OrbitAl.charsym, OrbitAl.syt, OrbitAl.cyclotomics, OrbitAl.chartab
     import OrbitAl.permgroup: elementClasses
     # the number of r-tuples of partitions of n
     npt(n, r) = r == 1 ? length(partitions(n)) : sum(npt(n - k, r - 1) * length(partitions(k)) for k in 0:n)
@@ -1143,6 +1172,31 @@ end
            [1, -1, 1, 1, -1, 1, 1, -1, 1], [4, 0, -2, 0, 0, 1, 2, 0, -1], [1, 1, 1, 1, 1, 1, 1, 1, 1]]
     @test Set([Int.(t.irrs[i, :]) for i in 1:9]) == Set(gap)
     @test t.lens == [1, 6, 4, 9, 12, 4, 6, 18, 12] && t.ords == [1, 2, 3, 2, 6, 3, 2, 4, 6]
+
+    # G(r, p, n): against the Dixon-Schneider table of the group, classes
+    # matched by the representatives; G(8, 8, 4) has characters split in 4
+    for (r, p, n) in [(2, 2, 4), (3, 3, 3), (4, 2, 3), (4, 4, 4), (8, 8, 4), (4, 2, 1), (5, 5, 2)]
+        t = charTableImprimitive(r, p, n)
+        @test size(t.group) == r^n * factorial(n) ÷ p && order.(t.reps) == t.ords
+        ct = charTable(t.group)
+        cls, class = elementClasses(t.group)
+        pos = Dict(class[z] => j for (j, z) in enumerate(ct.reps))
+        perm = [pos[class[z]] for z in t.reps]
+        @test sort(perm) == eachindex(ct.reps) && t.lens == ct.lens[perm]
+        @test Set(eachrow(t.irrs)) == Set(eachrow(ct.irrs[:, perm]))
+    end
+    @test charTableImprimitive(4, 1, 3).irrs == charTableImprimitive(4, 3).irrs
+    @test_throws ArgumentError charTableImprimitive(4, 3, 2)
+    # CHEVIE's CharTable(ComplexReflectionGroup(4, 4, 4)), with names
+    t = charTableImprimitive(4, 4, 4)
+    @test t.charnames[1:7] == ["1+", "1I", "1-", "1-I", ".11.1.1", ".11+", ".11-"]
+    @test t.classnames[end-3:end] == ["4...+", "4...I", "4...-", "4...-I"]
+    @test t.irrs[1, end-3:end] == [2, 0, -2, 0] && t.irrs[2, end-3:end] == [0, -2, 0, 2]
+    @test t.irrs[6, end-3:end] == [-1, 1, -1, 1]
+    # G(2, 2, n) is CHEVIE's type D_n, with the same names
+    t = charTableImprimitive(2, 2, 4)
+    @test t.classnames == ["1111.", "11.11", ".1111", "211.", "1.21", "2.11", "22.+", "22.-", ".22", "31.", ".31", "4.+", "4.-"]
+    @test t.charnames == ["11+", "11-", "1.111", ".1111", "11.2", "1.21", ".211", "2+", "2-", ".22", "1.3", ".31", ".4"]
 end
 
 @testset "Character Tables from Characters" begin

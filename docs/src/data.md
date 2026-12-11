@@ -10,7 +10,7 @@
 ## Presentations
 
 `OrbitAl.presentations` holds presentations for coset enumeration
-(`OrbitAl.enumerator`) and vector enumeration (`OrbitAl.vectorenum`).  Each is
+(`OrbitAl.enumerator`) and vector enumeration (`OrbitAl.vecenum`).  Each is
 a named tuple with the generators `gens`, their inverses `invr` (a generator
 `s` with `invr[s] == s` is an involution), the relations `rels` as pairs of
 words (a letter `-t` stands for `invr[t]`), and words `sbgp` that generate

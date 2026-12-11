@@ -25,7 +25,7 @@ A Julia package for working with permutations and orbits in a simple and composa
 - **Linear algebra** (`linear`, `sparsevec`, `modn`) — spinning (the linear orbit algorithm) and the MeatAxe with Norton's irreducibility test; sparse vectors `SparseVec`; the residues `Zn{n}` modulo `n`, a field if `n` is prime.
 - **Coset enumeration** (`enumerator`) — a Todd-Coxeter coset enumerator, `coset_table`, from the orbit algorithm, Union-Find and relation variants, and the Reidemeister-Schreier method for presentations of subgroups.
 - **Cosets** (`coset`) — `Coset` and `cosets`: the right cosets of a subgroup, as an orbit.
-- **Vector enumeration** (`vectorenum`) — a vector enumerator after Linton for modules of Hecke algebras induced from parabolic subalgebras.
+- **Vector enumeration** (`vecenum`) — a vector enumerator after Linton for modules of Hecke algebras induced from parabolic subalgebras.
 - **Combinatorics** (`syt`, `bfsdfs`) — partitions and partition tuples, compositions and subsets, standard Young tableaux; BFS and DFS on trees.
 - **Example groups** (`permgroups`, `presentations`) — the Mathieu groups, the Rubik's cube group and a few group presentations.
 - **Visualization** — graphs of orbits: `plot_edges` by GraphPlot (with `Graphs` and `GraphPlot` loaded), or a web page with a D3.js force-directed graph (with `JSON` loaded).
@@ -97,7 +97,7 @@ T = coset_table(presentations.G12, presentations.G12.sbgp)
 T.active                     # 24 cosets
 sizeOfGroup(PermGp(T))       # 48: the order of the group acting on them
 
-using OrbitAl.vectorenum, OrbitAl.coxeter, OrbitAl.hecke
+using OrbitAl.vecenum, OrbitAl.coxeter, OrbitAl.hecke
 
 q = 2//1
 H = HeckeAlg(CoxeterGp(cartanMat("A", 2)), q)          # H_J, for J = {1, 2}

@@ -1,12 +1,12 @@
 #############################################################################
 ##
-#A  vectorenum.jl                                                     OrbitAl
+#A  vecenum.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
 #C  A vector enumerator for Hecke algebras: the coset enumerator, with
 #C  cosets as basis vectors and linear Union-Find for the coincidences.
 ##
-module vectorenum
+module vecenum
 
 using ..sparsevec
 import ..unionfind: find, unite!, isunit, commutes, echelon!
@@ -67,7 +67,7 @@ end
 
 ##  the quadratic relators T_s^2 - (q-1) T_s - q, and l - r for the relations
 ##  l = r of the presentation, as lists of pairs (coefficient, word)
-function relators(genrel, q, c)
+function heckeRelators(genrel, q, c)
     rels = [[(c, [s, s]), (-(q - 1) * c, [s]), (-q * c, Int[])] for s in genrel.gens]
     append!(rels, [[(c, l), (-c, r)] for (l, r) in genrel.rels])
 end
@@ -198,15 +198,56 @@ OrbitAl.hecke.HElt)s, acting from the left.
 
 New cosets are defined in breadth-first order, or along the words `defs`
 first, where possible.  Returns a [`VectorTable`](@ref
-OrbitAl.vectorenum.VectorTable).  A relation without a unit coefficient
+OrbitAl.vecenum.VectorTable).  A relation without a unit coefficient
 waits; if any are left at the end, the active cosets span the module but need
 not be a basis.
+
+For an algebra that is not a Hecke algebra, pass its relations as
+`relators`: a list of relators, each a list of pairs `(coefficient, word)`
+standing for the element ``\\sum c\\, T_w``, which acts as 0.  They replace the
+quadratic relations and the relations of `genrel`, which then only supplies
+the generators `genrel.gens`, and `q` is not used.  The words have to be
+positive.  The enumeration closes only if the relators determine the action,
+typically through a relation for each generator whose leading coefficient is a
+unit (for instance ``e^2 = \\delta e``, or ``T^2 = 0``).
+
+# Examples
+
+The Temperley-Lieb algebra ``TL_3(\\delta)``, ``\\delta = 2``, on its cyclic
+module with ``x_1 e_1 = 0``, of dimension ``5 - 2 = 3``:
+
+```jldoctest
+julia> using OrbitAl.vecenum
+
+julia> d = 2//1;
+
+julia> rels = [[(1//1, [1, 1]), (-d, [1])], [(1//1, [2, 2]), (-d, [2])],
+               [(1//1, [1, 2, 1]), (-1//1, [1])], [(1//1, [2, 1, 2]), (-1//1, [2])]];
+
+julia> V = vector_enum((gens = [1, 2],), d, [1], [0//1]; relators = rels);
+
+julia> V.words
+3-element Vector{Vector{Int64}}:
+ []
+ [2]
+ [2, 1]
+
+julia> matrices(V)[1]
+3×3 Matrix{Rational{Int64}}:
+ 0  0  0
+ 0  0  1
+ 0  0  2
+```
 """
-function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[])
-    all(s -> s > 0, Iterators.flatten(Iterators.flatten(genrel.rels))) ||
+function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[], relators = nothing)
+    words = isnothing(relators) ? Iterators.flatten(genrel.rels) :
+                                  (w for rel in relators for (_, w) in rel)
+    all(s -> s > 0, Iterators.flatten(words)) ||
         throw(ArgumentError("vector_enum needs relations in positive words"))
     c = isempty(Jcoef) ? one(q) : one(first(Jcoef))
-    T = VectorTable(c, relators(genrel, q, c), length(genrel.gens))
+    rels = isnothing(relators) ? heckeRelators(genrel, q, c) :
+                                 [[(a * c, collect(Int, w)) for (a, w) in rel] for rel in relators]
+    T = VectorTable(c, rels, length(genrel.gens))
     x = newcoset!(T, Int[])
     for (t, h) in zip(J, Jcoef)
         T.next[x][t] = h * basis(T, x)

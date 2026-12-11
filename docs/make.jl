@@ -16,12 +16,12 @@ using OrbitAl.hecke
 using OrbitAl.palg
 using OrbitAl.linear
 using OrbitAl.enumerator
-using OrbitAl.vectorenum
+using OrbitAl.vecenum
 
 makedocs(
     sitename = "OrbitAl.jl",
     modules = [OrbitAl, OrbitAl.coxeter, OrbitAl.simsgroup, OrbitAl.syt, OrbitAl.coset, OrbitAl.involution,
-               OrbitAl.modn, OrbitAl.cyclotomics, OrbitAl.chartab, OrbitAl.charsym, OrbitAl.charweyl, OrbitAl.sparsevec, OrbitAl.unionfind, OrbitAl.hecke, OrbitAl.streets, OrbitAl.forests, OrbitAl.palg, OrbitAl.linear, OrbitAl.enumerator, OrbitAl.vectorenum],
+               OrbitAl.modn, OrbitAl.cyclotomics, OrbitAl.chartab, OrbitAl.charsym, OrbitAl.charweyl, OrbitAl.sparsevec, OrbitAl.unionfind, OrbitAl.hecke, OrbitAl.streets, OrbitAl.forests, OrbitAl.palg, OrbitAl.linear, OrbitAl.enumerator, OrbitAl.vecenum],
     checkdocs = :none,
     doctest = true,
     format = Documenter.HTML(),
@@ -52,7 +52,7 @@ makedocs(
             "Prefix Algebras" => "palg.md",
             "Linear Orbit Algorithms" => "linear.md",
             "Coset Enumeration" => "enumerator.md",
-            "Vector Enumeration" => "vectorenum.md",
+            "Vector Enumeration" => "vecenum.md",
             "Example Groups" => "data.md",
         ],
     ],

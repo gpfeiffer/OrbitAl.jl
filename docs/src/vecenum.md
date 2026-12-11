@@ -1,7 +1,7 @@
 # Vector Enumeration
 
 !!! note
-    This is an on-demand module. Load it with `using OrbitAl.vectorenum`.
+    This is an on-demand module. Load it with `using OrbitAl.vecenum`.
 
 A vector enumerator, after Linton, for modules of Hecke algebras given by a
 presentation: the [coset enumerator](@ref Coset-Enumeration), with cosets as
@@ -31,7 +31,7 @@ groups, this defines exactly ``|W : W_J|`` cosets (Deodhar), without
 coincidences.
 
 ```jldoctest
-julia> using OrbitAl, OrbitAl.presentations, OrbitAl.vectorenum
+julia> using OrbitAl, OrbitAl.presentations, OrbitAl.vecenum
 
 julia> q = 2//1;
 
@@ -83,10 +83,10 @@ x4 = x1.3.2.1
 ## Enumerate
 
 ```@docs
-OrbitAl.vectorenum.vector_enum
-OrbitAl.vectorenum.VectorTable
-OrbitAl.vectorenum.knownact
-OrbitAl.vectorenum.matrices
-OrbitAl.vectorenum.is_active(::OrbitAl.vectorenum.VectorTable, ::Any)
-OrbitAl.vectorenum.active_cosets(::OrbitAl.vectorenum.VectorTable)
+OrbitAl.vecenum.vector_enum
+OrbitAl.vecenum.VectorTable
+OrbitAl.vecenum.knownact
+OrbitAl.vecenum.matrices
+OrbitAl.vecenum.is_active(::OrbitAl.vecenum.VectorTable, ::Any)
+OrbitAl.vecenum.active_cosets(::OrbitAl.vecenum.VectorTable)
 ```

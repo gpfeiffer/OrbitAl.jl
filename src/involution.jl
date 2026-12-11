@@ -8,7 +8,7 @@
 module involution
 
 using ..orbits
-import ..coxeter: reflections, bruhatRightMeet
+import ..coxeter: reflections, coxeterWord, permCoxeterWord, longestElt
 
 export onInvolutions, involutions, onInvolutionClasses, involutionClasses
 export longestInvolutionPrefix
@@ -150,17 +150,27 @@ The unique longest involution ``u`` with ``u \\leq_R w`` (Gaetz and Gao,
 Corollary 1.2, a conjecture of Hart and Rowley).  It lies above every
 involution prefix of `w` in the Bruhat order.
 
-Iterates the single map ``a \\mapsto \\mathrm{br}(a^{-1}, w)``, the
-Bruhat-greatest prefix of `w` below ``a^{-1}`` (by `bruhatRightMeet` in
-`OrbitAl.coxeter`), from ``a = w``: the sequence decreases in the Bruhat
-order, its fixed points are the involution prefixes of `w`, and the first
-involution in it is ``u``.  This is the alternation of
-``\\mathrm{lr}(w^{-1}, w)`` with every other term inverted.  No elements of
-`W` are listed, so this works in `E_8`.
+Uses the left 0-Hecke action ``s \\rhd u = \\min(u, su)`` as a network of
+comparators, one for each letter of a reduced word, applied to `w` from right
+to left; a letter *fires* if it is a left descent of the current element.
+Start with a reduced word for the longest element ``w_0`` (computed once and
+kept in `W.data[:w0word]`).  Apply it to `w`, keep the letters that fire and
+reverse their order; repeat, always on `w`, until every letter fires.  The
+final word is one for ``u``.  The first round turns ``w_0`` into `w`, so no
+reduced word for `w` is needed in advance; its unfired letters cost one
+descent test each.
 
-In ``S_n``, acting from the right, ``\\mathrm{br}(a^{-1}, w)`` is the
-trajectory of the list of `w` through a comparator network for `a`: it maps
-``i`` to the final position of the entry in position ``i``.
+If the letters ``f`` fire in a word for ``a``, then ``a \\rhd w = f w`` with
+``\\ell(fw) = \\ell(w) - \\ell(f)``, so the next word is one for
+``f^{-1} = w\\,(a \\rhd w)^{-1} = \\mathrm{br}(a^{-1}, w)``, the
+Bruhat-greatest prefix of `w` below ``a^{-1}`` (see `bruhatRightMeet` in
+`OrbitAl.coxeter`).  These elements decrease in the Bruhat order, and if all
+letters fire then ``f = a``, so the next element ``a^{-1}`` equals ``a``.  No
+elements of `W` are listed, so this works in `E_8`.
+
+In ``S_n``, acting from the right on lists ``1^u \\cdots n^u``, the letter
+``s_j`` is the comparator that sorts the entries in positions ``j`` and
+``j+1``, and the word for ``w_0`` is a sorting network.
 
 # Examples
 ```jldoctest
@@ -178,11 +188,19 @@ julia> coxeterWord(W, longestInvolutionPrefix(W, w))
 ```
 """
 function longestInvolutionPrefix(W, w)
-    a = w
-    while a != a^-1
-        a = bruhatRightMeet(W, a^-1, w)
+    N = W.data[:N]
+    w0 = get!(() -> coxeterWord(W, longestElt(W, 1:W.data[:rank])), W.data, :w0word)
+    net, fired = Int[], reverse(w0)                # reversed on entry
+    while length(fired) != length(net)
+        net, fired, u = reverse(fired), Int[], w   # net: letters in the order applied
+        for s in net
+            if s^u > N                             # s is a left descent of u: it fires
+                u = W.gens[s] * u
+                push!(fired, s)
+            end
+        end
     end
-    return a
+    return permCoxeterWord(W, net)                 # an involution: the order does not matter
 end
 
 end # module
