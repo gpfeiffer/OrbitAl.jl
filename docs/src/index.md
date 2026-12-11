@@ -23,7 +23,7 @@ Load explicitly, e.g. `using OrbitAl.syt`:
 - [Modular Arithmetic](modn.md) — `using OrbitAl.modn`
 - [Cyclotomic Numbers](cyclotomics.md) — `using OrbitAl.cyclotomics`
 - [Character Tables](chartab.md) — `using OrbitAl.chartab`
-- [Symmetric Groups and Wreath Products](charsym.md) — `using OrbitAl.charsym`
+- [Symmetric Groups, Wreath Products, G(r, p, n)](charsym.md) — `using OrbitAl.charsym`
 - [Tables from Characters](charweyl.md) — `using OrbitAl.charweyl`
 - [Sparse Vectors](sparsevec.md) — `using OrbitAl.sparsevec`
 - [Union-Find](unionfind.md) — `using OrbitAl.unionfind`
@@ -64,7 +64,7 @@ Pkg.add(url="https://github.com/gpfeiffer/OrbitAl.jl")
 - **Streets and descent algebras** (`streets`) — the street algebra of a finite Coxeter group and a presentation of Solomon's descent algebra as a quiver with relations.
 - **Forests** (`forests`) — the quiver presentation of the descent algebra of the symmetric group after Bishop and Pfeiffer, on compositions, without alleys.
 - **Cyclotomic numbers** (`cyclotomics`) — `Cyc`: exact cyclotomic numbers in the Zumbroich basis, as in GAP, with Galois conjugates, square roots `ER` and the ATLAS irrationalities `EB`, …, `EH`.
-- **Character tables** (`chartab`, `charsym`, `charweyl`) — the character table of a permutation group by the Dixon-Schneider method; the tables of symmetric and alternating groups and of wreath products `G wr S_n` (including `G(r, 1, n)`) by the Murnaghan-Nakayama formula; and tables built from characters alone, by induction, reduction and LLL, as for the Weyl groups of type E.
+- **Character tables** (`chartab`, `charsym`, `charweyl`) — the character table of a permutation group by the Dixon-Schneider method; the tables of symmetric and alternating groups and of wreath products `G wr S_n` (including `G(r, 1, n)`) by the Murnaghan-Nakayama formula, and of `G(r, p, n)` from `G(r, 1, n)` by Clifford theory; and tables built from characters alone, by induction, reduction and LLL, as for the Weyl groups of type E.
 - **Union-Find** (`unionfind`) — for equivalence relations, as a forest, and for linear relations between basis vectors (linear Union-Find), with unit pivots when the coefficients come from a ring.
 - **Linear algebra** (`linear`, `sparsevec`, `modn`) — spinning (the linear orbit algorithm) and the MeatAxe with Norton's irreducibility test; sparse vectors `SparseVec`; the residues `Zn{n}` modulo `n`, a field if `n` is prime.
 - **Coset enumeration** (`enumerator`) — a Todd-Coxeter coset enumerator, `coset_table`, from the orbit algorithm, Union-Find and relation variants, and the Reidemeister-Schreier method for presentations of subgroups.

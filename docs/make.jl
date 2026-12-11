@@ -41,7 +41,7 @@ makedocs(
             "Modular Arithmetic" => "modn.md",
             "Cyclotomic Numbers" => "cyclotomics.md",
             "Character Tables" => "chartab.md",
-            "Symmetric Groups and Wreath Products" => "charsym.md",
+            "Symmetric Groups, Wreath Products, G(r, p, n)" => "charsym.md",
             "Tables from Characters" => "charweyl.md",
             "Sparse Vectors" => "sparsevec.md",
             "Union-Find" => "unionfind.md",
