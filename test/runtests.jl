@@ -252,6 +252,9 @@ using OrbitAl.enumerator
         @test all(act(1, w) == 1 for w in G.sbgp)
     end
     @test coset_table(presentations.A2, [Int[]]).active == 6      # the empty word
+    let G = presentations.G24                                    # a signed letter in a subgroup word
+        @test coset_table(G, [[-1]]).active == coset_table(G, [[G.invr[1]]]).active
+    end
 end
 
 @testset "Reidemeister-Schreier" begin
