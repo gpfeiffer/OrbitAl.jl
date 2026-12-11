@@ -460,7 +460,7 @@ function scale(r::Cyc, x::Cyc)
     iszero(r) && return zero(promote_type(typeof(r), typeof(x)))
     c = r.cofs[1]
     T = promote_type(typeof(c), eltype(x.cofs))
-    return Cyc(x.n, x.exps, [mul(T(c), T(d)) for d in x.cofs])
+    return Cyc(x.n, x.exps, T[mul(T(c), T(d)) for d in x.cofs])   # T[...]: Julia 1.10 infers Any[] when x is 0
 end
 
 """
