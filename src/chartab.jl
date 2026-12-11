@@ -5,12 +5,9 @@
 ##
 #C  Character tables of permutation groups, by the Dixon-Schneider method.
 ##
-##  The irreducible characters are the common row eigenvectors of the class
-##  matrices; Dixon finds them mod a prime p = 1 mod the exponent, splitting
-##  the space piece by piece (Schneider: only d rows of a class matrix on a
-##  piece of dimension d), and lifts the values to cyclotomics from the
-##  eigenvalue multiplicities.  The details, and the choice of p, are on the
-##  docs page, docs/src/chartab.md.
+##  The characters are the common eigenvectors of the class matrices mod a
+##  prime p = 1 mod the exponent, found by splitting the space piece by piece,
+##  then lifted to cyclotomics.  The method is described on docs/src/chartab.md.
 ##
 ##  References: J. D. Dixon, High speed computation of group characters,
 ##  Numer. Math. 10 (1967) 446-450.
@@ -110,13 +107,9 @@ function charTable(G)
     e = foldl(lcm, ords)
     p = first(q for q in e+1:e:typemax(Int) if isprime(q) && q^2 > 4n)
 
-    # split the space into the common eigenspaces, piece by piece: a piece
-    # is a basis B (columns) in column echelon form, with pivot rows P, and
-    # the index i of the next class to try on it, the classes ordered by
-    # length (class 1 is the identity, whose matrix splits nothing).  The
-    # classes before i are constant on the piece, so its parts go on from
-    # i + 1.  M_j acts on the piece by A = (M_j B)[P, :] = M_j[P, :] B, so
-    # only the rows P of M_j are needed, d of them for a piece of dimension d.
+    # split the space into lines: a piece is a basis B (columns) in column
+    # echelon form, its pivot rows P, and the next class js[i] to split it by;
+    # M_j acts on it by the matrix M_j[P, :] B
     js = sort(2:r, by = j -> lens[j])
     spaces = Matrix{Int}[]
     todo = [(I(r), collect(1:r), 1)]
@@ -138,17 +131,15 @@ function charTable(G)
     chis = Vector{Int}[]
     for B in spaces
         v = mod.(B[:, 1] * invmod(B[1, 1], p), p)        # chi / chi(1)
-        # the norm: sum_k h_k v(z_k) v(z_k^-1) = |G| / chi(1)^2, and
-        # pw[k][end] is the class of z_k^-1; chi(1) <= sqrt|G| < p/2
+        # chi(1) from the norm sum_k h_k v(z_k) v(z_k^-1) = |G| / chi(1)^2
         s = mod(sum(lens[k] * v[k] * v[pw[k][end]] for k in 1:r), p)
         d = findfirst(d -> mod(d^2 * s - n, p) == 0, 1:isqrt(n))
         isnothing(d) && error("no degree for a character mod $p")
         push!(chis, mod.(d * v, p))
     end
-    sort!(chis)               # by degree first: chi[1] = chi(1) < p
+    sort!(chis)               # by degree first
 
-    # lift one character per Galois class; the others are its Galois orbit,
-    # under the units mod e acting by galois on the values
+    # lift one character per Galois class, and add its Galois orbit
     rows = Dict{Vector{Int}, Vector{Cyc{Int}}}()      # mod p => lifted
     for chi in chis
         haskey(rows, chi) && continue
@@ -157,15 +148,14 @@ function charTable(G)
             rows[modp.(x, g, p)] = x
         end
     end
-    length(rows) == r || error("the Galois orbits do not match the characters mod $p")
+    length(rows) == r && all(haskey(rows, chi) for chi in chis) ||
+        error("the Galois orbits do not match the characters mod $p")
     irrs = permutedims(reduce(hcat, [rows[chi] for chi in chis]))
     return CharTable(G, reps, lens, ords, irrs)
 end
 
-##  the rows ls of the class matrix M_j, transposed: m[l, k] = a_jkl, so that
-##  the characters are its column eigenvectors.  Each product x^-1 z_l is
-##  written into one buffer, which is only looked up in class: since x^-1
-##  maps x(k) to k, x^-1 z_l maps x(k) to z_l(k), and no inverse is needed.
+##  the rows ls of the transposed class matrix M_j: m[i, k] = a_jk(ls[i]),
+##  counting x^-1 z_l for x in class j, formed in one buffer
 function classRows(j, ls, cls, class, reps)
     m = zeros(Int, length(ls), length(cls))
     buf = Perm(similar(reps[1].list))
@@ -274,7 +264,6 @@ end
 ##  only the roots of its characteristic polynomial are eigenvalues
 function eigenspaces(A, p)
     d = size(A, 1)
-    d == 1 && return [ones(Int, 1, 1)]
     c = charpoly_mod(A, p)
     return [nullspace_mod(A - λ * I(d), p) for λ in 0:p-1 if iszero(evalpoly_mod(c, λ, p))]
 end
@@ -311,7 +300,7 @@ end
 
 ##  a basis (as columns) of the null space of A mod p
 function nullspace_mod(A, p)
-    A = mod.(A, p)
+    A = copy(A)
     piv = rref_mod!(A, p)
     c = size(A, 2)
     free = setdiff(1:c, piv)
@@ -366,26 +355,26 @@ evalpoly_mod(c, x, p) = foldr((a, s) -> mod(s * x + a, p), c; init = 0)
 
 I(r) = [i == j ? 1 : 0 for i in 1:r, j in 1:r]
 
-##  GAP's class names: the element order, and a letter by position among
-##  the classes of that order
+##  the n-th name a, b, ..., z, aa, ab, ... (or A, B, ...), as GAP's
+function letters(n, a = 'A')
+    name = ""
+    while n > 0
+        name = string(Char(a + (n - 1) % 26)) * name
+        n = (n - 1) ÷ 26
+    end
+    return name
+end
+
+##  GAP's class names: the element order, and letters numbering the classes
+##  of that order
 function gapClassNames(ords)
     seen = Dict{Int,Int}()           # the number of classes of order m so far
     names = String[]
     for m in ords
         seen[m] = get(seen, m, 0) + 1
-        push!(names, string(m, Char('a' + seen[m] - 1)))
+        push!(names, string(m, letters(seen[m], 'a')))
     end
     return names
-end
-
-##  the n-th name A, B, ..., Z, AA, AB, ...
-function irrName(n)
-    name = ""
-    while n > 0
-        name = string(Char('A' + (n - 1) % 26)) * name
-        n = (n - 1) ÷ 26
-    end
-    return name
 end
 
 ##  as GAP's CharacterTableDisplayStringEntryDefault: an irrational value is
@@ -395,7 +384,7 @@ end
 function irrString!(irrs, x)
     isrational(x) && return string(x)
     for (i, (y, cy, sy)) in enumerate(irrs)
-        name = irrName(i)
+        name = letters(i)
         x == y && return name
         x == -y && return "-" * name
         x == cy && return "/" * name
@@ -406,7 +395,7 @@ function irrString!(irrs, x)
         end
     end
     push!(irrs, (x, conj(x), starCyc(x)))
-    return irrName(length(irrs))
+    return letters(length(irrs))
 end
 
 ##  the table as GAP's Display, irrational values by name, with a legend
@@ -415,17 +404,18 @@ function show(io::IO, t::CharTable)
     irrs = Tuple{Cyc{Int}, Cyc{Int}, Union{Cyc{Int}, Nothing}}[]
     vals = permutedims(hcat(t.classnames, [[irrString!(irrs, x) for x in t.irrs[i, :]] for i in 1:r]...))
     labs = ["", t.charnames...]
+    wl = maximum(length, labs)
     wd = [maximum(length, vals[:, k]) for k in axes(vals, 2)]
     for i in axes(vals, 1)
         i > 1 && println(io)
-        print(io, rpad(labs[i], maximum(length, labs)))
+        print(io, rpad(labs[i], wl))
         for k in axes(vals, 2)
             print(io, "  ", lpad(vals[i, k], wd[k]))
         end
     end
     isempty(irrs) || println(io)
     for (i, (x, _, _)) in enumerate(irrs)
-        print(io, "\n", irrName(i), " = ", x)
+        print(io, "\n", letters(i), " = ", x)
         q = quadratic(x)
         q === nothing || print(io, "\n  = ", q.display, " = ", q.atlas)
     end

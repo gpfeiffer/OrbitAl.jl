@@ -1032,6 +1032,11 @@ using OrbitAl.chartab
         end
     end
 
+    # GAP's class names past z: 31 classes of order 2 in C_2^5
+    let names = OrbitAl.chartab.gapClassNames([1; fill(2, 31)])
+        @test names[[1, 2, 27, 28, 32]] == ["1a", "2a", "2z", "2aa", "2ae"]
+    end
+
     sym(n) = PermGp([Perm(n, [[1, 2]]), Perm(n, [collect(1:n)])], Perm(n, Vector{Int}[]))
     groups = [sym(n) for n in 2:6]
     push!(groups, PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5, Vector{Int}[])))
