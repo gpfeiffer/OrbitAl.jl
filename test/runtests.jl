@@ -795,6 +795,28 @@ using OrbitAl.vecenum
     @test length(active_cosets(V)) == 6 && holds(V)
     @test_throws ArgumentError vector_enum((gens = [1, 2],), 0//1, Int[], Rational{Int}[];
                                            relators = [[(1//1, [1, -2])]])
+
+    # module relators, at x_1 only
+    x1(V) = find(V.parent, e(V, 1))
+    holds1(V) = all(iszero(sum(c * knownact(V, x1(V), word) for (c, word) in rel)) for rel in V.modrels)
+    # TL_3, x_1 e_1 = 0 and x_1 e_2 e_1 = x_1 e_2: then x_1 e_2 = (x_1 e_2) e_1 = 0 unless delta = 1
+    m = [[(1//1, [2, 1]), (-1//1, [2])]]
+    V = vector_enum((gens = [1, 2],), 2//1, [1], [0//1]; relators = tl(3, 2//1), modrels = m)
+    @test active_cosets(V) == [1] && holds(V) && holds1(V) && all(iszero, matrices(V))
+    V = vector_enum((gens = [1, 2],), 1//1, [1], [0//1]; relators = tl(3, 1//1), modrels = m)
+    @test length(active_cosets(V)) == 2 && holds(V) && holds1(V)
+    # x_1.t = q x_1 as module relators instead of Jcoef: the same table
+    q = 2//1
+    V = vector_enum(presentations.A3, q, [1, 2], [q, q])
+    W = vector_enum(presentations.A3, q, Int[], Rational{Int}[];
+                    modrels = [[(1//1, [t]), (-q, Int[])] for t in [1, 2]])
+    @test length(active_cosets(W)) == 4 && holds(W) && holds1(W) && matrices(W) == matrices(V)
+    # x_1 = 0: the zero module
+    V = vector_enum((gens = [1, 2],), 2//1, Int[], Rational{Int}[]; relators = tl(3, 2//1),
+                    modrels = [[(1//1, Int[])]])
+    @test isempty(active_cosets(V))
+    @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
+                                           modrels = [[(1//1, [-1])]])
 end
 
 using OrbitAl.modn
