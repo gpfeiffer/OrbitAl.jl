@@ -12,14 +12,14 @@ jobs:
       contents: write  # required to push to gh-pages
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7       # runs on Node 24
         with:
           fetch-depth: 0  # required for Documenter
 
       - name: Set up Julia
-        uses: julia-actions/setup-julia@v1
+        uses: julia-actions/setup-julia@v3   # runs on Node 24
         with:
-          version: '1.10'
+          version: '1'    # the latest stable release (1.13 as of December 2026)
 
       - name: Install dependencies
         run: |
