@@ -1408,6 +1408,7 @@ end
         @test isidentity(c.reps[1]) && allunique(ks) && length(ks) == length(cls)
         @test all(length(cls[k]) == l for (k, l) in zip(ks, c.lens))
         @test all(size(C) * l == size(G) && z in C for (z, l, C) in zip(c.reps, c.lens, c.cents))
+        @test c.lens isa Vector{Int}           # BigInt only beyond typemax(Int)
     end
     # a Coxeter group: minimal length representatives, the same classes
     for (t, n) in [("A", 4), ("B", 3), ("D", 4), ("F", 4)]

@@ -319,7 +319,7 @@ function orbit_with_tree(aaa, x, under::Function)
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
-            if !haskey(tree, z)
+            haskey(tree, z) || begin
                 push!(list, z)
                 tree[z] = k => y  # combined label and parent
             end

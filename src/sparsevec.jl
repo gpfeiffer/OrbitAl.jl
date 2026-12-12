@@ -103,8 +103,9 @@ function Base.:+(v::SparseVec, w::SparseVec)
             k += 1
         else                                                # in both
             c = v.vals[j] + w.vals[k]
-            if !iszero(c)
-                push!(poss, v.poss[j]); push!(vals, c)
+            iszero(c) || begin
+                push!(poss, v.poss[j])
+                push!(vals, c)
             end
             j += 1; k += 1
         end

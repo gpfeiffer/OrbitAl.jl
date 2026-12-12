@@ -514,8 +514,9 @@ function sylowSubgroup(G::APermGp, p::Int)
         k = order(x)
         while k % p == 0; k ÷= p; end
         x = x^k                            # a p-element of N_G(P)
-        if !(x in P)                       # then <P, x> = P<x> is a p-group
-            P, N = closure(P, x), nothing
+        x in P || begin                    # then <P, x> = P<x> is a p-group
+            P = closure(P, x)
+            N = nothing
         end
     end
     return P

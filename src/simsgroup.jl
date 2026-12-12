@@ -14,11 +14,14 @@ module simsgroup
 
 import Base: intersect, getindex
 
-import ..permutation: Perm, isidentity, last_moved, degree, domain, order, shape, cycles
+import ..permutation: Perm, isidentity, last_moved, degree, domain, order,
+    shape, cycles
 import ..orbits: orbitl, onPoints, onSets
 import ..modn: isprime, ppart
 import ..unionfind: find, unite!
-import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup, memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support, orbitsOfGroup
+import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup,
+    memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support,
+    orbitsOfGroup
 
 export ASimsGp, SimsGp, stabChain
 export Link, sift, add!, schreier_sims, base, strong_gens
@@ -58,7 +61,8 @@ function extend!(link::Link)
     return link
 end
 
-Link(point, id, next = nothing) = Link(point, Perm[], [point], Dict(point => id), next)
+Link(point, id, next = nothing) =
+    Link(point, Perm[], [point], Dict(point => id), next)
 
 """
     sift(chain, g)
@@ -142,7 +146,8 @@ A uniformly distributed random element of the group with stabilizer chain
 of the chain.
 """
 randomGroupElement(::Nothing, id) = id
-randomGroupElement(link::Link, id) = randomGroupElement(link.next, id) * link.reps[rand(link.orbit)]
+randomGroupElement(link::Link, id) =
+    randomGroupElement(link.next, id) * link.reps[rand(link.orbit)]
 
 """
     base(chain)
@@ -238,7 +243,12 @@ end
 function first_leaf(link, g, i, accept, prune, forced = (g, i) -> 0)
     isnothing(link) && return accept(g) ? g : nothing
     t = forced(g, i)
-    ys = t == 0 ? link.orbit : (y = findfirst(==(t), g.list); haskey(link.reps, y) ? (y,) : ())
+    if t == 0
+        ys = link.orbit
+    else
+        y = findfirst(==(t), g.list)                  # t^(g^-1)
+        ys = haskey(link.reps, y) ? (y,) : ()
+    end
     for y in ys
         h = link.reps[y] * g
         prune(h, i) || continue
@@ -258,9 +268,11 @@ a point already in the orbit of the base point under the generators found so
 far needs no search.  `accept` must define a subgroup, and `prune` must not
 skip a node with an element of ``K`` below it.
 """
-function subgp_gens(link, accept, prune = (g, i) -> true, i = 1, forced = (g, i) -> 0)
+function subgp_gens(link, accept, prune = (g, i) -> true, i = 1,
+                    forced = (g, i) -> 0)
     isnothing(link) && return Perm[]
-    gens = subgp_gens(link.next, accept, prune, i + 1, forced)     # generators of K^(i+1)
+    # generators of K^(i+1)
+    gens = subgp_gens(link.next, accept, prune, i + 1, forced)
 
     # the orbits of the generators found so far, by Union-Find
     parent = collect(domain(link.reps[link.point]))
@@ -320,18 +332,20 @@ julia> size(K)
 function intersect(G::ASimsGp, H::ASimsGp)
     chG = stabChain(G)
     chH = schreier_sims(H.gens, H.one; base = base(chG))
-    gens = subgp_gens(chG, g -> memberOfGroup(chH, g), (h, i) -> sifts(chH, h, i))
-    return SimsGp(gens, G.one)
+    accept(g) = memberOfGroup(chH, g)
+    prune(h, i) = sifts(chH, h, i)
+    return SimsGp(subgp_gens(chG, accept, prune), G.one)
 end
 
 ## action homomorphisms
 ##
-##  G acts on 1:n, and on a list `points` of m other objects, such as an orbit
-##  or a block system.  The diagonal group of the elements (g, φ(g)) acts on
-##  1:n+m, with φ(g) moved to n+1:n+m.  Its stabilizer chain, with the points
-##  n+1:n+m first in the base, holds a chain of the image φ(G) in its first m
-##  links, and one of the kernel in the rest.  Sifting (1, y) through it finds
-##  a preimage of y, and decides whether y is an image at all.
+##  G acts on 1:n, and on a list `points` of m other objects, such as an
+##  orbit or a block system.  The diagonal group of the elements (g, φ(g))
+##  acts on 1:n+m, with φ(g) moved to n+1:n+m.  Its stabilizer chain, with
+##  the points n+1:n+m first in the base, holds a chain of the image φ(G) in
+##  its first m links, and one of the kernel in the rest.  Sifting (1, y)
+##  through it finds a preimage of y, and decides whether y is an image at
+##  all.
 
 """
     ActionHom
@@ -346,10 +360,11 @@ struct ActionHom
     index::Dict               # point => number
     under::Function
     images::Vector{Perm}      # the images of the generators of G
-    chain::Union{Nothing, Link}   # of the diagonal group, with base n+1:n+m first
+    chain::Union{Nothing, Link}   # of the diagonal group, base n+1:n+m first
 end
 
-diagonal(g::Perm, y::Perm, n) = Perm([g.list; y.list .+ n])   # g on 1:n, y on n+1:n+m
+# g on 1:n, y on n+1:n+m
+diagonal(g::Perm, y::Perm, n) = Perm([g.list; y.list .+ n])
 restrict(d::Perm, n) = Perm(d.list[1:n])
 
 """
@@ -388,7 +403,8 @@ end
 The image of the element `g` under `φ`, a permutation of `1:m`, or the
 image group `φ(G)`, as a `SimsGp`.
 """
-image(φ::ActionHom, g::Perm) = Perm([φ.index[φ.under(x, g)] for x in φ.points])
+image(φ::ActionHom, g::Perm) =
+    Perm([φ.index[φ.under(x, g)] for x in φ.points])
 image(φ::ActionHom) = SimsGp(φ.images, Perm(length(φ.points)))
 
 """
@@ -412,7 +428,8 @@ end
 
 function preimage(φ::ActionHom, Q::APermGp)
     gens = [preimage(φ, y) for y in Q.gens]
-    any(isnothing, gens) && throw(ArgumentError("Q is not a subgroup of the image"))
+    any(isnothing, gens) &&
+        throw(ArgumentError("Q is not a subgroup of the image"))
     return SimsGp([gens; kernel(φ).gens], Perm(φ.n))
 end
 
@@ -438,7 +455,8 @@ end
 ##  the cycles of z with a p-group as kernel.  Each step reduces the order of
 ##  the group, or its degree (in an image).
 
-# a block system from the chain: the first base point a, and G_a from the next link
+# a block system from the chain: the first base point a, and G_a from the
+# next link
 function blockSystem(G::ASimsGp)
     chain = stabChain(G)
     isnothing(chain) && return nothing
@@ -466,9 +484,12 @@ julia> size(C), Perm([3, 4, 1, 2, 5]) in C
 (8, true)
 ```
 """
-function centralizer(G::ASimsGp, z::Perm, (chain, bs, pairs) = cycleBase(G, z))
-    prune(h, i) = all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^z, pairs)
-    return SimsGp(subgp_gens(chain, g -> z^g == z, prune, 1, forcing(bs, pairs, z)), G.one)
+function centralizer(G::ASimsGp, z::Perm,
+                     (chain, bs, pairs) = cycleBase(G, z))
+    prune(h, i) =
+        all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^z, pairs)
+    gens = subgp_gens(chain, g -> z^g == z, prune, 1, forcing(bs, pairs, z))
+    return SimsGp(gens, G.one)
 end
 
 # with b_i = b_j^z, j < i, the image of b_i under h with z^h = g is
@@ -486,12 +507,14 @@ end
 # starts with as many points as a base of G has, as a longer one makes
 # Schreier-Sims slow; it is extended as needed.
 function cycleBase(G::ASimsGp, z::Perm)
-    bs = reduce(vcat, sort(filter(c -> length(c) > 1, cycles(z)), by = length, rev = true); init = Int[])
+    cs = sort(filter(c -> length(c) > 1, cycles(z)), by = length, rev = true)
+    bs = reduce(vcat, cs; init = Int[])
     bs = bs[1:min(end, length(base(stabChain(G))))]
     chain = schreier_sims(G.gens, G.one; base = bs)
     bs = base(chain)
     pos = Dict(b => i for (i, b) in enumerate(bs))
-    pairs = [(j, pos[bs[j]^z]) for j in eachindex(bs) if haskey(pos, bs[j]^z)]
+    pairs = [(j, pos[bs[j]^z])
+             for j in eachindex(bs) if haskey(pos, bs[j]^z)]
     return chain, bs, pairs
 end
 
@@ -527,15 +550,17 @@ Perm([3, 2, 4, 1])
 julia> h = conjugator(A4, z, g); z^h == g
 true
 
-julia> conjugator(A4, z, Perm(4, [[1, 3, 2]]))    # inverse, not conjugate in A4
+julia> conjugator(A4, z, Perm(4, [[1, 3, 2]]))    # z^-1, not conjugate
 ```
 """
-function conjugator(G::ASimsGp, z::Perm, g::Perm, (chain, bs, pairs) = cycleBase(G, z))
+function conjugator(G::ASimsGp, z::Perm, g::Perm,
+                    (chain, bs, pairs) = cycleBase(G, z))
     shape(z) == shape(g) || return nothing
     lz, lg = cycleLengths(z), cycleLengths(g)
     prune(h, i) = lz[bs[i]] == lg[bs[i]^h] &&
         all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^g, pairs)
-    return first_leaf(chain, G.one, 1, h -> z^h == g, prune, forcing(bs, pairs, g))
+    accept(h) = z^h == g
+    return first_leaf(chain, G.one, 1, accept, prune, forcing(bs, pairs, g))
 end
 
 """
@@ -566,7 +591,8 @@ function classReps(G::ASimsGp)
     function consider(g)        # a new class?
         s = shape(g)
         for i in eachindex(reps)
-            shapes[i] == s && !isnothing(conjugator(G, reps[i], g, bases[i])) && return false
+            shapes[i] == s || continue
+            isnothing(conjugator(G, reps[i], g, bases[i])) || return false
         end
         cb = cycleBase(G, g)
         C = centralizer(G, g, cb)
@@ -583,7 +609,9 @@ function classReps(G::ASimsGp)
         end
     end
     p = sortperm(eachindex(reps), by = i -> (order(reps[i]), i))
-    return (reps = reps[p], lens = [Int(N ÷ size(cents[i])) for i in p], cents = cents[p])
+    L = N <= typemax(Int) ? Int : BigInt           # the class lengths
+    lens = [L(N ÷ size(cents[i])) for i in p]
+    return (reps = reps[p], lens = lens, cents = cents[p])
 end
 
 # the preimage of a Sylow subgroup of the image of G on `points`, or nothing,
@@ -642,7 +670,7 @@ function sylowSubgroup(G::ASimsGp, p::Int)
         end
     end
 
-    while true                                       # 3. a p-central element z
+    while true                                  # 3. a p-central element z
         x = rand(G)
         o = order(x)
         o % p == 0 || continue
@@ -651,7 +679,8 @@ function sylowSubgroup(G::ASimsGp, p::Int)
         ppart(size(C), p) == ppart(N, p) || continue
         size(C) < N && return sylowSubgroup(C, p)
         # z is central: the kernel on the cycles of z is a p-group
-        φ = action_hom(G, unique(Set(orbitl([z], i, onPoints)) for i in eachindex(z.list)), onSets)
+        cs = unique(Set(orbitl([z], i, onPoints)) for i in eachindex(z.list))
+        φ = action_hom(G, cs, onSets)
         return preimage(φ, sylowSubgroup(image(φ), p))
     end
 end
@@ -667,14 +696,15 @@ end
 ##
 struct ChainIndex
     base::Vector{Int}
-    pos::Vector{Vector{Int}}           # pos[i][y]: position of y in orbit i, from 0
-    invs::Vector{Vector{Vector{Int}}}  # invs[i][d+1]: the inverse of u_i(d), as images
+    pos::Vector{Vector{Int}}           # pos[i][y]: y's place in orbit i, 0..
+    invs::Vector{Vector{Vector{Int}}}  # invs[i][d+1]: u_i(d)^-1, as images
     reps::Vector{Vector{Perm}}         # reps[i][d+1]: u_i(d)
     strides::Vector{Int}
 end
 
 function ChainIndex(chain, n)
-    base, pos, invs, reps = Int[], Vector{Int}[], Vector{Vector{Int}}[], Vector{Perm}[]
+    base, pos = Int[], Vector{Int}[]
+    invs, reps = Vector{Vector{Int}}[], Vector{Perm}[]
     link = chain
     while !isnothing(link)
         push!(base, link.point)
@@ -703,7 +733,7 @@ function (E::ChainIndex)(g::Perm, ds = zeros(Int, length(E.base)))
     idx = 1
     @inbounds for i in eachindex(E.base)
         y = x[E.base[i]]
-        for j in 1:i-1                                    # y^(u_1^-1 ... u_(i-1)^-1)
+        for j in 1:i-1                        # y^(u_1^-1 ... u_(i-1)^-1)
             y = E.invs[j][ds[j]+1][y]
         end
         ds[i] = E.pos[i][y]
@@ -716,7 +746,7 @@ end
 function element(E::ChainIndex, idx, one::Perm)
     ds = zeros(Int, length(E.base))
     idx -= 1
-    for i in eachindex(E.base)                            # d_1 most significant
+    for i in eachindex(E.base)                # d_1 most significant
         ds[i], idx = divrem(idx, E.strides[i])
     end
     g = copy(one.list)
@@ -740,17 +770,17 @@ function elements(E::ChainIndex, one::Perm)
     elts = Perm[]
     sizehint!(elts, prod(length, E.reps))
     bufs = [similar(one.list) for _ in 1:k-1]
-    function fill(i, a)                       # a = u_(i-1) ... u_1
+    function descend(i, a)                    # a = u_(i-1) ... u_1
         for u in E.reps[i]
             us = u.list
             b = i == k ? similar(a) : bufs[i]
             @inbounds for j in eachindex(b)
                 b[j] = a[us[j]]
             end
-            i == k ? push!(elts, Perm(b)) : fill(i + 1, b)
+            i == k ? push!(elts, Perm(b)) : descend(i + 1, b)
         end
     end
-    fill(1, one.list)
+    descend(1, one.list)
     return elts
 end
 
