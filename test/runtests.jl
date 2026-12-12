@@ -41,6 +41,15 @@ end
     @test 1^p == 3
     @test [1,2,3]^p == [3,1,2]
     @test permuted(v, p) == v[inv(p).list]
+    for _ in 1:10                            # a right action; conjugation
+        p, q = rand(Perm, 9), rand(Perm, 9)
+        w = rand(1:5, 9)
+        @test permuted(permuted(w, p), q) == permuted(w, p * q)
+        @test p^q == inv(q) * p * q
+        @test all(p^n == prod(fill(p, n); init = one(p)) for n in 0:7)
+    end
+    @test_throws ArgumentError Perm(3, [[1, 2], [2, 3]])
+    @test cycles(Perm(4, [[1, 3]])) isa Vector{Vector{Int}}
 end
 
 @testset "Random and Identity Checks" begin

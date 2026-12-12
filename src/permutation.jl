@@ -8,7 +8,8 @@
 module permutation
 
 import Base: copy, length, hash, inv, isless, one, sign, rand, ==, *, /, ^
-import Random: shuffle!     # a method of Random's, so that the two do not clash
+##  a method of Random's shuffle!, so that the two do not clash
+import Random: shuffle!
 
 export Perm, degree, domain, cycles, shape, order, isidentity, last_moved
 export permuted, transpositions, shuffle!
@@ -20,7 +21,8 @@ export permuted, transpositions, shuffle!
 A permutation represented by a list of integers.
 The entry at index `i` indicates the image of `i` under the permutation.
 
-Use `Perm(n)` for the identity permutation of size `n`, or `Perm(n, cycles)` to construct from cycle notation.
+Use `Perm(n)` for the identity permutation of size `n`, or
+`Perm(n, cycles)` to construct from cycle notation.
 
 # Examples
 ```jldoctest
@@ -67,13 +69,14 @@ The identity permutation on `n` points, `Perm(n)`, or of the same degree as
 `perm`.
 """
 one(::Type{Perm}, n::Int) = Perm(n)
-one(perm::Perm) = Perm(domain(perm))
+one(perm::Perm) = Perm(degree(perm))
 
 """
     Perm(n::Int, cycles::Array)
 
 Construct a permutation of degree `n` from disjoint cycles.
-Each cycle is a vector of indices.
+Each cycle is a vector of indices.  Cycles that are not disjoint are an
+`ArgumentError`.
 
 # Examples
 ```jldoctest
@@ -88,6 +91,7 @@ function Perm(n::Int, cycles::Array)
     for c in cycles
         perm.list[c] = c[(1:end) .% end .+ 1]
     end
+    isperm(perm.list) || throw(ArgumentError("cycles are not disjoint"))
     return perm
 end
 
@@ -231,7 +235,11 @@ julia> p^q == inv(q) * p * q
 true
 ```
 """
-^(perm::Perm, other::Perm) = inv(other) * perm * other
+function ^(perm::Perm, other::Perm)
+    list = similar(perm.list)
+    list[other.list] = other.list[perm.list]    # i^q => i^(p q)
+    return Perm(list)
+end
 
 """
     p ^ n
@@ -254,7 +262,7 @@ function ^(perm::Perm, n::Integer)
     n < 0 && return inv(perm)^(-n)
     q, r = divrem(n, 2)
     perm_q = perm^q
-    return perm_q * perm_q * perm^r
+    return r == 0 ? perm_q * perm_q : perm_q * perm_q * perm
 end
 
 ##  shape, order, sign
@@ -276,7 +284,8 @@ shape(perm::Perm) = sort(length.(cycles(perm)), rev=true)
 """
     order(perm::Perm)
 
-Returns the order of the permutation (the smallest positive `n` with `p^n == one(p)`).
+Returns the order of the permutation (the smallest positive `n` with
+`p^n == one(p)`).
 
 # Examples
 ```jldoctest
@@ -291,7 +300,8 @@ order(perm::Perm) = lcm(shape(perm))
 """
     sign(perm::Perm)
 
-Returns the sign of the permutation: `+1` for even permutations, `-1` for odd.
+Returns the sign of the permutation: `+1` for even permutations, `-1` for
+odd.
 
 # Examples
 ```jldoctest
@@ -310,7 +320,8 @@ sign(perm::Perm) = (-1)^(degree(perm) - length(cycles(perm)))
 """
     last_moved(perm::Perm)
 
-Returns the largest index moved by the permutation, or `0` if it is the identity.
+Returns the largest index moved by the permutation, or `0` if it is the
+identity.
 
 # Examples
 ```jldoctest
@@ -359,20 +370,20 @@ index vectors in order of their smallest element.
 julia> using OrbitAl
 
 julia> cycles(Perm([2, 3, 1, 5, 4]))
-2-element Vector{Array{Int64}}:
+2-element Vector{Vector{Int64}}:
  [1, 2, 3]
  [4, 5]
 ```
 """
 function cycles(perm::Perm)
-    open = trues(degree(perm))
-    ccc = Array{Int}[]
-    for x in eachindex(open)
-        open[x] || continue
+    fresh = trues(degree(perm))
+    ccc = Vector{Int}[]
+    for x in eachindex(fresh)
+        fresh[x] || continue
         cycle = Int[]
         y = x
-        while open[y]
-            open[y] = false
+        while fresh[y]
+            fresh[y] = false
             push!(cycle, y)
             y = y^perm
         end
@@ -418,16 +429,19 @@ end
 """
     rand(Perm, n)
 
-A uniformly random permutation of degree `n`, by [`shuffle!`](@ref shuffle!(::Perm)).
+A uniformly random permutation of degree `n`, by
+[`shuffle!`](@ref shuffle!(::Perm)).
 """
-rand(T::Type{X}, n::Int) where X <: Perm = shuffle!(one(Perm, n))
+rand(::Type{Perm}, n::Int) = shuffle!(one(Perm, n))
 
 ## Polya action
 """
     permuted(list, perm)
 
-Return `list` rearranged by the inverse of `perm`: `permuted(list, perm)[i] == list[i^inv(perm)]`.
-This is the standard Pólya action of a permutation on a list.
+Return `list` rearranged by the inverse of `perm`:
+`permuted(list, perm)[i] == list[i^inv(perm)]`, so the entry at `i` moves
+to `i^perm`.  This is the standard Pólya action of a permutation on a list.
+`list` and `perm` must have the same length.
 
 # Examples
 ```jldoctest
@@ -437,6 +451,10 @@ julia> print(permuted([10, 20, 30], Perm([2, 3, 1])))
 [30, 10, 20]
 ```
 """
-permuted(list::Array, perm::Perm) = list[inv(perm).list]
+function permuted(list::AbstractVector, perm::Perm)
+    result = similar(list)
+    result[perm.list] = list
+    return result
+end
 
 end # module
