@@ -1479,6 +1479,28 @@ end
     @test eltype(orbit_with_schreier([s, t], 1, onPoints).images[1]).types[2] == Vector{Perm}
 end
 
+@testset "Orbit Variants Agree" begin
+    # M11 on the 55 2-sets: every variant lists the orbit as `orbit` does
+    gens, x = OrbitAl.permgroups.m11, Set([1, 2])
+    list = orbit(gens, x, onSets)
+    @test length(list) == 55 && orbitl(gens, x, onSets) == list
+    act(w) = foldl((y, k) -> onSets(y, gens[k]), w; init = x)
+    o = orbit_with_words(gens, x, onSets)
+    @test o.list == list && all(act(w) == y for (y, w) in zip(o.list, o.words))
+    d = orbit_with_dist(gens, x, onSets)
+    @test d.list == list && d.dist == length.(o.words)
+    r = orbit_with_transversal(gens, x, onSets)
+    @test r.list == list && all(onSets(x, g) == y for (y, g) in zip(list, r.reps))
+    m = orbit_and_more(gens, x, onSets)
+    @test m.words == o.words && m.reps == r.reps
+    @test [x.key for x in orbit_with_data(gens, Item(x), onSets)] == list
+    e = orbit_with_edges(gens, x, onSets).edges
+    @test allunique(e) && Set(e) == Set((i, j) for (i, j, k) in
+        edges_from_images(orbit_with_images(gens, x, onSets).images))
+    xxx = [x, Set([3, 4])]
+    @test orbitx_with_dist(gens, xxx, onSets).list == orbitx(gens, xxx, onSets)
+end
+
 @testset "orbitx keeps its input" begin
     s, t, xxx = Perm([2, 1, 3]), Perm([1, 3, 2]), [1, 2]
     @test sort(orbitx([s, t], xxx, onPoints)) == [1, 2, 3] && xxx == [1, 2]

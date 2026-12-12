@@ -186,7 +186,8 @@ julia> Perm(Perm([2, 1, 3]), [Set([1, 2]), Set([1, 3]), Set([2, 3])], onSets)
 Perm([1, 3, 2])
 ```
 """
-Perm(a, xxx, under::Function) = Perm(indexin([under(x, a) for x in xxx], xxx))
+Perm(a, xxx, under::Function) =
+    Perm(indexin([under(x, a) for x in xxx], xxx))
 
 ## orbit with words
 """
@@ -220,14 +221,15 @@ julia> o.words
 """
 function orbit_with_words(aaa, x, under::Function)
     list = [x]
+    index = Dict(x => 1)
     words = [Int[]] # empty word Int[] maps x to x
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
-            w = onWords(words[i], k)
-            z in list || begin
+            get!(index, z) do
                 push!(list, z)
-                push!(words, w)
+                push!(words, onWords(words[i], k))
+                length(list)
             end
         end
     end
@@ -256,13 +258,15 @@ julia> print(o.dist)
 """
 function orbit_with_dist(aaa, x, under::Function)
     list = [x]
+    index = Dict(x => 1)
     dist = [0]
     for (i, y) in enumerate(list)
         for a in aaa
             z = under(y, a)
-            z in list || begin
+            get!(index, z) do
                 push!(list, z)
-                push!(dist, dist[i]+1)
+                push!(dist, dist[i] + 1)
+                length(list)
             end
         end
     end
@@ -315,7 +319,7 @@ function orbit_with_tree(aaa, x, under::Function)
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
-            haskey(tree, z) || begin
+            if !haskey(tree, z)
                 push!(list, z)
                 tree[z] = k => y  # combined label and parent
             end
@@ -349,14 +353,15 @@ julia> print([1^r for r in o.reps])
 """
 function orbit_with_transversal(aaa, x, under::Function)
     list = [x]
-    reps = [aaa[1]^0] # identity maps x to x
+    index = Dict(x => 1)
+    reps = [one(aaa[1])] # identity maps x to x
     for (i, y) in enumerate(list)
         for a in aaa
             z = under(y, a)
-            t = onRight(reps[i], a)
-            z in list || begin
+            get!(index, z) do
                 push!(list, z)
-                push!(reps, t)
+                push!(reps, onRight(reps[i], a))
+                length(list)
             end
         end
     end
@@ -371,7 +376,8 @@ Compute the orbit of `x` under generators `aaa` using Schreier's Lemma.
 Returns a named tuple:
 - `list`: the orbit elements
 - `reps`: permutations such that `x^reps[i] == list[i]`
-- `stab`: Schreier generators for the stabilizer of `x` (may contain duplicates)
+- `stab`: Schreier generators for the stabilizer of `x` (may contain
+  duplicates)
 
 The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
 
@@ -393,7 +399,7 @@ Perm[Perm([1, 3, 2])]
 function orbit_with_stabilizer(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
-    reps = [aaa[1]^0]  # identity maps x to x
+    reps = [one(aaa[1])]  # identity maps x to x
     stab = typeof(reps[1])[]
     for (i, y) in enumerate(list)
         for a in aaa
@@ -419,14 +425,15 @@ generator the images, together with their Schreier generators.  Returns a
 named tuple:
 - `list`: the orbit elements
 - `reps`: permutations such that `x^reps[i] == list[i]`
-- `images`: a vector of lists, one per generator, where `images[k][i]` is the
-  sparse row `(poss = [l], vals = [h])` with `under(list[i], aaa[k]) == list[l]`
-  and the Schreier generator `h = reps[i] * aaa[k] / reps[l]`, an element of
-  the stabilizer of `x`
+- `images`: a vector of lists, one per generator, where `images[k][i]` is
+  the sparse row `(poss = [l], vals = [h])` with
+  `under(list[i], aaa[k]) == list[l]` and the Schreier generator
+  `h = reps[i] * aaa[k] / reps[l]`, an element of the stabilizer of `x`
 
-The rows `images[k]` form the **Schreier matrix** of `aaa[k]`: the permutation
-matrix of its action on the orbit, with the Schreier generators in place of
-the entries `1`.  The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+The rows `images[k]` form the **Schreier matrix** of `aaa[k]`: the
+permutation matrix of its action on the orbit, with the Schreier generators
+in place of the entries `1`.  The generators `aaa` must not be empty: the
+identity is made from `aaa[1]`.
 
 # Examples
 ```jldoctest
@@ -445,8 +452,10 @@ julia> foreach(println, o.images[2])
 function orbit_with_schreier(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
-    reps = [aaa[1]^0]  # identity maps x to x
-    images = [NamedTuple{(:poss, :vals), Tuple{Vector{Int}, Vector{eltype(reps)}}}[] for a in aaa]
+    reps = [one(aaa[1])]  # identity maps x to x
+    Row = NamedTuple{(:poss, :vals),
+                     Tuple{Vector{Int}, Vector{eltype(reps)}}}
+    images = [Row[] for a in aaa]
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
@@ -471,7 +480,8 @@ Compute the orbit of `x` under the generators `aaa` and return:
 - `edges`: the edges `(i, j)` of the action graph, one for each pair with
   `under(list[i], a) == list[j]` for some generator `a` and `i ≠ j`.  The
   edges are directed: `(j, i)` is an edge only if some generator maps
-  `list[j]` to `list[i]`, as for involutions.
+  `list[j]` to `list[i]`, as for involutions.  Each edge is listed once,
+  in the order found.
 
 # Examples
 ```jldoctest
@@ -489,7 +499,7 @@ julia> print(sort(o.edges))
 function orbit_with_edges(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
-    edges = Set{Tuple{Int, Int}}()
+    edges = Tuple{Int, Int}[]
     for (i, y) in enumerate(list)
         for a in aaa
             z = under(y, a)
@@ -500,7 +510,7 @@ function orbit_with_edges(aaa, x, under::Function)
             i == l || push!(edges, (i, l))
         end
     end
-    return (list = list, edges = collect(edges))
+    return (list = list, edges = unique!(edges))
 end
 
 """
@@ -549,12 +559,13 @@ end
     orbit_with_kids(aaa, x, kids)
     orbit_with_kids(x, kids)
 
-Compute the orbit of `x` where an operator yields SEVERAL images: `kids(y, a)`
-returns a list of points rather than one. An action is the case where every
-list has one element, and a graph is the case of a single operator, whose
-`kids(y)` are the neighbours of a vertex, so this is the orbit algorithm and
-breadth first search in one function. With no operators given, `kids` is the
-only one: it takes the point alone, and the operator is the function itself.
+Compute the orbit of `x` where an operator yields SEVERAL images:
+`kids(y, a)` returns a list of points rather than one. An action is the case
+where every list has one element, and a graph is the case of a single
+operator, whose `kids(y)` are the neighbours of a vertex, so this is the
+orbit algorithm and breadth first search in one function. With no operators
+given, `kids` is the only one: it takes the point alone, and the operator is
+the function itself.
 
 Returns the list of points reachable from `x`.
 
@@ -576,7 +587,7 @@ julia> orbit_with_kids([1, 2], down)
 
 julia> adj = Dict(1 => [2, 3], 2 => [1], 3 => [1], 4 => [5], 5 => [4]);
 
-julia> print(sort(orbit_with_kids(1, v -> adj[v])))         # the component of 1
+julia> print(sort(orbit_with_kids(1, v -> adj[v])))    # the component of 1
 [1, 2, 3]
 ```
 """
@@ -592,7 +603,8 @@ function orbit_with_kids(aaa, x, kids::Function)
     return list
 end
 
-orbit_with_kids(x, kids::Function) = orbit_with_kids([kids], x, (y, a) -> a(y))
+orbit_with_kids(x, kids::Function) =
+    orbit_with_kids([kids], x, (y, a) -> a(y))
 
 ## edges from images
 """
@@ -656,9 +668,9 @@ end
     orbitx_with_words(aaa, xxx, under)
 
 Like [`orbit_with_words`](@ref OrbitAl.orbits.orbit_with_words), but from
-the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
-`list` and `words`, where `words[j][1]` is the index in `xxx` of the point the
-word for `list[j]` starts from.
+the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple
+of `list` and `words`, where `words[j][1]` is the index in `xxx` of the
+point the word for `list[j]` starts from.
 """
 function orbitx_with_words(aaa, xxx, under::Function)
     list = copy(xxx)
@@ -667,10 +679,9 @@ function orbitx_with_words(aaa, xxx, under::Function)
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
-            w = onWords(words[i], k)
             get!(index, z) do
                 push!(list, z)
-                push!(words, w)
+                push!(words, onWords(words[i], k))
                 length(list)
             end
         end
@@ -682,18 +693,20 @@ end
     orbitx_with_dist(aaa, xxx, under)
 
 Like [`orbit_with_dist`](@ref OrbitAl.orbits.orbit_with_dist), but from
-the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
-`list` and `dist`, the distance from the nearest point of `xxx`.
+the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple
+of `list` and `dist`, the distance from the nearest point of `xxx`.
 """
 function orbitx_with_dist(aaa, xxx, under::Function)
     list = copy(xxx)
+    index = Dict(x => i for (i, x) in enumerate(xxx))
     dist = [0 for x in xxx]
     for (i, y) in enumerate(list)
         for a in aaa
             z = under(y, a)
-            z in list || begin
+            get!(index, z) do
                 push!(list, z)
-                push!(dist, dist[i]+1)
+                push!(dist, dist[i] + 1)
+                length(list)
             end
         end
     end
@@ -704,15 +717,15 @@ end
     orbitx_with_edges(aaa, xxx, under)
 
 Like [`orbit_with_edges`](@ref OrbitAl.orbits.orbit_with_edges), but from
-the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple of
-`list` and `edges`.
+the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple
+of `list` and `edges`.
 """
 function orbitx_with_edges(aaa, xxx, under::Function)
     list = copy(xxx)
     index = Dict(x => i for (i, x) in enumerate(xxx))
-    edges = Set{Tuple{Int, Int}}()
+    edges = Tuple{Int, Int}[]
     for (i, y) in enumerate(list)
-        for (k, a) in enumerate(aaa)
+        for a in aaa
             z = under(y, a)
             l = get!(index, z) do
                 push!(list, z)
@@ -721,7 +734,7 @@ function orbitx_with_edges(aaa, xxx, under::Function)
             i == l || push!(edges, (i, l))
         end
     end
-    return (list = list, edges = collect(edges))
+    return (list = list, edges = unique!(edges))
 end
 
 
@@ -730,8 +743,9 @@ end
 """
     orbit_and_more(aaa, x, under)
 
-Compute the orbit of `x` under generators `aaa` with action `under`, tracking
-words, coset representatives, and a generator image table in parallel arrays.
+Compute the orbit of `x` under generators `aaa` with action `under`,
+tracking words, coset representatives, and a generator image table in
+parallel arrays.
 Returns a named tuple:
 - `list`: the orbit elements
 - `words`: shortest generator word reaching each element
@@ -871,8 +885,9 @@ isless(lft::Item, rgt::Item) = lft.key < rgt.key
 
 Compute the orbit starting from `item` (an `Item` wrapping the seed element)
 under generators `aaa` with action `under`. Populates each node's `:idx`,
-`:rep`, and `:word` data fields and links successor nodes via `next`. Returns
-the list of `Item` nodes.  The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+`:rep`, and `:word` data fields and links successor nodes via `next`.
+Returns the list of `Item` nodes.  The generators `aaa` must not be empty:
+the identity is made from `aaa[1]`.
 
 # Examples
 ```jldoctest
@@ -891,21 +906,19 @@ julia> print([x.key for x in o])
 """
 function orbit_with_data(aaa, item, under::Function)
     list = [item]
+    found = Dict(item => item)    # the node of each key
     item.data[:idx] = 1
-    item.data[:rep] = aaa[1]^0
+    item.data[:rep] = one(aaa[1])
     item.data[:word] = Int[]
     for x in list
         for (k, a) in enumerate(aaa)
             y = Item(under(x.key, a))
-            l = findfirst(==(y), list)
-            if isnothing(l)
+            z = get!(found, y) do
                 push!(list, y)
                 y.data[:idx] = length(list)
                 y.data[:rep] = x.data[:rep] * a
                 y.data[:word] = onWords(x.data[:word], k)
-                z = y
-            else
-                z = list[l]
+                y
             end
             push!(x.next, z)
         end
