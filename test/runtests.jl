@@ -860,6 +860,8 @@ using OrbitAl.modn
     @test inv(a) == F(5) && a / b == F(2) && a^6 == one(F) && a^-1 == inv(a)
     @test iszero(zero(a)) && isone(one(a)) && a + 2 == F(5)     # promotion of Int
     @test hash(F(10)) == hash(F(3)) && F(10) == F(3)
+    @test a == 3 && a == 10 && !isequal(a, 3) && !isequal(3, a)  # as hash
+    @test isequal(a, F(10)) && length(Set(Any[a, 3, 10, F(10)])) == 3
     @test_throws DivideError inv(zero(F))
     @test_throws ArgumentError Zn{1}(0)
     @test sprint(show, a) == "3 mod 7"
@@ -878,6 +880,19 @@ using OrbitAl.modn
     @test unite!(parent, 2 * f(1) + 5 * f(2), zero(f(1))) == 2     # solved for e_2
     @test find(parent, f(2)) == 2 * f(1)                           # e_2 = -5^-1 2 e_1 = 2 e_1
     @test Zn{2^61 - 1}(2^60) * Zn{2^61 - 1}(4) == Zn{2^61 - 1}(2)  # 2^62 = 2 * 2^61, via Int128
+
+    # the number theory, against brute force
+    M = OrbitAl.modn
+    for n in 1:200
+        units = [k for k in 1:n if gcd(k, n) == 1]
+        reached = orbitl(M.unitGens(n), 1 % n, (x, g) -> mod(x * g, n))
+        @test length(reached) == length(units) == M.totient(n)
+        @test M.mobius(n) == (any(n % d^2 == 0 for d in 2:n) ? 0 :
+                              (-1)^length(M.primePowers(n)))
+        s, m = M.squarePart(-n)
+        @test s^2 * m == -n && M.mobius(abs(m)) != 0
+    end
+    @test [M.primitiveRoot(p) for p in (2, 3, 5, 7, 23)] == [1, 2, 2, 3, 5]
 
     # both branches of the multiply, at the widest modulus each takes: below
     # 2^31 in Int64, above it in Int128

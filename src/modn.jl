@@ -8,9 +8,9 @@
 ##  Zn{n} holds a residue in [0, n).  For a prime n, this is the field F_n;
 ##  otherwise the ring Z/nZ, whose units are the residues coprime to n.
 ##  Products of residues below 2^31 are exact in Int64; above that they go
-##  through Int128, so n up to 2^62 is safe.  n is a type parameter, so a ring
-##  over Zn{n} carries its modulus in its type, no operation has to be told
-##  the mode, and the test on n is resolved at compile time.
+##  through Int128, so n up to 2^62 is safe.  n is a type parameter, so a
+##  ring over Zn{n} carries its modulus in its type, no operation has to be
+##  told the mode, and the test on n is resolved at compile time.
 ##
 module modn
 
@@ -21,16 +21,18 @@ export Zn, modulus, isunit, isPrimePower
 """
     Zn{n}(x)
 
-The residue of the integer `x` modulo `n`.  For a prime `n`, `Zn{n}` is the
-field ``\\mathbb{F}_n``; otherwise it is the ring ``\\mathbb{Z}/n\\mathbb{Z}``, where `inv`
-and `isunit` know which residues are units.
+The residue of the integer `x` modulo `n`.  For a prime `n`, `Zn{n}` is
+the field ``\\mathbb{F}_n``; otherwise it is the ring
+``\\mathbb{Z}/n\\mathbb{Z}``, where `inv` and `isunit` know which residues
+are units.
 """
 struct Zn{n} <: Number
     val::Int64
 
     function Zn{n}(x::Integer) where n
         n isa Int64 || throw(ArgumentError("the modulus $n is not an Int64"))
-        1 < n <= 1 << 62 || throw(ArgumentError("the modulus $n is out of range"))
+        1 < n <= 1 << 62 ||
+            throw(ArgumentError("the modulus $n is out of range"))
         new{n}(Int64(mod(x, n)))
     end
 end
@@ -60,14 +62,18 @@ Base.isone(x::Zn) = x.val == 1
 
 Base.:(==)(x::Zn{n}, y::Zn{n}) where n = x.val == y.val
 Base.hash(x::Zn{n}, h::UInt) where n = hash(x.val, hash(n, h))
+# a residue is == to every integer in its class (by promotion), which no
+# hash can follow; isequal, which Dict and Set use, keeps them apart
+Base.isequal(::Zn, ::Integer) = false
+Base.isequal(::Integer, ::Zn) = false
 
 Base.:+(x::Zn{n}, y::Zn{n}) where n = Zn{n}(x.val + y.val)
 Base.:-(x::Zn{n}) where n = Zn{n}(-x.val)
 Base.:-(x::Zn{n}, y::Zn{n}) where n = Zn{n}(x.val - y.val)
 # residues below 2^31 have products below 2^62, so the Int64 multiply is
 # exact; the Int128 of the wide case costs a library division
-Base.:*(x::Zn{n}, y::Zn{n}) where n =
-    n < (1 << 31) ? Zn{n}(x.val * y.val) : Zn{n}(mod(widemul(x.val, y.val), n))
+Base.:*(x::Zn{n}, y::Zn{n}) where n = n < (1 << 31) ?
+    Zn{n}(x.val * y.val) : Zn{n}(mod(widemul(x.val, y.val), n))
 
 # by the extended Euclidean algorithm: a DomainError if x is no unit
 function Base.inv(x::Zn{n}) where n
@@ -97,7 +103,11 @@ Zn{n}(x::Zn{n}) where n = x
 
 # the bare residue where the type is shown already, as in a Matrix{Zn{n}}
 function Base.show(io::IO, x::Zn{n}) where n
-    get(io, :typeinfo, Any) == Zn{n} ? print(io, x.val) : print(io, x.val, " mod ", n)
+    if get(io, :typeinfo, Any) == Zn{n}
+        print(io, x.val)
+    else
+        print(io, x.val, " mod ", n)
+    end
 end
 
 #############################################################################
@@ -127,8 +137,8 @@ end
 """
     isPrimePower(n)
 
-Return `true` if `n > 1` is a power of a single prime, i.e., `n = p^k` for some prime `p`
-and `k ≥ 1`.
+Return `true` if `n > 1` is a power of a single prime, i.e., `n = p^k` for
+some prime `p` and `k ≥ 1`.
 """
 isPrimePower(n::Int) = n > 1 && length(primePowers(n)) == 1
 
@@ -144,7 +154,8 @@ function squarePart(n)
     return s, m
 end
 
-##  the p-part of n != 0: the largest power of p dividing it, of the type of n
+##  the p-part of n != 0: the largest power of p dividing it, of the type
+##  of n
 function ppart(n, p)
     iszero(n) && throw(DomainError(n, "n must not be 0"))
     q = one(n)
@@ -156,13 +167,19 @@ end
 
 ##  the Möbius function and Euler's totient, from the prime powers q = p^k
 ##  exactly dividing n
-mobius(n) = (pq = primePowers(n); all(p == q for (p, q) in pq) ? (-1)^length(pq) : 0)
+function mobius(n)
+    pq = primePowers(n)
+    return all(p == q for (p, q) in pq) ? (-1)^length(pq) : 0
+end
 totient(n) = prod(q - q ÷ p for (p, q) in primePowers(n); init = 1)
 
 ##  the smallest primitive root mod the prime p: g with g^((p-1)/r) != 1 for
-##  each prime r dividing p - 1
-primitiveRoot(p) =
-    first(g for g in 2:p if all(powermod(g, (p - 1) ÷ r, p) != 1 for (r, _) in primePowers(p - 1)))
+##  each prime r dividing p - 1 (1 for p = 2)
+function primitiveRoot(p)
+    rs = [r for (r, _) in primePowers(p - 1)]
+    return first(g for g in 1:p-1
+                 if all(powermod(g, (p - 1) ÷ r, p) != 1 for r in rs))
+end
 
 ##  generators of the unit group (Z/n)^*, the Galois group of Q(E(n)): for
 ##  each prime power q exactly dividing n, generators of (Z/q)^*, lifted to
