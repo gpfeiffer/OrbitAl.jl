@@ -1460,6 +1460,16 @@ end
     s, t = Perm([2, 1, 3, 4, 5, 6]), Perm([1, 2, 4, 3, 5, 6])
     @test PermGp([s, t], Perm(6)) == PermGp([t, s, s * t], Perm(6))
     @test hash(PermGp([s, t], Perm(6))) == hash(PermGp([s * t, t], Perm(6)))
+    for _ in 1:20          # equal groups hash alike, whatever their generators
+        g, h = rand(S6), rand(S6)
+        G = PermGp([g, h], Perm(6))
+        K = PermGp([rand(G) for _ in 1:3], Perm(6))
+        K == G && @test hash(K) == hash(G)
+        @test hash(G) == hash(PermGp([h, g, g * h], Perm(6)))
+    end
+    @test elements(S6) == sort(orbit(S6.gens, S6.one, onRight))
+    M11 = PermGp(OrbitAl.permgroups.m11, Perm(11))
+    @test [size(sylowSubgroup(M11, p)) for p in (2, 3, 5, 11)] == [16, 9, 5, 11]
     @test PermGp([s], Perm(6)) != PermGp([t], Perm(6))
     @test length(orbit_with_stabilizer(S6.gens, PermGp([s], Perm(6)), onPoints).list) == 15
     @test size(normalizer(S6, PermGp([s], Perm(6)))) == 48
@@ -1541,6 +1551,11 @@ end
     # S4: 9 subgroups of order 2, 4 of order 3, 3 cyclic of order 4
     S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4))
     @test sort(order.(zuppos(S4))) == [fill(2, 9); fill(3, 4); fill(4, 3)]
+    # S5: one generator per cyclic subgroup of prime power order
+    S5 = PermGp(transpositions(5), Perm(5))
+    cyc(g) = Set(orbit([g], g, onRight))
+    pp = Set(cyc(g) for g in elements(S5) if isPrimePower(order(g)))
+    @test Set(cyc.(zuppos(S5))) == pp && length(zuppos(S5)) == length(pp)
 end
 
 @testset "Words for Elements" begin

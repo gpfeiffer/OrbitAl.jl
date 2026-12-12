@@ -19,7 +19,8 @@ export APermGp, PermGp, cyclicGroup
 export elements, conjClasses, closure, subgroups, subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
 export isPrimePower, zuppos, normalizer, sylowSubgroup
-export support, orbitsOfGroup, isTransitive, minimalBlocks, blockSystem, isPrimitive
+export support, orbitsOfGroup, isTransitive
+export minimalBlocks, blockSystem, isPrimitive
 
 """
     APermGp
@@ -35,7 +36,8 @@ abstract type APermGp end
 """
     PermGp(gens, one)
 
-A permutation group with generators `gens::Vector{Perm}` and identity element `one`.
+A permutation group with generators `gens::Vector{Perm}` and identity
+element `one`.
 
 # Examples
 ```jldoctest
@@ -86,19 +88,21 @@ cyclicGroup(r::Int) = PermGp([Perm(r, [collect(1:r)])], Perm(r))
 
 Return all elements of `group` as a sorted vector.
 """
-elements(group::APermGp) = sort(orbit(group.gens, group.one, onRight))
+elements(group::APermGp) = sort(orbitl(group.gens, group.one, onRight))
 
 ## equality, comparison
 """
     group == other
 
 Two groups are equal if each contains the generators of the other, by
-membership tests: no elements are listed.  Equal groups have the same order,
-and so the same `hash`.  This makes groups usable as points of
+membership tests: no elements are listed.  Equal groups have the same
+orbits on points, and `hash` is that of the orbits: cheap, and different
+for most conjugates.  This makes groups usable as points of
 `orbit_with_stabilizer`, e.g., under conjugation.
 """
-==(group::APermGp, other::APermGp) = all(in(other), group.gens) && all(in(group), other.gens)
-hash(group::APermGp, h::UInt) = hash(size(group), h)
+==(group::APermGp, other::APermGp) =
+    all(in(other), group.gens) && all(in(group), other.gens)
+hash(group::APermGp, h::UInt) = hash(sort.(orbitsOfGroup(group)), h)
 isless(group::APermGp, other::APermGp) = elements(group) < elements(other)
 
 """
@@ -112,7 +116,7 @@ julia> using OrbitAl
 
 julia> C4 = PermGp([Perm([2, 3, 4, 1])], Perm(4));
 
-julia> size(C4), size(closure(C4, Perm([3, 2, 1, 4])))    # the dihedral group of order 8
+julia> size(C4), size(closure(C4, Perm([3, 2, 1, 4])))    # dihedral, order 8
 (4, 8)
 ```
 """
@@ -128,13 +132,14 @@ computed by orbit enumeration under the closure action.
 subgroups(group) = orbit(elements(group), PermGp(group.one), onGroups)
 
 ## conjugation
-class(group::APermGp, a::Perm) = orbit(group.gens, a, onPoints)
+class(group::APermGp, a::Perm) = orbitl(group.gens, a, onPoints)
 ^(a::Perm, group::APermGp) = Orbit(group, sort(class(group, a)))
 
 ^(group::APermGp, a::Perm) = PermGp([x^a for x in group.gens], group.one)
 
 subgpClass(gp::APermGp, subgp::APermGp) = orbit(gp.gens, subgp, onPoints)
-^(subgp::APermGp, group::APermGp) = Orbit(group, sort(subgpClass(group, subgp)))
+^(subgp::APermGp, group::APermGp) =
+    Orbit(group, sort(subgpClass(group, subgp)))
 
 ## conjugacy classes
 
@@ -214,14 +219,16 @@ julia> print([(size(c), order(c.elts[1])) for c in conjClasses(S4)])
 [(1, 1), (6, 2), (6, 4), (8, 3), (3, 2)]
 ```
 """
-conjClasses(gp::APermGp) = [Orbit(gp, sort(c)) for c in first(elementClasses(gp))]
+conjClasses(gp::APermGp) =
+    [Orbit(gp, sort(c)) for c in first(elementClasses(gp))]
 
 onSubgpClasses(x, a) = onGroups(x.elts[1], a)^(x.group)
 
 """
     subgpClasses(gp)
 
-Return the conjugacy classes of subgroups of `gp` as a vector of `Orbit` objects.
+Return the conjugacy classes of subgroups of `gp` as a vector of `Orbit`
+objects.
 
 # Examples
 ```jldoctest
@@ -300,10 +307,11 @@ julia> orbitsOfGroup(G, support(G))
 ```
 """
 function orbitsOfGroup(G::APermGp, Ω = domain(G))
-    orbs, seen = Vector{Int}[], falses(degree(G))    # one bit vector for all orbits
+    orbs = Vector{Int}[]
+    seen = falses(degree(G))            # one bit vector for all orbits
     for x in Ω
         seen[x] && continue
-        O = [x]; seen[x] = true                      # as orbitl(G.gens, x, onPoints)
+        O = [x]; seen[x] = true         # as orbitl(G.gens, x, onPoints)
         for y in O, g in G.gens
             z = y^g
             seen[z] || (seen[z] = true; push!(O, z))
@@ -357,7 +365,8 @@ rand(group::APermGp) = randomGroupElement(group)
 """
     memberOfGroup(group::PermGp, perm)
 
-Return `true` if `perm` belongs to `group`, using a recursive sifting algorithm.
+Return `true` if `perm` belongs to `group`, using a recursive sifting
+algorithm.
 
 # Examples
 ```jldoctest
@@ -393,9 +402,9 @@ inverseWord(w) = -reverse(w)
 function orbit_with_stabilizer_words(aaa, words, x)
     list = [x]
     index = Dict(x => 1)
-    reps = [aaa[1]^0]
+    reps = [one(aaa[1])]
     reps_words = [Int[]]
-    stab = Dict{Perm, Vector{Int}}()    # the Schreier generators, with their words
+    stab = Dict{Perm, Vector{Int}}()   # the Schreier generators, with words
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = y^a
@@ -407,19 +416,22 @@ function orbit_with_stabilizer_words(aaa, words, x)
                 push!(reps_words, w)
                 length(list)
             end
-            t == reps[l] || get!(stab, t / reps[l], [w; inverseWord(reps_words[l])])
+            t == reps[l] && continue
+            get!(() -> [w; inverseWord(reps_words[l])], stab, t / reps[l])
         end
     end
-    return (list = list, index = index, reps = reps, words = reps_words, stab = stab)
+    return (list = list, index = index, reps = reps, words = reps_words,
+            stab = stab)
 end
 
 """
     wordOfElement(group, a)
 
-Return a word for `a` in the generators of `group`, as a list of indices, with
-`-k` for the inverse of generator `k`, or `nothing` if `a` is not in `group`.
-Like `memberOfGroup`, this works along the stabilizer chain, with a word for
-each transversal element and each Schreier generator.  The words can be long.
+Return a word for `a` in the generators of `group`, as a list of indices,
+with `-k` for the inverse of generator `k`, or `nothing` if `a` is not in
+`group`.  Like `memberOfGroup`, this works along the stabilizer chain, with
+a word for each transversal element and each Schreier generator.  The words
+can be long.
 
 # Examples
 ```jldoctest
@@ -427,16 +439,19 @@ julia> using OrbitAl
 
 julia> G = PermGp(transpositions(4), Perm(4));
 
-julia> w = wordOfElement(G, Perm([4, 3, 2, 1]));
+julia> a = Perm([4, 3, 2, 1]); w = wordOfElement(G, a);
 
-julia> prod(k > 0 ? G.gens[k] : inv(G.gens[-k]) for k in w) == Perm([4, 3, 2, 1]), length(w)
+julia> prod(k > 0 ? G.gens[k] : inv(G.gens[-k]) for k in w) == a, length(w)
 (true, 6)
 
-julia> isnothing(wordOfElement(PermGp([Perm([2, 3, 1])], Perm(3)), Perm([2, 1, 3])))
+julia> C3 = PermGp([Perm([2, 3, 1])], Perm(3));
+
+julia> isnothing(wordOfElement(C3, Perm([2, 1, 3])))
 true
 ```
 """
-function wordOfElement(group::PermGp, a::Perm, words = [[k] for k in eachindex(group.gens)])
+function wordOfElement(group::PermGp, a::Perm,
+                       words = [[k] for k in eachindex(group.gens)])
     is_trivial(group) && return a == group.one ? Int[] : nothing
     x = last_moved(group)
     orb = orbit_with_stabilizer_words(group.gens, words, x)
@@ -462,7 +477,9 @@ julia> S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4));
 
 julia> V4 = PermGp([Perm([2, 1, 4, 3]), Perm([3, 4, 1, 2])], Perm(4));
 
-julia> size(normalizer(S4, V4)), size(normalizer(S4, PermGp([Perm([2, 1, 3, 4])], Perm(4))))
+julia> C2 = PermGp([Perm([2, 1, 3, 4])], Perm(4));
+
+julia> size(normalizer(S4, V4)), size(normalizer(S4, C2))
 (24, 4)
 ```
 """
@@ -490,12 +507,16 @@ julia> sizeOfGroup(sylowSubgroup(PermGp(transpositions(6), Perm(6)), 2))
 function sylowSubgroup(G::APermGp, p::Int)
     isprime(p) || throw(ArgumentError("p = $p is not a prime"))
     P, n = PermGp(G.one), size(G)
+    N = G                                  # N_G(P), or nothing when P grew
     while (n ÷ size(P)) % p == 0
-        x = rand(normalizer(G, P))
+        isnothing(N) && (N = normalizer(G, P))
+        x = rand(N)
         k = order(x)
         while k % p == 0; k ÷= p; end
         x = x^k                            # a p-element of N_G(P)
-        x in P || (P = closure(P, x))      # then <P, x> = P<x> is a p-group
+        if !(x in P)                       # then <P, x> = P<x> is a p-group
+            P, N = closure(P, x), nothing
+        end
     end
     return P
 end
@@ -519,7 +540,9 @@ generators on `n` points.
 ```jldoctest
 julia> using OrbitAl
 
-julia> W = PermGp([Perm([2,1,3,4,5,6]), Perm([3,4,1,2,5,6]), Perm([3,4,5,6,1,2])], Perm(6));
+julia> s, t = Perm([2,1,3,4,5,6]), Perm([3,4,1,2,5,6]);
+
+julia> W = PermGp([s, t, Perm([3,4,5,6,1,2])], Perm(6));
 
 julia> minimalBlocks(W, 1, 2)
 3-element Vector{Vector{Int64}}:
@@ -535,11 +558,12 @@ function minimalBlocks(G::APermGp, a::Int, b::Int)
     # an orbit loop over pairs
     for p in pairs, g in G.gens
         q = onPairs(p, g)
-        unite!(parent, q...) == 0 || push!(pairs, q)    # 0: same class already
+        unite!(parent, q...) == 0 || push!(pairs, q)  # 0: same class already
     end
 
     # the classes on the orbit of a, the block of a first
-    return sort(classes(parent, orbitl(G.gens, a, onPoints)), by = B -> (a ∉ B, B))
+    blocks = classes(parent, orbitl(G.gens, a, onPoints))
+    return sort(blocks, by = B -> (a ∉ B, B))
 end
 
 """
@@ -551,11 +575,11 @@ if there is none.  The block of `a` and `b` is the same for all `b` in an
 orbit of the stabilizer `G_a`, so it suffices to try one `b` from each such
 suborbit, other than `{a}`: its smallest point, the root of its tree when
 Union-Find computes the suborbits.  The first `minimalBlocks(G, a, b)` with
-more than one block is returned.  Here `stab` are generators of `G_a`, or of a
-subgroup of `G_a`, whose finer orbits do just as well.  By default, `a` is
-the largest moved point, with the Schreier generators of `G_a`; a group with
-a stabilizer chain uses its first base point instead, and the strong
-generators of `G_a` from the chain.
+more than one block is returned.  Here `stab` are generators of `G_a`, or
+of a subgroup of `G_a`, whose finer orbits do just as well.  By default,
+`a` is the largest moved point, with the Schreier generators of `G_a`; a
+group with a stabilizer chain uses its first base point instead, and the
+strong generators of `G_a` from the chain.
 
 # Examples
 ```jldoctest
@@ -575,12 +599,12 @@ julia> blockSystem(S4) === nothing, isPrimitive(C4), isPrimitive(S4)
 ```
 """
 function blockSystem(G::APermGp, a::Int, stab)
-    parent = collect(domain(G))                  # the orbits of ⟨stab⟩, by Union-Find
+    parent = collect(domain(G))     # the orbits of ⟨stab⟩, by Union-Find
     for g in stab, x in eachindex(parent)
         unite!(parent, x, x^g)
     end
     for b in orbitl(G.gens, a, onPoints)
-        b != a && parent[b] == b || continue     # one root per suborbit, not {a}
+        b != a && parent[b] == b || continue   # a root per suborbit, not {a}
         blocks = minimalBlocks(G, a, b)
         length(blocks) > 1 && return blocks
     end
@@ -590,7 +614,8 @@ end
 function blockSystem(G::APermGp)
     is_trivial(G) && return nothing
     a = last_moved(G)
-    return blockSystem(G, a, unique(orbit_with_stabilizer(G.gens, a, onPoints).stab))
+    stab = unique(orbit_with_stabilizer(G.gens, a, onPoints).stab)
+    return blockSystem(G, a, stab)
 end
 
 """
@@ -624,22 +649,18 @@ isPrimitive(G::APermGp) = isTransitive(G) && isnothing(blockSystem(G))
 """
     zuppos(group)
 
-Return one generator for each cyclic subgroup of prime-power order (zuppo) of `group`.
-The returned generators suffice to find all subgroups of `group` under the closure action.
+Return one generator for each cyclic subgroup of prime-power order (zuppo)
+of `group`.  The returned generators suffice to find all subgroups of
+`group` under the closure action.
 """
 function zuppos(group::APermGp)
-    list = [group.one]
     Z = Perm[]
-    for g in list
-        for a in group.gens
-            z = g * a
-            z ∈ list || push!(list, z)
-        end
-        g == group.one && continue
+    found = Set{Perm}()     # the generators of the cyclic subgroups in Z
+    for g in orbitl(group.gens, group.one, onRight)
         ord = order(g)
-        isPrimePower(ord) || continue
-        any(order(z) == ord && g ∈ orbit([z], group.one, onRight) for z in Z) && continue
+        isPrimePower(ord) && g ∉ found || continue
         push!(Z, g)
+        union!(found, g^k for k in 1:ord if gcd(k, ord) == 1)
     end
     return Z
 end
