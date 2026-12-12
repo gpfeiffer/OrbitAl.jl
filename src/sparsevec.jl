@@ -18,7 +18,7 @@ positions can be any positive integers, and `length(v)` is the number of its
 nonzero coefficients, so `length(v) > 0` means `!iszero(v)`.
 """
 struct SparseVec{T}
-    poss::Vector{Int}  # the positions of the nonzero coefficients, increasing
+    poss::Vector{Int}  # the positions of the nonzero coefficients, sorted
     vals::Vector{T}    # the coefficients
 end
 
@@ -46,7 +46,7 @@ The sparse vector of the dense vector `v`.  A row vector, or any other array,
 is read as the plain vector `v[:]`.
 """
 function SparseVec(v::AbstractArray)
-    v = v[:]
+    v = vec(v)
     poss = findall(!iszero, v)
     return SparseVec(poss, v[poss])
 end
@@ -103,9 +103,8 @@ function Base.:+(v::SparseVec, w::SparseVec)
             k += 1
         else                                                # in both
             c = v.vals[j] + w.vals[k]
-            iszero(c) || begin
-                push!(poss, v.poss[j])
-                push!(vals, c)
+            if !iszero(c)
+                push!(poss, v.poss[j]); push!(vals, c)
             end
             j += 1; k += 1
         end
@@ -113,8 +112,9 @@ function Base.:+(v::SparseVec, w::SparseVec)
     return SparseVec(poss, vals)
 end
 
-##  a scalar c acts from the left; c is untyped, for coefficients that are not
-##  Numbers (Hecke algebras), but an array would be broadcast entry by entry
+##  a scalar c acts from the left; c is untyped, for coefficients that are
+##  not Numbers (Hecke algebras), but an array would be broadcast entry by
+##  entry
 Base.:*(c, v::SparseVec) = nonzero(v.poss, c .* v.vals)
 Base.:*(c::AbstractArray, v::SparseVec) =
     throw(ArgumentError("an array is not a scalar for a SparseVec"))
@@ -129,8 +129,10 @@ Base.hash(v::SparseVec, h::UInt) = hash(v.poss, hash(v.vals, h))
 
 function Base.show(io::IO, v::SparseVec)
     length(v) > 0 || return print(io, "0")
-    cf(c) = isone(c) ? "" : "(" * sprint(show, c; context = :typeinfo => typeof(c)) * ")"
-    print(io, join([cf(c) * "e$i" for (i, c) in zip(v.poss, v.vals)], " + "))
+    cf(c) = isone(c) ? "" :
+        "(" * sprint(show, c; context = :typeinfo => typeof(c)) * ")"
+    terms = [cf(c) * "e$i" for (i, c) in zip(v.poss, v.vals)]
+    print(io, join(terms, " + "))
 end
 
 end # module

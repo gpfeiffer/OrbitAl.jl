@@ -229,7 +229,11 @@ using OrbitAl.presentations
 using OrbitAl.enumerator
 
 @testset "Coset Enumeration" begin
-    for (name, index, order) in [(:G4, 8, 24), (:G12, 24, 48), (:G333, 9, 54)]
+    for (name, index, order) in [(:A2, 3, 6), (:A3, 4, 24), (:G4, 8, 24),
+            (:G5, 24, 72), (:G6, 16, 48), (:G7, 48, 144), (:G8, 24, 96),
+            (:G9, 48, 192), (:G10, 72, 288), (:G11, 144, 576),
+            (:G12, 24, 48), (:G13, 48, 96), (:G17, 240, 1200),
+            (:G24, 42, 336), (:G29, 160, 7680), (:G333, 9, 54)]
         G = getfield(presentations, name)
         T = coset_table(G, G.sbgp)
         @test T.active == index == length(active_cosets(T))
