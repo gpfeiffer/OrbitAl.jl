@@ -9,7 +9,6 @@ module hecke
 
 using ..permutation
 using ..coxeter
-import ..coxeter: isLeftDescent
 import ..unionfind: isunit
 
 export HeckeAlg, HElt, Tw, isunit
@@ -34,7 +33,8 @@ end
 
 ##  an integer q would fail only later, at the first inverse, as inv(2) = 0.5
 HeckeAlg(W::CoxeterGp, q::Integer) =
-    throw(ArgumentError("q = $q must be an element of a field, such as $q//1"))
+    throw(ArgumentError(
+        "q = $q must be an element of a field, such as $q//1"))
 
 Base.show(io::IO, H::HeckeAlg) =
     print(io, "HeckeAlg(rank ", length(H.W.gens), ", q = ", H.q, ")")
@@ -63,7 +63,8 @@ The basis element ``T_w`` of `H`, for the element ``w = s_1 \\cdots s_k`` of
 reduced: `Tw(H, 1, 1)` is the identity, as is `Tw(H)`.  Only for a reduced
 word is ``T_w`` the product ``T_{s_1} \\cdots T_{s_k}``.
 """
-Tw(H::HeckeAlg, word::Int...) = HElt(H, Dict(permCoxeterWord(H.W, [word...]) => one(H.q)))
+Tw(H::HeckeAlg, word::Int...) =
+    HElt(H, Dict(permCoxeterWord(H.W, [word...]) => one(H.q)))
 
 Base.zero(H::HeckeAlg{C}) where C = HElt(H, Dict{Perm, C}())
 Base.one(H::HeckeAlg) = Tw(H)
@@ -82,14 +83,16 @@ function algebra(h::HElt, g::HElt)
     return h.H
 end
 
-Base.:+(h::HElt, g::HElt) = clean(algebra(h, g), mergewith(+, h.coeffs, g.coeffs))
+Base.:+(h::HElt, g::HElt) =
+    clean(algebra(h, g), mergewith(+, h.coeffs, g.coeffs))
 Base.:*(c::Number, h::HElt{C}) where C =
     clean(h.H, Dict{Perm, C}(w => c * a for (w, a) in h.coeffs))
 Base.:-(h::HElt) = (-1) * h
 Base.:-(h::HElt, g::HElt) = h + (-g)
 
-##  whether l(ws) < l(w), from the action of w on the roots
-isRightDescent(W, w, s) = isLeftDescent(W, inv(w), s)
+##  whether l(ws) < l(w): whether w^-1 sends the simple root a_s to a
+##  negative root, i.e., the root that w sends to a_s is negative
+isRightDescent(W, w, s) = findfirst(==(s), w.list) > W.data[:N]
 
 ##  h * T_s
 function mulgen(h::HElt, s::Int)
@@ -149,14 +152,17 @@ reduced, then ``h^{-1} = c^{-1} T_{s_k}^{-1} \\cdots T_{s_1}^{-1}``, where
 function Base.inv(h::HElt)
     isunit(h) || error("not a monomial unit: ", h)
     w, c = only(h.coeffs)
-    return foldl(mulinv, reverse(coxeterWord(h.H.W, w)); init = inv(c) * one(h))
+    word = reverse(coxeterWord(h.H.W, w))
+    return foldl(mulinv, word; init = inv(c) * one(h))
 end
 
 function Base.show(io::IO, h::HElt)
     iszero(h) && return print(io, "0")
-    terms = sort([(coxeterWord(h.H.W, w), c) for (w, c) in h.coeffs], by = t -> (length(t[1]), t[1]))
+    terms = [(coxeterWord(h.H.W, w), c) for (w, c) in h.coeffs]
+    sort!(terms, by = t -> (length(t[1]), t[1]))
     cf(c) = sprint(show, c; context = :typeinfo => typeof(c))
-    term(word, c) = isempty(word) ? cf(c) : (isone(c) ? "" : c == -1 ? "-" : cf(c)) * "T" * join(word)
+    prefix(c) = isone(c) ? "" : c == -1 ? "-" : cf(c)
+    term(word, c) = isempty(word) ? cf(c) : prefix(c) * "T" * join(word)
     print(io, join([term(word, c) for (word, c) in terms], " + "))
 end
 

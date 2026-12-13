@@ -40,8 +40,10 @@ Base.iszero(x::PElt) = isempty(x.idx)
 
 function Base.show(io::IO, x::PElt)
     isempty(x.idx) && return print(io, "0")
-    cf(c) = isone(c) ? "" : "(" * sprint(show, c; context = :typeinfo => typeof(c)) * ")"
-    print(io, join([cf(c) * "b$i" for (i, c) in zip(x.idx, x.val)], " + "))
+    cf(c) = isone(c) ? "" :
+        "(" * sprint(show, c; context = :typeinfo => typeof(c)) * ")"
+    terms = [cf(c) * "b$i" for (i, c) in zip(x.idx, x.val)]
+    print(io, join(terms, " + "))
 end
 
 """
@@ -61,7 +63,8 @@ end
 The inverse of the coefficient `c` of `Lambda`: `inv(c)`, except that an
 integer is a unit only at `±1` (an `ArgumentError` otherwise).
 """
-inverse(x::Integer) = abs(x) == 1 ? x : throw(ArgumentError("$x is not a unit"))
+inverse(x::Integer) =
+    abs(x) == 1 ? x : throw(ArgumentError("$x is not a unit"))
 inverse(x) = inv(x)
 
 """
@@ -76,7 +79,10 @@ function scale(c, x::PElt{T}) where T
     idx = Int32[]; val = T[]
     for k in eachindex(x.idx)
         v = c * x.val[k]
-        iszero(v) || (push!(idx, x.idx[k]); push!(val, v))
+        iszero(v) || begin
+            push!(idx, x.idx[k])
+            push!(val, v)
+        end
     end
     PElt{T}(idx, val)
 end
@@ -96,7 +102,10 @@ function lincomb(x::PElt{T}, y::PElt{T}, sgn::Int) where T
             j += 1
         else
             v = sgn == 1 ? x.val[i] + y.val[j] : x.val[i] - y.val[j]
-            iszero(v) || (push!(idx, x.idx[i]); push!(val, v))
+            iszero(v) || begin
+                push!(idx, x.idx[i])
+                push!(val, v)
+            end
             i += 1; j += 1
         end
     end
@@ -120,11 +129,12 @@ Base.:*(x::PElt{T}, c::T) where T = scale(c, x)
 ##  on a dense buffer and turned into an element once, at the end.  Only the
 ##  slots touched are visited, so the cost is the support and not the rank.
 ##
-##  The buffers are POOLED and the pool is indexed by depth, because a product
-##  may be computed while a caller holds one: `mul` multiplies along a memo of
-##  prefixes, and a caller may nest a walk inside a walk.  One shared buffer
-##  would be silently corrupted by that, and the result would look plausible.
-##  Nothing here is threaded and the pool does not pretend to be thread-safe.
+##  The buffers are POOLED and the pool is indexed by depth, because a
+##  product may be computed while a caller holds one: `mul` multiplies along
+##  a memo of prefixes, and a caller may nest a walk inside a walk.  One
+##  shared buffer would be silently corrupted by that, and the result would
+##  look plausible.  Nothing here is threaded and the pool does not pretend
+##  to be thread-safe.
 ##
 mutable struct Acc{T}
     buf::Vector{T}
@@ -136,13 +146,17 @@ Acc{T}(d::Integer, z::T) where T = Acc{T}(fill(z, d), Int32[], falses(d))
 
 ##  add v into slot y, recording the slot the first time it is reached
 @inline function add!(a::Acc{T}, y::Integer, v::T) where T
-    a.mark[y] || (a.mark[y] = true; push!(a.touched, y))
+    a.mark[y] || begin
+        a.mark[y] = true
+        push!(a.touched, y)
+    end
     a.buf[y] += v
     nothing
 end
 
 ##  add c s into slot y
-@inline addmul!(a::Acc{T}, y::Integer, c::T, s::T) where T = add!(a, y, c * s)
+@inline addmul!(a::Acc{T}, y::Integer, c::T, s::T) where T =
+    add!(a, y, c * s)
 
 ##  empty the touched slots into a canonical element, leaving the buffer zero
 function collect!(a::Acc{T}, z::T) where T
@@ -152,7 +166,10 @@ function collect!(a::Acc{T}, z::T) where T
         v = a.buf[y]
         a.buf[y] = z
         a.mark[y] = false
-        iszero(v) || (push!(idx, y); push!(val, v))
+        iszero(v) || begin
+            push!(idx, y)
+            push!(val, v)
+        end
     end
     empty!(a.touched)
     PElt{T}(idx, val)
@@ -167,24 +184,28 @@ An algebra on a prefix-closed basis of positive words, with the right and
 left multiplications by each generator stored.
 
 `params[j] = [c_0, .., c_(k-1)]`, constant term first, is the minimal
-polynomial of the generator `p_j`: `T^k = c_(k-1) T^(k-1) + .. + c_1 T + c_0`.
+polynomial of the generator `p_j`:
+`T^k = c_(k-1) T^(k-1) + .. + c_1 T + c_0`.
 Generators that share a minimal polynomial share a vector.
 """
 mutable struct PAlg{T}
     name::String
     d::Int                                  # the rank over Lambda
     ngens::Int                              # the generators
-    params::Vector{Vector{T}}               # one minimal polynomial per generator
-    words::Vector{Vector{Int}}              # b_x as a positive word in 1 .. ngens
+    params::Vector{Vector{T}}               # minimal polynomials
+    words::Vector{Vector{Int}}              # b_x as a word in 1 .. ngens
     parent::Vector{Int}
     letter::Vector{Int}
     right::Vector{Vector{PElt{T}}}          # right[j][x] = b_x T_j
     left::Vector{Vector{PElt{T}}}           # left[j][x]  = T_j b_x
-    suf::Vector{Int}                        # b_x's word as a node of the trie of all suffixes
-    sufnext::Vector{Int}                    # the node of `s w` maps to the node of `w`; node 1 is the empty word
+    ##  the trie of all suffixes: suf[x] is the node of b_x's word, and
+    ##  sufnext maps the node of `s w` to the node of `w`; node 1 is the
+    ##  empty word
+    suf::Vector{Int}
+    sufnext::Vector{Int}
     sufletter::Vector{Int}
-    bylength::Vector{Int}                   # the basis, by increasing word length
-    accs::Vector{Acc{T}}                    # the buffer pool, indexed by depth
+    bylength::Vector{Int}                   # the basis, by word length
+    accs::Vector{Acc{T}}                    # the buffer pool, by depth
     depth::Int
     cyclic::Bool
 end
@@ -223,7 +244,8 @@ tau(A::PAlg{T}, h::PElt{T}) where T = coefficient(h, 1, zeroc(A))
 
 The coefficient of `b_i` in `h`, with the zero taken from `A`.
 """
-coefficient(A::PAlg{T}, h::PElt{T}, i::Integer) where T = coefficient(h, i, zeroc(A))
+coefficient(A::PAlg{T}, h::PElt{T}, i::Integer) where T =
+    coefficient(h, i, zeroc(A))
 
 """
     iscyclic(A)
@@ -243,12 +265,14 @@ function PAlg(name::AbstractString, params::Vector{Vector{T}},
               words::Vector{Vector{Int}}, right, left) where T
     d = length(words)
     d >= 1 || throw(ArgumentError("the basis is empty"))
-    isempty(words[1]) || throw(ArgumentError("the first basis element is not 1"))
+    isempty(words[1]) ||
+        throw(ArgumentError("the first basis element is not 1"))
     index = Dict(w => x for (x, w) in enumerate(words))
     length(index) == d || throw(ArgumentError("the basis repeats a word"))
-    parent = [isempty(w) ? 0 : get(index, w[1:end-1]) do
-                  throw(ArgumentError("the basis is not closed under prefixes: $w"))
-              end for w in words]
+    notclosed(w) = throw(ArgumentError(
+        "the basis is not closed under prefixes: $w"))
+    parent = [isempty(w) ? 0 : get(() -> notclosed(w), index, w[1:end-1])
+              for w in words]
     all(x -> x == 1 || parent[x] < x, 1:d) ||
         throw(ArgumentError("the basis is not ordered along its tree"))
 
@@ -291,8 +315,8 @@ function cyclicAlg(params::AbstractVector{T}) where T
     ##  b_(j+1) T_1 = u^(j+1), which is a basis element until it folds back
     ##  (to the c_m that are not zero, so that the row is canonical)
     fold = [m for m in 1:k if !iszero(params[m])]
-    rows = [j < k - 1 ? PElt{T}(Int32[j + 2], T[o]) : PElt{T}(Int32.(fold), T[params[m] for m in fold])
-            for j in 0:k-1]
+    top = PElt{T}(Int32.(fold), T[params[m] for m in fold])   # u^k
+    rows = [j < k - 1 ? PElt{T}(Int32[j + 2], T[o]) : top for j in 0:k-1]
     PAlg("Z$k", [collect(T, params)], words, [rows], [rows])
 end
 
@@ -354,7 +378,8 @@ by Horner on
 
 `c_0` is the only coefficient that has to be a unit.
 """
-function mulinv(A::PAlg{T}, x::PElt{T}, mats::Vector{PElt{T}}, j::Int) where T
+function mulinv(A::PAlg{T}, x::PElt{T}, mats::Vector{PElt{T}},
+                j::Int) where T
     c = A.params[j]
     img = x
     for i in length(c)-1:-1:1
@@ -366,22 +391,26 @@ end
 ##  A letter is a signed label: -s is the inverse of the generator s.  A word
 ##  multiplies on the right letter by letter from the left, and on the left
 ##  letter by letter from the right, so both read in the order written.
-rmulletter(A::PAlg, x::PElt, s::Int) = s > 0 ? rmulgen(A, x, s) : mulinv(A, x, A.right[-s], -s)
-lmulletter(A::PAlg, s::Int, x::PElt) = s > 0 ? lmulgen(A, s, x) : mulinv(A, x, A.left[-s], -s)
+rmulletter(A::PAlg, x::PElt, s::Int) =
+    s > 0 ? rmulgen(A, x, s) : mulinv(A, x, A.right[-s], -s)
+lmulletter(A::PAlg, s::Int, x::PElt) =
+    s > 0 ? lmulgen(A, s, x) : mulinv(A, x, A.left[-s], -s)
 
 """
     rmulword(A, x, w)
 
 `x T_w` for a word `w` in the signed labels `±1 .. ±ngens`.
 """
-rmulword(A::PAlg, x::PElt, w) = foldl((h, s) -> rmulletter(A, h, s), w; init = x)
+rmulword(A::PAlg, x::PElt, w) =
+    foldl((h, s) -> rmulletter(A, h, s), w; init = x)
 
 """
     lmulword(A, w, x)
 
 `T_w x` for a word `w` in the signed labels `±1 .. ±ngens`.
 """
-lmulword(A::PAlg, w, x::PElt) = foldr((s, h) -> lmulletter(A, s, h), w; init = x)
+lmulword(A::PAlg, w, x::PElt) =
+    foldr((s, h) -> lmulletter(A, s, h), w; init = x)
 
 """
     element(A, w)
@@ -492,8 +521,11 @@ function mul(A::PAlg{T}, x::PElt{T}, y::PElt{T}) where T
         addall(A, [(y.val[k], memo[y.idx[k]]) for k in eachindex(y.idx)])
     else
         memo = Dict{Int,PElt{T}}(1 => y)
-        left(t) = get!(() -> lmulgen(A, A.sufletter[t], left(A.sufnext[t])), memo, t)
-        addall(A, [(x.val[k], left(A.suf[x.idx[k]])) for k in eachindex(x.idx)])
+        left(t) = get!(memo, t) do
+            lmulgen(A, A.sufletter[t], left(A.sufnext[t]))
+        end
+        addall(A, [(x.val[k], left(A.suf[x.idx[k]]))
+                   for k in eachindex(x.idx)])
     end
 end
 
@@ -526,7 +558,10 @@ function fromcoeffs(A::PAlg{T}, l::AbstractVector) where T
     idx = Int32[]
     val = T[]
     for k in 1:A.d
-        iszero(l[k]) || (push!(idx, Int32(k)); push!(val, T(l[k])))
+        iszero(l[k]) || begin
+            push!(idx, Int32(k))
+            push!(val, T(l[k]))
+        end
     end
     PElt{T}(idx, val)
 end
@@ -550,11 +585,11 @@ end
 ##
 ##  Units.
 ##
-##  A basis element is a unit, and so is a product of a basis element with the
-##  inverse of another.  `findUnitInverse` recognises `c b`, `c b^-1 b'` and
-##  `c b b'^-1` for a unit `c` of `Lambda`, and verifies every candidate by
-##  multiplying it out; it is the test a search for an invertible pivot wants,
-##  where the norm through `multMatrix` is correct and too expensive.
+##  A basis element is a unit, and so is a product of a basis element with
+##  the inverse of another.  `findUnitInverse` recognises `c b`, `c b^-1 b'`
+##  and `c b b'^-1` for a unit `c` of `Lambda`, and verifies every candidate
+##  by multiplying it out; it is the test a search for an invertible pivot
+##  wants, where the norm through `multMatrix` is correct and too expensive.
 ##
 ##  Which coefficients are units of `Lambda` depends on the ground ring, so
 ##  `isunitcoeff` is an argument: `!iszero` over a field, `isunit` over
@@ -594,10 +629,10 @@ end
 """
     findUnitInverse(A, h, isunitcoeff; limit = 64)
 
-`h^-1` where `h` is `c b`, `c b^-1 b'` or `c b b'^-1` for basis elements `b`,
-`b'` and a unit `c` of `Lambda`; `nothing` otherwise, which does not say that
-`h` is not a unit.  For `h = c b` the inverse is `c^-1 b^-1`; an inverse found
-by the search is verified on both sides before it is returned.
+`h^-1` where `h` is `c b`, `c b^-1 b'` or `c b b'^-1` for basis elements
+`b`, `b'` and a unit `c` of `Lambda`; `nothing` otherwise, which does not say
+that `h` is not a unit.  For `h = c b` the inverse is `c^-1 b^-1`; an inverse
+found by the search is verified on both sides before it is returned.
 """
 function findUnitInverse(A::PAlg{T}, h::PElt{T}, isunitcoeff;
                          limit::Integer = 64) where T
@@ -616,11 +651,12 @@ end
 ##  The cyclic case.
 ##
 ##  These are the operations one generator has and several do not.  They
-##  assert `iscyclic`, so that a general algebra handed to a caller that wants
-##  `u^k` is an error and not a wrong answer.
+##  assert `iscyclic`, so that a general algebra handed to a caller that
+##  wants `u^k` is an error and not a wrong answer.
 ##
 function assertcyclic(A::PAlg, what)
-    iscyclic(A) || throw(ArgumentError("$what: the algebra $(A.name) is not cyclic"))
+    iscyclic(A) ||
+        throw(ArgumentError("$what: the algebra $(A.name) is not cyclic"))
 end
 
 """
@@ -641,7 +677,8 @@ end
 function uinv(A::PAlg{T}) where T
     assertcyclic(A, "uinv")
     v = mulinv(A, one(A), A.right[1], 1)
-    mul(A, v, ugen(A)) == one(A) || error("u^-1 does not check out in $(A.name)")
+    mul(A, v, ugen(A)) == one(A) ||
+        error("u^-1 does not check out in $(A.name)")
     v
 end
 

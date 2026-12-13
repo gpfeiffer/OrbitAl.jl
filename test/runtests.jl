@@ -497,6 +497,10 @@ end
 using OrbitAl.coxeter, OrbitAl.hecke
 
 @testset "Hecke Algebras" begin
+    let W = CoxeterGp("B", 3), len(w) = coxeterLength(W, w)   # right descents
+        @test all(OrbitAl.hecke.isRightDescent(W, w, s) ==
+                  (len(w * W.gens[s]) < len(w)) for w in elements(W), s in 1:3)
+    end
     for q in (2//1, 1//1, -1//1, 1//3)
         H = HeckeAlg(CoxeterGp(cartanMat("A", 2)), q)
         T1, T2, T0 = Tw(H, 1), Tw(H, 2), one(H)

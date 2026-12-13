@@ -22,9 +22,12 @@
 ##
 module cyclotomics
 
-export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, starCyc, quadratic, conductor, isrational, galois, galoisOrbit, zumbroichBase, coefficients
+export Cyc, E, ER, EI, EB, EC, ED, EE, EF, EG, EH, starCyc, quadratic
+export conductor, isrational, galois, galoisOrbit, zumbroichBase
+export coefficients
 
-import Base: +, -, *, /, //, ^, ==, inv, zero, one, iszero, isone, conj, hash, show
+import Base: +, -, *, /, //, ^, ==, inv, zero, one, iszero, isone, conj,
+    hash, show
 
 using ..orbits: orbitl
 using ..modn: primePowers, squarePart, unitGens
@@ -75,10 +78,12 @@ end
 const NOEXPS = Int[]
 const EXPS0 = [0]
 const SMALLINTS = 1024
-const SMALLCYCS = [k == 0 ? Cyc(1, NOEXPS, Int[]) : Cyc(1, EXPS0, [k]) for k in -SMALLINTS:SMALLINTS]
+const SMALLCYCS = [k == 0 ? Cyc(1, NOEXPS, Int[]) : Cyc(1, EXPS0, [k])
+                   for k in -SMALLINTS:SMALLINTS]
 
 Cyc(x::Rat) = iszero(x) ? Cyc(1, NOEXPS, typeof(x)[]) : Cyc(1, EXPS0, [x])
-Cyc(x::Int) = abs(x) <= SMALLINTS ? SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
+Cyc(x::Int) =
+    abs(x) <= SMALLINTS ? SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
 Cyc{T}(x::Rat) where T = Cyc(T(x))
 Cyc{T}(x::Cyc) where T = Cyc(x.n, x.exps, T.(x.cofs))
 Cyc{T}(x::Cyc{T}) where T = x
@@ -114,8 +119,10 @@ function hash(x::Cyc, h::UInt)
     return hash(x.cofs, hash(x.exps, hash(x.n, h)))
 end
 
-Base.promote_rule(::Type{Cyc{S}}, ::Type{Cyc{T}}) where {S, T} = Cyc{promote_type(S, T)}
-Base.promote_rule(::Type{Cyc{S}}, ::Type{T}) where {S, T <: Rat} = Cyc{promote_type(S, T)}
+Base.promote_rule(::Type{Cyc{S}}, ::Type{Cyc{T}}) where {S, T} =
+    Cyc{promote_type(S, T)}
+Base.promote_rule(::Type{Cyc{S}}, ::Type{T}) where {S, T <: Rat} =
+    Cyc{promote_type(S, T)}
 Base.convert(::Type{Cyc{T}}, x::Rat) where T = Cyc(T(x))
 Base.convert(::Type{Cyc{T}}, x::Cyc) where T = Cyc{T}(x)
 
@@ -168,7 +175,9 @@ end
 ##  the primes of n, with their p-parts q and w = (n/q)^-1 mod q, which turns
 ##  k mod q into the CRT coordinate b; remembered
 const PQW = Dict{Int, Vector{NTuple{3, Int}}}()
-pqw(n) = get!(() -> [(p, q, invmod(n ÷ q, q)) for (p, q) in primePowers(n)], PQW, n)
+pqw(n) = get!(PQW, n) do
+    [(p, q, invmod(n ÷ q, q)) for (p, q) in primePowers(n)]
+end
 
 ##  is the position E(n)^k dead for the prime p with p-part q?
 function isdead(k, p, q, w)
@@ -362,8 +371,8 @@ function lower(n, exps, cofs)
     return Cyc(n, exps, cofs)
 end
 
-##  `collapse` runs a parent step backwards.  For p with p^2 not dividing n, a
-##  position i = 0 mod p is dead for p (b = 0), with parent the class
+##  `collapse` runs a parent step backwards.  For p with p^2 not dividing n,
+##  a position i = 0 mod p is dead for p (b = 0), with parent the class
 ##  {i + j m : j = 1..p-1}, m = n/p, of active positions.  The class of an
 ##  active position e is its residue r mod m, and its dead root is
 ##  i = r + m s0, s0 = -r m^-1 mod p.  If the terms are whole classes with
@@ -373,15 +382,16 @@ end
 function collapse(n, p, exps, cofs)
     m = n ÷ p
     u = invmod(m, p)
-    k = 0                                               # first check, then build
+    k = 0                                       # first check, then build
     for (i, e) in enumerate(exps)
         r, c = mod(e, m), cofs[i]
         s0 = mod(-r * u, p)
-        e == (s0 == 0 ? r + m : r) || continue          # not the smallest member
+        e == (s0 == 0 ? r + m : r) || continue  # not the smallest member
         for s in 0:p-1
             (s == s0 || r + m * s == e) && continue
             j = searchsortedfirst(exps, r + m * s)
-            j <= length(exps) && exps[j] == r + m * s && cofs[j] == c || return nothing
+            j <= length(exps) && exps[j] == r + m * s && cofs[j] == c ||
+                return nothing
         end
         k += 1
     end
@@ -433,11 +443,13 @@ end
 
 function +(x::Cyc, y::Cyc)
     T = promote_type(eltype(x.cofs), eltype(y.cofs))
-    x.n == y.n && return lower(x.n, merge2(T, x.exps, x.cofs, y.exps, y.cofs)...)
+    x.n == y.n &&
+        return lower(x.n, merge2(T, x.exps, x.cofs, y.exps, y.cofs)...)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
-    terms = Iterators.flatten((((e * fx, T(c)) for (e, c) in zip(x.exps, x.cofs)),
-                               ((e * fy, T(c)) for (e, c) in zip(y.exps, y.cofs))))
+    xs = ((e * fx, T(c)) for (e, c) in zip(x.exps, x.cofs))
+    ys = ((e * fy, T(c)) for (e, c) in zip(y.exps, y.cofs))
+    terms = Iterators.flatten((xs, ys))
     return cyclotomic(T, n, terms, length(x.exps) + length(y.exps))
 end
 
@@ -451,7 +463,8 @@ function *(x::Cyc, y::Cyc)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
     terms = ((mod(e * fx + f * fy, n), mul(T(c), T(d)))
-             for (e, c) in zip(x.exps, x.cofs) for (f, d) in zip(y.exps, y.cofs))
+             for (e, c) in zip(x.exps, x.cofs)
+             for (f, d) in zip(y.exps, y.cofs))
     return cyclotomic(T, n, terms, length(x.exps) * length(y.exps))
 end
 
@@ -508,7 +521,8 @@ julia> ComplexF64(E(5)^2 + E(5)^3) ≈ -(1 + sqrt(5)) / 2
 true
 ```
 """
-Base.ComplexF64(x::Cyc) = sum(c * cispi(2e / x.n) for (e, c) in zip(x.exps, x.cofs); init = 0.0im)
+Base.ComplexF64(x::Cyc) =
+    sum(c * cispi(2e / x.n) for (e, c) in zip(x.exps, x.cofs); init = 0.0im)
 
 """
     galoisOrbit(x, n)
@@ -601,7 +615,10 @@ The ATLAS irrationality ``b_n`` of the odd positive integer `n`, as GAP's
 (an integer if `n` is a square).
 
 With ``j`` and ``n-j`` having the same square,
-``b_n = \\frac12 \\sum_{j=1}^{n-1} E(n)^{j^2} = \\sum_{k=1}^{(n-1)/2} E(n)^{k^2}``,
+```math
+b_n = \\frac12 \\sum_{j=1}^{n-1} E(n)^{j^2}
+    = \\sum_{k=1}^{(n-1)/2} E(n)^{k^2},
+```
 and ``2b_n + 1 = \\sum_{j=0}^{n-1} E(n)^{j^2}`` is the Gauss sum (see
 [`ER`](@ref OrbitAl.cyclotomics.ER)).
 (Conway et al., ATLAS of Finite Groups, Chapter 7, Section 10.)
@@ -625,24 +642,27 @@ true
 """
 EB(n::Integer) = atlas(:EB, n, 2)
 
-##  the ATLAS irrationality (1/k) sum_{j=1}^{n-1} E(n)^(j^k), for n = 1 mod k,
-##  as GAP's Atlas1: an error unless it is a cyclotomic integer, which in the
-##  integral Zumbroich basis means k divides every coefficient
+##  the ATLAS irrationality (1/k) sum_{j=1}^{n-1} E(n)^(j^k), for
+##  n = 1 mod k, as GAP's Atlas1: an error unless it is a cyclotomic
+##  integer, which in the integral Zumbroich basis means k divides every
+##  coefficient
 function atlas(name, n::Integer, k::Int)
     n >= 1 && mod(n, k) == 1 ||
-        throw(ArgumentError("$name(n) needs n >= 1 with n = 1 mod $k, not $n"))
+        throw(ArgumentError(
+            "$name(n) needs n >= 1 with n = 1 mod $k, not $n"))
     n == 1 && return Cyc(0)
     x = cyclotomic(Int, n, ((powermod(j, k, n), 1) for j in 1:n-1), n)
     all(c -> mod(c, k) == 0, x.cofs) ||
-        throw(ArgumentError("$name($n): the sum divided by $k is not a cyclotomic integer"))
+        throw(ArgumentError(
+            "$name($n): the sum divided by $k is not a cyclotomic integer"))
     return Cyc(x.n, x.exps, x.cofs .÷ k)
 end
 
 """
     EC(n), ED(n), EE(n), EF(n), EG(n), EH(n)
 
-The ATLAS irrationalities ``c_n, d_n, \\dots, h_n``: for ``k = 3, 4, \\dots, 8``
-and ``n \\equiv 1 \\bmod k``,
+The ATLAS irrationalities ``c_n, d_n, \\dots, h_n``: for
+``k = 3, 4, \\dots, 8`` and ``n \\equiv 1 \\bmod k``,
 ```math
 \\frac1k \\sum_{j=1}^{n-1} E(n)^{j^k},
 ```
@@ -685,14 +705,14 @@ EC(n::Integer) = atlas(:EC, n, 3)
 The square root ``\\sqrt{n}`` of the rational `n`, as GAP's `ER`: the
 positive root for ``n > 0``, and `E(4)` times the positive root of `-n` for
 ``n < 0``.  For a squarefree integer `n`, its conductor is ``|n|`` if
-``n \\equiv 1 \\bmod 4`` (so ``\\sqrt{-7}`` lies in ``\\mathbb{Q}(E(7))``), and
-``4|n|`` otherwise.
+``n \\equiv 1 \\bmod 4`` (so ``\\sqrt{-7}`` lies in
+``\\mathbb{Q}(E(7))``), and ``4|n|`` otherwise.
 
 With ``n = s^2 m``, ``m`` squarefree, ``\\sqrt{n} = s \\sqrt{m}``, and
 ``\\sqrt{2} = E(8) - E(8)^3``.  For an odd `m` the Gauss sum
 ``g = \\sum_{j=0}^{m-1} E(m)^{j^2}``, which is `2 * EB(m) + 1` (see
-[`EB`](@ref OrbitAl.cyclotomics.EB)), is ``\\sqrt{m}`` if ``m \\equiv 1 \\bmod
-4``, and ``i\\sqrt{m}`` if ``m \\equiv 3 \\bmod 4``.
+[`EB`](@ref OrbitAl.cyclotomics.EB)), is ``\\sqrt{m}`` if
+``m \\equiv 1 \\bmod 4``, and ``i\\sqrt{m}`` if ``m \\equiv 3 \\bmod 4``.
 
 # Examples
 ```jldoctest
@@ -714,7 +734,7 @@ julia> ER(7)^2, ER(1//8)^2
 function ER(n::Integer)
     n == 0 && return Cyc(0)
     root = n < 0 ? E(4) : Cyc(1)
-    s, m = squarePart(abs(n))                      # |n| = s^2 m, m squarefree
+    s, m = squarePart(abs(n))              # |n| = s^2 m, m squarefree
     if iseven(m)                                   # sqrt(2) = E(8) - E(8)^3
         root *= E(8) - E(8)^3
         m ÷= 2
@@ -778,8 +798,12 @@ end
 
 ##  a + b name, b != 0, as GAP writes it: no a if a = 0, no 1 in front of
 ##  the name, sep between b and the name
-lincomb(a, b, name; sep = "") = (a == 0 ? "" : string(a)) * (a != 0 && b > 0 ? "+" : "") *
-    (b == 1 ? "" : b == -1 ? "-" : string(b) * sep) * name
+function lincomb(a, b, name; sep = "")
+    lead = a == 0 ? "" : string(a)
+    plus = a != 0 && b > 0 ? "+" : ""
+    coeff = b == 1 ? "" : b == -1 ? "-" : string(b) * sep
+    return lead * plus * coeff * name
+end
 
 """
     quadratic(x)
@@ -806,8 +830,11 @@ julia> quadratic(EB(5))
 julia> quadratic(E(7) + E(7)^2 + E(7)^4).display
 "(-1+Sqrt(-7))/2"
 
-julia> quadratic(2 * E(4)).atlas, quadratic(1 + 3 * ER(5)).atlas, quadratic(-2 + 2 * ER(5)).atlas
-("2i", "1+3r5", "4b5")
+julia> [quadratic(x).atlas for x in (2E(4), 1 + 3ER(5), -2 + 2ER(5))]
+3-element Vector{String}:
+ "2i"
+ "1+3r5"
+ "4b5"
 
 julia> quadratic(E(5)) === nothing
 true
@@ -817,7 +844,8 @@ function quadratic(x::Cyc)
     all(isinteger, x.cofs) || return nothing
     if x.n == 1
         a = Int(Integer(x))
-        return (a = a, b = 0, root = 1, d = 1, atlas = string(a), display = string(a))
+        return (a = a, b = 0, root = 1, d = 1, atlas = string(a),
+                display = string(a))
     end
     y = starCyc(x)
     y === nothing && return nothing
@@ -865,11 +893,13 @@ julia> print(coefficients(Cyc(1), 3))
 function coefficients(x::Cyc, n::Int)
     n % x.n == 0 || throw(ArgumentError("$(x.n) does not divide $n"))
     f = n ÷ x.n
-    return find!(dense(eltype(x.cofs), n, ((e * f, c) for (e, c) in zip(x.exps, x.cofs))), n)
+    terms = ((e * f, c) for (e, c) in zip(x.exps, x.cofs))
+    return find!(dense(eltype(x.cofs), n, terms), n)
 end
 
 ##  as GAP prints it
-cf(c::Rational) = isone(denominator(c)) ? string(numerator(c)) : string(numerator(c), "/", denominator(c))
+cf(c::Rational) = isone(denominator(c)) ? string(numerator(c)) :
+    string(numerator(c), "/", denominator(c))
 cf(c) = string(c)
 
 function show(io::IO, x::Cyc)
@@ -877,7 +907,8 @@ function show(io::IO, x::Cyc)
     x.n == 1 && return print(io, cf(x.cofs[1]))
     for (i, (e, c)) in enumerate(zip(x.exps, x.cofs))
         root = e == 0 ? "" : e == 1 ? "E($(x.n))" : "E($(x.n))^$e"
-        s = isempty(root) ? cf(c) : isone(c) ? root : c == -1 ? "-" * root : cf(c) * "*" * root
+        s = isempty(root) ? cf(c) : isone(c) ? root :
+            c == -1 ? "-" * root : cf(c) * "*" * root
         i > 1 && !startswith(s, "-") && print(io, "+")
         print(io, s)
     end
