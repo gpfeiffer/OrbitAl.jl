@@ -431,7 +431,7 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
         n0 = length(irr)
         new = irr[done+1:end]
         done = length(irr)
-        if !isempty(new)
+        isempty(new) || begin
             append!(cands,
                     unique([chi .* psi for chi in new for psi in irr]))
             for chi in new

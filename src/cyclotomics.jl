@@ -580,7 +580,7 @@ julia> inv(E(7) + E(7)^2 + E(7)^4)
 function inv(x::Cyc)
     iszero(x) && throw(DivideError())
     x.n == 1 && return Cyc(1 // x.cofs[1])
-    if !(eltype(x.cofs) <: Union{BigInt, Rational{BigInt}})
+    eltype(x.cofs) <: Union{BigInt, Rational{BigInt}} || begin
         try
             return Cyc{Rational{BigInt}}(invconj(Cyc{Rational{Int}}(x)))
         catch e

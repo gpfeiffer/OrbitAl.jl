@@ -162,7 +162,7 @@ function elementClasses(gp::APermGp)
             @inbounds for k in eachindex(x)
                 y[k] = gs[x[k]]
             end
-            if !haskey(index, buf)
+            haskey(index, buf) || begin
                 push!(elts, Perm(copy(y)))
                 index[elts[end]] = length(elts)
             end

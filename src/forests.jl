@@ -143,7 +143,7 @@ function symmetricPresentation(n::Int)
     for (lam, p) in enumerate(vertices)
         images = Dict{Int, Vector{Dict{Int,Int}}}()
         function dfs(mu, path, v)
-            if !isempty(path)
+            isempty(path) || begin
                 push!(get!(() -> Vector{Int}[], paths, (lam, mu)),
                       copy(path))
                 pos = get!(() -> Dict{Word,Int}(), words, mu)

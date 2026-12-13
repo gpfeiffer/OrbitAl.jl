@@ -100,11 +100,11 @@ function mulgen(h::HElt, s::Int)
     d = empty(h.coeffs)
     for (w, c) in h.coeffs
         ws = w * H.W.gens[s]
-        if !isRightDescent(H.W, w, s)
-            d[ws] = get(d, ws, zero(c)) + c
-        else
+        if isRightDescent(H.W, w, s)
             d[w] = get(d, w, zero(c)) + (H.q - 1) * c
             d[ws] = get(d, ws, zero(c)) + H.q * c
+        else
+            d[ws] = get(d, ws, zero(c)) + c
         end
     end
     return clean(H, d)

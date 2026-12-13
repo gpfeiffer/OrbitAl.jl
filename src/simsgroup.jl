@@ -664,7 +664,7 @@ function sylowSubgroup(G::ASimsGp, p::Int)
         end
     else                                             # 2. imprimitive?
         blocks = blockSystem(G)
-        if !isnothing(blocks)
+        isnothing(blocks) || begin
             H = sylow_preimage(G, Set.(blocks), onSets, p)
             isnothing(H) || return sylowSubgroup(H, p)
         end
