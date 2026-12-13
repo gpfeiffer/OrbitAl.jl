@@ -314,7 +314,10 @@ function orbitsOfGroup(G::APermGp, Ω = domain(G))
         O = [x]; seen[x] = true         # as orbitl(G.gens, x, onPoints)
         for y in O, g in G.gens
             z = y^g
-            seen[z] || (seen[z] = true; push!(O, z))
+            seen[z] || begin
+                seen[z] = true
+                push!(O, z)
+            end
         end
         push!(orbs, O)
     end

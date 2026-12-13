@@ -52,7 +52,8 @@ end
 bit(s) = 1 << (s - 1)
 elements(J, n) = [s for s in 1:n if J & bit(s) != 0]
 
-##  the opposition involution of each parabolic subset, from W acting on roots
+##  the opposition involution of each parabolic subset, from W acting on
+##  roots
 function oppositions(W::ACoxeterGp)
     n = W.data[:rank];  N = W.data[:N]
     opp = Vector{Vector{Int8}}(undef, 1 << n)
@@ -61,7 +62,8 @@ function oppositions(W::ACoxeterGp)
         if J != 0
             wJ = longestElt(W, elements(J, n))
             for s in 1:n
-                J & bit(s) != 0 && (o[s] = s^wJ - N)    # w_J a_s = -a_{opp(s)}
+                # w_J a_s = -a_{opp(s)}
+                J & bit(s) != 0 && (o[s] = s^wJ - N)
             end
         end
         opp[J + 1] = o
@@ -83,7 +85,7 @@ function alley_id(off, L, seq, l)
     return off[L + 1][l + 1] + r + 1
 end
 
-##  the i-th (from 0) element of the subset rem
+##  the d-th (from 0) element of the subset rem
 function nth_element(rem, d)
     for s in 1:64
         if rem & bit(s) != 0
@@ -143,8 +145,9 @@ end
 """
     StreetSystem(W::ACoxeterGp)
 
-The alleys, streets and shapes of the finite Coxeter group `W`.  The streets are the orbits of the conjugation action of the
-free monoid on the alleys [Pf09, Section 6]; the shapes are the streets of
+The alleys, streets and shapes of the finite Coxeter group `W`.  The
+streets are the orbits of the conjugation action of the free monoid on the
+alleys [Pf09, Section 6]; the shapes are the streets of
 length 0.
 
 # Examples
@@ -186,16 +189,18 @@ function StreetSystem(W::ACoxeterGp)
             unite!(parent, id, jd)
         end
     end
-    street = classNumbers(parent)                   # numbered by their roots,
-    rep = findall(id -> parent[id] == id, 1:total)  # the smallest alleys
+    street = classNumbers(parent)   # numbered by their roots,
+    rep = findall(id -> parent[id] == id, 1:total)   # the smallest alleys
     parent = nothing
 
     # the shapes, numbered in order of their smallest subset
-    shapeOf = zeros(Int32, 1 << n);  shapeRep = Int[];  shapeNr = Dict{Int32,Int32}()
+    shapeOf = zeros(Int32, 1 << n);  shapeRep = Int[]
+    shapeNr = Dict{Int32,Int32}()
     for J in 0:(1 << n) - 1
         st = street[off[J + 1][1] + 1]
         shapeOf[J + 1] = get!(shapeNr, st) do
-            push!(shapeRep, J);  length(shapeRep)
+            push!(shapeRep, J)
+            length(shapeRep)
         end
     end
     m = length(rep)
@@ -212,7 +217,8 @@ function StreetSystem(W::ACoxeterGp)
     end
     starts = Int[];  startL = Int[];  startl = Int[]
     for L in 0:(1 << n) - 1, l in 0:count_ones(L)
-        push!(starts, off[L + 1][l + 1]);  push!(startL, L);  push!(startl, l)
+        push!(starts, off[L + 1][l + 1])
+        push!(startL, L);  push!(startl, l)
     end
     return StreetSystem(n, opp, off, total, street, rep, src, tgt, len,
                         shapeOf, shapeRep, starts, startL, startl)
@@ -236,8 +242,9 @@ simple reflections.
 """
 shapeReps(X::StreetSystem) = [elements(J, X.n) for J in X.shapeRep]
 
-Base.show(io::IO, X::StreetSystem) = print(io, "StreetSystem of rank $(X.n): ",
-    "$(nrAlleys(X)) alleys, $(nrStreets(X)) streets, $(nrShapes(X)) shapes")
+Base.show(io::IO, X::StreetSystem) =
+    print(io, "StreetSystem of rank $(X.n): $(nrAlleys(X)) alleys, ",
+          "$(nrStreets(X)) streets, $(nrShapes(X)) shapes")
 
 #############################################################################
 ##
@@ -298,7 +305,8 @@ end
 function blocks(X::StreetSystem)
     B = Dict{Tuple{Int32,Int32}, Vector{Int32}}()
     for g in 1:nrStreets(X)
-        X.len[g] > 0 && push!(get!(() -> Int32[], B, (X.src[g], X.tgt[g])), g)
+        X.len[g] > 0 || continue
+        push!(get!(() -> Int32[], B, (X.src[g], X.tgt[g])), g)
     end
     return B
 end
@@ -319,7 +327,8 @@ function rad2_generators(X::StreetSystem, gs)
                 suf[i - k] = seq[i]
             end
             q = alley_id(X.off, K, suf, l - k)
-            push!(get!(() -> Int32[], gens, (Int32(k), X.street[p], X.street[q])), g)
+            key = (Int32(k), X.street[p], X.street[q])
+            push!(get!(() -> Int32[], gens, key), g)
         end
     end
     return values(gens)
@@ -334,7 +343,8 @@ function path_counts(X::StreetSystem, A)
         cnt[lam, lam] = 1
         for mu in order
             mu == lam && continue
-            cnt[lam, mu] = sum(cnt[lam, nu] * get(A, (nu, mu), 0) for nu in 1:m)
+            cnt[lam, mu] =
+                sum(cnt[lam, nu] * get(A, (nu, mu), 0) for nu in 1:m)
         end
     end
     return cnt
@@ -370,12 +380,14 @@ function xiQuiver(X::StreetSystem)
     arrows = Dict{Tuple{Int32,Int32},Int}()
     for (key, gs) in blocks(X)
         c = length(gs)
-        r2 = rowRank([Dict(Int(x) => 1 for x in s) for s in rad2_generators(X, gs)])
+        r2 = rowRank([Dict(Int(x) => 1 for x in s)
+                      for s in rad2_generators(X, gs)])
         c > r2 && (arrows[key] = c - r2)
     end
     cnt = path_counts(X, arrows)
     m = nrShapes(X)
-    ispath = all(cnt[lam, mu] == get(cartan, (lam, mu), 0) for lam in 1:m, mu in 1:m)
+    ispath = all(cnt[lam, mu] == get(cartan, (lam, mu), 0)
+                 for lam in 1:m, mu in 1:m)
     return (arrows = arrows, cartan = cartan, ispath = ispath)
 end
 
@@ -396,7 +408,7 @@ function delta(X::StreetSystem, L, l, seq)
     for i in 1:l
         K &= ~bit(seq[i])
     end
-    v = Dict{Int,Int}(K => 1)        # Delta of the target, a path of length 0
+    v = Dict{Int,Int}(K => 1)    # Delta of the target, a path of length 0
     Ks = K
     for k in l:-1:1
         Kk = Ks | bit(seq[k])        # the source of the suffix starting at k
@@ -499,7 +511,8 @@ function spread(X::StreetSystem, L, v)
             K & bit(s) != 0 && continue
             M = K | bit(s);  K2 = conj_set(X.opp, K, M, K, X.n)
             haskey(rows, K2) && continue
-            rows[K2] = Dict(conj_set(X.opp, K, M, J, X.n) => x for (J, x) in rows[K])
+            rows[K2] = Dict(conj_set(X.opp, K, M, J, X.n) => x
+                            for (J, x) in rows[K])
             push!(todo, K2)
         end
     end
@@ -516,10 +529,11 @@ A presentation of the descent algebra ``\\Sigma(W)`` of `X` as a quiver with
 relations, by [Pf09, Algorithm 10.1], in exact arithmetic over the rationals.
 
 The arrows from `lam` to `mu` are elements of ``\\Xi`` whose images span a
-complement of ``\\Delta(\\mathrm{rad}^2 \\Xi)`` in ``\\Delta(\\mathrm{rad}\\, \\Xi)``
-in that block.  With `arrows = :orthogonal` (the default), this is the
-orthogonal complement for the inner product in which the basis ``e_J`` of
-``\\Sigma(W)`` [Pf09, Proposition 9.2] is orthonormal (restricted to
+complement of ``\\Delta(\\mathrm{rad}^2 \\Xi)`` in
+``\\Delta(\\mathrm{rad}\\, \\Xi)`` in that block.  With
+`arrows = :orthogonal` (the default), this is the orthogonal complement
+for the inner product in which the basis ``e_J`` of ``\\Sigma(W)``
+[Pf09, Proposition 9.2] is orthonormal (restricted to
 ``\\Sigma(W) e_L`` for the representative ``L`` of `lam`), with the basis in
 reduced echelon form in the coordinates ``e_J``.  This choice does not
 depend on a choice of streets.  With `arrows = :streets`, each arrow is the
@@ -575,7 +589,7 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
             end
             continue
         end
-        V = Eliminator{Q}()                      # a basis of Delta(block), with streets
+        V = Eliminator{Q}()     # a basis of Delta(block), with streets
         for g in gs
             eliminate!(V, D[g], unitVec(Q, Int(g)))
         end
@@ -586,8 +600,8 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
         G = Eliminator{Q}()
         perp = SparseVec{Q}[]
         for (i, (b, _)) in enumerate(bs)
-            g = Dict{Int,Q}(j => sum(y * u[k] for (k, y) in zip(b.poss, b.vals))
-                            for (j, u) in enumerate(us))
+            dot(u) = sum(y * u[k] for (k, y) in zip(b.poss, b.vals))
+            g = Dict{Int,Q}(j => dot(u) for (j, u) in enumerate(us))
             c = eliminate!(G, g, unitVec(Q, i))
             isnothing(c) || push!(perp, c)
         end
@@ -604,14 +618,16 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
             eliminate!(C, reversed(w, N), comb)
         end
         for (w, comb) in reverse(reducedRows(C))
-            push!(quiver, (Dict{Int32,Q}(Int32(g) => x for (g, x) in zip(comb.poss, comb.vals)),
-                           key[1], key[2]))
+            a = Dict{Int32,Q}(Int32(g) => x
+                              for (g, x) in zip(comb.poss, comb.vals))
+            push!(quiver, (a, key[1], key[2]))
             push!(avec, todict(reversed(w, N)))
         end
     end
 
     # mu(arrow): the subset J maps to Delta(J o arrow)
-    mu = [spread(X, X.shapeRep[a[2]], avec[i]) for (i, a) in enumerate(quiver)]
+    mu = [spread(X, X.shapeRep[a[2]], avec[i])
+          for (i, a) in enumerate(quiver)]
     function act(v, i)
         w = Dict{Int,Q}()
         for (J, x) in v, (K, y) in get(mu[i], J, Dict{Int,Q}())
@@ -663,19 +679,20 @@ function pathKernel(images)
 end
 
 ##  the minimal relations: in each block (lam, mu), a complement of the
-##  consequences e.rho and rho.e of the relations rho among shorter paths, in
-##  reduced echelon form.  The arrow i goes from arrows[i][2] to arrows[i][3];
-##  paths[(lam, mu)] lists the paths from lam to mu as lists of arrows, and
-##  kernel[(lam, mu)] is the list of the relations among them, from
-##  pathKernel.  Returns the minimal relations and the dimensions of the
-##  kernels, both by block.
+##  consequences e.rho and rho.e of the relations rho among shorter paths,
+##  in reduced echelon form.  The arrow i goes from arrows[i][2] to
+##  arrows[i][3]; paths[(lam, mu)] lists the paths from lam to mu as lists
+##  of arrows, and kernel[(lam, mu)] is the list of the relations among
+##  them, from pathKernel.  Returns the minimal relations and the
+##  dimensions of the kernels, both by block.
 function minimalRelations(arrows, paths::Dict{K}, kernel::Dict{K}) where K
     out = Dict{Any, Vector{Int}}();  inn = Dict{Any, Vector{Int}}()
     for (i, a) in enumerate(arrows)
         push!(get!(() -> Int[], out, a[2]), i)
         push!(get!(() -> Int[], inn, a[3]), i)
     end
-    index = Dict(key => Dict(p => i for (i, p) in enumerate(ps)) for (key, ps) in paths)
+    index = Dict(key => Dict(p => i for (i, p) in enumerate(ps))
+                 for (key, ps) in paths)
     relations = Dict{K, Vector{Dict{Int,Q}}}()
     allrelations = Dict{K, Int}()
     for (key, ker) in kernel

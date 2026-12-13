@@ -113,7 +113,7 @@ julia> (length(P.arrows), sum(length, values(P.relations)))
 julia> P.vertices[11], P.vertices[3]
 ([6], [2, 2, 1, 1])
 
-julia> for (j, x) in sort(collect(P.relations[(11, 3)][1]))     # the paths by their splits
+julia> for (j, x) in sort(collect(P.relations[(11, 3)][1]))   # by splits
            println(x, "  ", [P.arrows[i][1] for i in P.paths[(11, 3)][j]])
        end
 -1//1  [(1, 5), (2, 3), (1, 2)]
@@ -139,15 +139,16 @@ function symmetricPresentation(n::Int)
     # them; the images from one vertex at a time
     paths = Dict{Tuple{Int,Int}, Vector{Vector{Int}}}()
     kernel = Dict{Tuple{Int,Int}, Vector{Dict{Int,Q}}}()
-    words = Dict{Int, Dict{Word,Int}}()          # positions of the words, by vertex
+    words = Dict{Int, Dict{Word,Int}}()   # positions of the words, by vertex
     for (lam, p) in enumerate(vertices)
         images = Dict{Int, Vector{Dict{Int,Int}}}()
         function dfs(mu, path, v)
             if !isempty(path)
-                push!(get!(() -> Vector{Int}[], paths, (lam, mu)), copy(path))
+                push!(get!(() -> Vector{Int}[], paths, (lam, mu)),
+                      copy(path))
                 pos = get!(() -> Dict{Word,Int}(), words, mu)
-                push!(get!(() -> Dict{Int,Int}[], images, mu),
-                      Dict(get!(pos, w, length(pos) + 1) => x for (w, x) in v))
+                im = Dict(get!(pos, w, length(pos) + 1) => x for (w, x) in v)
+                push!(get!(() -> Dict{Int,Int}[], images, mu), im)
             end
             for (a, b) in splits(vertices[mu])
                 i = arrowOf[(mu, a, b)]

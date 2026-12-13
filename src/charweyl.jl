@@ -18,7 +18,8 @@
 ##
 module charweyl
 
-export ClassHead, scalarProduct, inducedCyclic, induced, symmetrizations, irreducibles
+export ClassHead, scalarProduct, inducedCyclic, induced, symmetrizations
+export irreducibles
 export coxeterClassHead, exteriorPowers, charTableE
 
 import Base.Checked: checked_mul, checked_add
@@ -31,7 +32,8 @@ using ..unionfind: Eliminator, eliminate!
 using ..chartab: CharTable
 using ..syt: partitions
 using ..charsym: charTableSymmetric
-using ..coxeter: CoxeterGp, coxeterWord, permCoxeterWord, coxeterLength, reflections
+using ..coxeter: CoxeterGp, coxeterWord, permCoxeterWord, coxeterLength,
+    reflections
 import ..coxeter: coxeterMinRep
 import ..simsgroup: classReps
 
@@ -49,7 +51,7 @@ class `i`, for `k` in `0:order-1`.
 ```jldoctest
 julia> using OrbitAl.charweyl
 
-julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3: 1, (1,2), (1,2,3)
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
 
 julia> print(h.cents)
 [6, 2, 3]
@@ -90,13 +92,17 @@ end
 
 ##  for cyclotomic values: (1/|G|) sum f(x) conj(g(x)), rational for
 ##  characters (an error otherwise); overflow-checked in Cyc{Int}
-function scalarProduct(h::ClassHead, f::AbstractVector{<:Cyc}, g::AbstractVector{<:Cyc})
+function scalarProduct(h::ClassHead, f::AbstractVector{<:Cyc},
+                       g::AbstractVector{<:Cyc})
     s = sum(h.lens[k] * f[k] * conj(g[k]) for k in eachindex(f))
     return Q(Rational(s)) / h.N
 end
 
 ##  the Ramanujan sum c_d(k)
-ramanujan(d, k) = (g = gcd(d, k); mobius(d ÷ g) * totient(d) ÷ totient(d ÷ g))
+function ramanujan(d, k)
+    g = gcd(d, k)
+    return mobius(d ÷ g) * totient(d) ÷ totient(d ÷ g)
+end
 
 """
     inducedCyclic(h::ClassHead)
@@ -153,7 +159,7 @@ julia> using OrbitAl.charweyl
 
 julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
 
-julia> print(induced(h, [2, 2], [1, 2], [1, -1]))     # the sign of S2 = <(1,2)>
+julia> print(induced(h, [2, 2], [1, 2], [1, -1]))   # the sign of <(1,2)>
 [3, -1, 0]
 ```
 """
@@ -209,11 +215,12 @@ galoisConjugates(chi::AbstractVector{<:Integer}) = [chi]
 galoisConjugates(chi::AbstractVector{<:Cyc}) = galoisOrbit(chi)
 
 ##  characters as rational vectors: their values, or for cyclotomic values
-##  their coefficients on the Zumbroich basis of Q(E(e_k)), e_k the lcm of the
-##  conductors of the values on class k, one block of e_k positions for each
-##  class (the bases of Q(E(n)) for n | e_k are not part of that of Q(E(e_k)),
-##  so a common field is needed for the map to be linear)
-rationalVecs(vs::AbstractVector{<:AbstractVector{<:Integer}}) = [SparseVec(Q.(v)) for v in vs]
+##  their coefficients on the Zumbroich basis of Q(E(e_k)), e_k the lcm of
+##  the conductors of the values on class k, one block of e_k positions for
+##  each class (the bases of Q(E(n)) for n | e_k are not part of that of
+##  Q(E(e_k)), so a common field is needed for the map to be linear)
+rationalVecs(vs::AbstractVector{<:AbstractVector{<:Integer}}) =
+    [SparseVec(Q.(v)) for v in vs]
 function rationalVecs(vs::AbstractVector{<:AbstractVector{<:Cyc}})
     es = [lcm([conductor(v[k]) for v in vs]) for k in eachindex(vs[1])]
     return map(vs) do v
@@ -241,7 +248,8 @@ function sweep!(h, irr, cands)
             cands[i] = reduceBy(h, irr, cands[i])
             all(iszero, cands[i]) && continue
             if scalarProduct(h, cands[i], cands[i]) == 1
-                addIrr!(irr, cands[i]); changed = true
+                addIrr!(irr, cands[i])
+                changed = true
             end
         end
         filter!(f -> !all(iszero, f), cands)
@@ -259,16 +267,22 @@ end
 function zBasis(h, cands)
     B = eltype(cands)[]
     E = Eliminator{Q}()                            # the span of B
-    function coordinates!(z, rz)                   # rz: z as a rational vector
-        m = length(B) + 1                          # z as the input b_m
+    function coordinates!(z, rz)          # rz: z as a rational vector
+        m = length(B) + 1                 # z as the input b_m
         r = eliminate!(E, rz, unitVec(Q, m))
-        isnothing(r) || return unitVec(Q, m) - r   # r = e_m - coordinates of z
+        # r = e_m - the coordinates of z
+        isnothing(r) || return unitVec(Q, m) - r
         push!(B, z)
         return unitVec(Q, m)
     end
     cs = [coordinates!(v, rv) for (v, rv) in zip(cands, rationalVecs(cands))]
     d = length(B)
-    coords = [(x = zeros(Q, d); x[c.poss] = c.vals; x) for c in cs]
+    function todense(c)
+        x = zeros(Q, d)
+        x[c.poss] = c.vals
+        return x
+    end
+    coords = todense.(cs)
     Gm = Q[scalarProduct(h, u, v) for u in B, v in B]
     D = lcm([denominator(c) for v in coords for c in v])
     rows = [BigInt.(D .* v) for v in coords]
@@ -284,7 +298,8 @@ function zBasis(h, cands)
         end
         i = findfirst(v -> !iszero(v[c]), rows)
         i === nothing && continue
-        push!(out, rows[i]); deleteat!(rows, i)
+        push!(out, rows[i])
+        deleteat!(rows, i)
     end
     return B, Q[v[j] // D for v in out, j in 1:d], Gm
 end
@@ -303,12 +318,16 @@ function lll(Gm)
     n = size(Gm, 1)
     T = BigInt[i == j for i in 1:n, j in 1:n]
     G = Q.(Gm)
-    mu = zeros(Q, n, n); B = zeros(Q, n)
+    mu = zeros(Q, n, n)
+    B = zeros(Q, n)
     for i in 1:n
         for j in 1:i-1
-            mu[i, j] = (G[i, j] - sum((mu[j, k] * mu[i, k] * B[k] for k in 1:j-1); init = zero(Q))) / B[j]
+            t = sum((mu[j, k] * mu[i, k] * B[k] for k in 1:j-1);
+                    init = zero(Q))
+            mu[i, j] = (G[i, j] - t) / B[j]
         end
-        B[i] = G[i, i] - sum((mu[i, k]^2 * B[k] for k in 1:i-1); init = zero(Q))
+        t = sum((mu[i, k]^2 * B[k] for k in 1:i-1); init = zero(Q))
+        B[i] = G[i, i] - t
         B[i] > 0 || error("lll: the basis is not independent")
     end
     function red!(k, l)               # b_k -= q b_l
@@ -396,11 +415,16 @@ julia> irreducibles(h, [[1, 1, 1], [3, 1, 0]])
  [2, 0, -1]
 ```
 """
-function irreducibles(h::ClassHead, chars; extra = Vector{Int}[], verbose = false)
+function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
+                      verbose = false)
     r = length(h.lens)
     irr = Vector{Int}[]
     cands = sweep!(h, irr, collect(chars))
-    say(s) = verbose && (println(s, ": ", length(irr), " irreducibles"); flush(stdout))
+    function say(s)
+        verbose || return
+        println(s, ": ", length(irr), " irreducibles")
+        flush(stdout)
+    end
     say("from the characters given")
     done = 0
     while length(irr) < r
@@ -408,7 +432,8 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[], verbose = fals
         new = irr[done+1:end]
         done = length(irr)
         if !isempty(new)
-            append!(cands, unique([chi .* psi for chi in new for psi in irr]))
+            append!(cands,
+                    unique([chi .* psi for chi in new for psi in irr]))
             for chi in new
                 append!(cands, collect(symmetrizations(h, chi)))
             end
@@ -420,7 +445,8 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[], verbose = fals
         end
         if length(irr) == n0
             isempty(extra) && break
-            append!(cands, extra); extra = Vector{Int}[]
+            append!(cands, extra)
+            extra = Vector{Int}[]
             sweep!(h, irr, cands)
             say("with the extra characters")
         end
@@ -463,7 +489,8 @@ function coxeterClassHead(W)
     return ClassHead(sum(big.(lens)) |> Int, lens, pw), reps, classOf
 end
 
-##  Faddeev-LeVerrier: the characteristic polynomial x^n + c[1] x^(n-1) + ... + c[n]
+##  Faddeev-LeVerrier: the characteristic polynomial
+##  x^n + c[1] x^(n-1) + ... + c[n]
 function charpoly(M)
     n = size(M, 1)
     c = zeros(Int, n)
@@ -520,16 +547,20 @@ end
 function symmetricClasses(W, ts)
     n = length(ts) + 1
     elts = map(partitions(n)) do pi
-        g = W.one; p = 1
-        for k in pi
-            g *= prod(ts[p:p+k-2]; init = W.one)   # the Coxeter element of the block
+        g = W.one
+        p = 1
+        for k in pi     # times the Coxeter element of the block
+            g *= prod(ts[p:p+k-2]; init = W.one)
             p += k
         end
         g
     end
     t = charTableSymmetric(n)
-    return elts, [factorial(n) ÷ l for l in t.lens], [Int.(t.irrs[i, :]) for i in axes(t.irrs, 1)]
+    return elts, [factorial(n) ÷ l for l in t.lens], intRows(t)
 end
+
+##  the rows of a character table, as Int vectors
+intRows(t) = [Int.(t.irrs[i, :]) for i in axes(t.irrs, 1)]
 
 ##  the classes of K x <s> for an involution s centralizing K
 function timesA1(elts, cents, chars, s)
@@ -570,18 +601,21 @@ function charTableE(n::Int)
     s0 = highestReflection(W)
     sgn = [(-1)^coxeterLength(W, w) for w in reps]
     chars = vcat([ones(Int, length(reps)), sgn], exteriorPowers(W, reps))
-    # the subgroups: (elements of its classes, centralizer orders, characters)
+    # the subgroups: (elements of their classes, centralizer orders,
+    # characters)
     sources = Tuple{Vector{Perm}, Vector{Int}, Vector{Vector{Int}}}[]
     if n == 6           # A5 x A1: the chain 1-3-4-5-6, and s0 on node 2
-        push!(sources, timesA1(symmetricClasses(W, s[[1, 3, 4, 5, 6]])..., s0))
+        a5 = symmetricClasses(W, s[[1, 3, 4, 5, 6]])
+        push!(sources, timesA1(a5..., s0))
     elseif n == 7       # A7: the chain 0-1-3-4-5-6-7
         push!(sources, symmetricClasses(W, [s0; s[[1, 3, 4, 5, 6, 7]]]))
-    else                # E7 x A1 (nodes 1..7, and s0 on node 8), and A8: 1-3-4-5-6-7-8-0
+    else                # E7 x A1 (nodes 1..7, and s0 on node 8),
+                        # and A8: 1-3-4-5-6-7-8-0
         t7 = charTableE(7)
         W7 = t7.group
         elts = [permCoxeterWord(W, coxeterWord(W7, w)) for w in t7.reps]
         cents = [sum(t7.lens) ÷ l for l in t7.lens]
-        push!(sources, timesA1(elts, cents, [Int.(t7.irrs[i, :]) for i in axes(t7.irrs, 1)], s0))
+        push!(sources, timesA1(elts, cents, intRows(t7), s0))
         push!(sources, symmetricClasses(W, [s[[1, 3, 4, 5, 6, 7, 8]]; s0]))
     end
     for (elts, hcents, hchars) in sources
@@ -589,7 +623,8 @@ function charTableE(n::Int)
         append!(chars, [induced(h, hcents, fusion, chi) for chi in hchars])
     end
     irr = irreducibles(h, chars; extra = inducedCyclic(h))
-    length(irr) == length(reps) || error("charTableE: only $(length(irr)) irreducibles found")
+    length(irr) == length(reps) ||
+        error("charTableE: only $(length(irr)) irreducibles found")
     X = Cyc{Int}.(reduce(vcat, permutedims.(irr)))
     return CharTable(W, reps, h.lens, order.(reps), X)
 end
