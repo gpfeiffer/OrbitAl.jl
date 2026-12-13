@@ -11,7 +11,8 @@ using ..orbits
 
 export newtonDif, newtonSum, newtonDifR, newtonSumR
 export compositionSubset, subsetComposition
-export takeAway, subsets, partitions, partitionTuples, histogram, standardYTs, hookFormula, tableauPath
+export takeAway, subsets, partitions, partitionTuples, histogram
+export standardYTs, hookFormula, tableauPath
 
 #############################################################################
 ##
@@ -28,9 +29,9 @@ export takeAway, subsets, partitions, partitionTuples, histogram, standardYTs, h
 """
     newtonDif(list)
 
-Compute the Newton forward differences of `list`. Returns a vector whose first
-element is `list[1]` and whose remaining elements are the differences between
-consecutive elements.
+Compute the Newton forward differences of `list`. Returns a vector whose
+first element is `list[1]` and whose remaining elements are the differences
+between consecutive elements.
 
 Inverse of `newtonSum`: `newtonDif(newtonSum(list)) == list`.
 
@@ -51,8 +52,8 @@ end
 """
     newtonSum(list)
 
-Compute the Newton partial (cumulative) sums of `list`. The `k`-th element of
-the result is `list[1] + list[2] + … + list[k]`.
+Compute the Newton partial (cumulative) sums of `list`. The `k`-th element
+of the result is `list[1] + list[2] + … + list[k]`.
 
 Inverse of `newtonDif`: `newtonSum(newtonDif(list)) == list`.
 
@@ -76,9 +77,9 @@ newtonSum(list::AbstractVector) = cumsum(list)
     newtonDifR(list)
 
 Right-handed Newton differences: the mirror image of `newtonDif` applied
-right-to-left. For a non-increasing sequence (such as a partition), the `k`-th
-element of the result is `list[k] - list[k+1]` (with `list[end]` as the last
-element), giving a non-negative vector.
+right-to-left. For a non-increasing sequence (such as a partition), the
+`k`-th element of the result is `list[k] - list[k+1]` (with `list[end]` as
+the last element), giving a non-negative vector.
 
 Inverse of `newtonSumR`: `newtonDifR(newtonSumR(list)) == list`.
 
@@ -126,8 +127,8 @@ newtonSumR(list::AbstractVector) = reverse(newtonSum(reverse(list)))
 """
     compositionSubset(n, set)
 
-Given a subset `set ⊆ 1:n-1`, return the composition of `n` whose partial sums
-form the complement of `set` in `1:n`.
+Given a subset `set ⊆ 1:n-1`, return the composition of `n` whose partial
+sums form the complement of `set` in `1:n`.
 
 Inverse of `subsetComposition`.
 
@@ -182,7 +183,8 @@ takeAway(set::Union{Set,Vector}, s) = setdiff(set, (s,))
 """
     subsets(set)
 
-Compute all subsets of `set` as the orbit of `set` under the take-away action.
+Compute all subsets of `set` as the orbit of `set` under the take-away
+action.
 Returns a vector of all subsets (as vectors), starting with `set` itself.
 
 # Examples
@@ -197,7 +199,7 @@ julia> subsets([1, 2])
  []
 ```
 """
-subsets(set) = orbit(set, set, takeAway)
+subsets(set) = orbitl(set, set, takeAway)
 
 ##  partitions of n, recursion-free, as `partitions` in Pfeiffer (1994)
 """
@@ -207,9 +209,9 @@ All integer partitions of `n`, as non-increasing integer vectors in
 lexicographic order (the all-ones partition first, `[n]` last), as GAP's
 `Partitions(n)`.  `partitions(0)` is `[Int[]]`, the empty partition.
 
-No recursion: the partitions of ``k`` with largest part at most ``m`` are those
-with largest part at most ``m - 1`` together with ``m`` followed by the
-partitions of ``k - m`` with largest part at most ``m``.  These lists are
+No recursion: the partitions of ``k`` with largest part at most ``m`` are
+those with largest part at most ``m - 1`` together with ``m`` followed by
+the partitions of ``k - m`` with largest part at most ``m``.  These lists are
 built up for ``m ≤ n/2``, and a partition of ``n`` is a first part ``k``
 followed by a partition of ``n - k`` from them.  After the function
 `partitions` of G. Pfeiffer, Character tables of Weyl groups in GAP,
@@ -231,12 +233,18 @@ julia> partitions(4)
 function partitions(n::Int)
     n == 0 && return [Int[]]
     # the partitions m followed by t
-    prepend(m, t) = (s = Vector{Int}(undef, length(t) + 1); s[1] = m; copyto!(s, 2, t, 1, length(t)); s)
+    function prepend(m, t)
+        s = Vector{Int}(undef, length(t) + 1)
+        s[1] = m
+        copyto!(s, 2, t, 1, length(t))
+        return s
+    end
 
     # pm[k]: the partitions of k with largest part at most m, for k <= n - m.
     # A part m only ever goes into pm[k] for k <= n - m, so in the end pm[k]
-    # holds exactly the partitions of k with parts at most n - k.  Stopping at
-    # m = n÷2 loses none: either n - k <= n÷2, or k <= n÷2 bounds the parts.
+    # holds exactly the partitions of k with parts at most n - k.  Stopping
+    # at m = n÷2 loses none: either n - k <= n÷2, or k <= n÷2 bounds the
+    # parts.
     pm = [Vector{Int}[] for _ in 1:n-1]
     for m in 1:n÷2
         push!(pm[m], [m])
@@ -353,7 +361,8 @@ end
 ##  SYT: a standard Young tableau is a shortest path in the Young lattice
 ##
 
-# Decrement part k of partition lambda (caller ensures lambda[k] > lambda[k+1]).
+# Decrement part k of partition lambda (the caller ensures
+# lambda[k] > lambda[k+1]).
 function removeBox2(lambda, k)
     new = copy(lambda)
     new[k] -= 1
@@ -372,9 +381,10 @@ const Edge = @NamedTuple{pos::Int, row::Int, col::Int}
 const Box = Tuple{Int, Int}
 const Path = Vector{Box}
 
-# Build the Hasse diagram of the Young lattice from `lambda` down to the empty
-# partition via a BFS. Each directed edge records the (row, col) of the removed
-# box, used to reconstruct the entry positions in a standard Young tableau.
+# Build the Hasse diagram of the Young lattice from `lambda` down to the
+# empty partition via a BFS. Each directed edge records the (row, col) of the
+# removed box, used to reconstruct the entry positions in a standard Young
+# tableau.
 #
 # Returns (list = partitions in BFS order, next = adjacency list of
 # (pos, row, col) named tuples for each node).
@@ -382,17 +392,17 @@ function youngLattice(lambda)
 
     ## how to add to the list
     function grow(list, y, r, c)
-        pos = findfirst(==(y), list)
-        if isnothing(pos)
+        pos = get!(index, y) do
             push!(list, y)
             push!(next, Edge[])
-            pos = length(list)
+            length(list)
         end
         push!(next[i], (pos = pos, row = r, col = c))
     end
 
     ## orbit-with-edges
     list = Vector{Int}[lambda]
+    index = Dict(lambda => 1)
     next = [Edge[]]
     i = 0
     while i < length(list)
@@ -400,8 +410,8 @@ function youngLattice(lambda)
         x = list[i]
         l = length(x)
         if l > 0
-            dif = newtonDifR(x)   # ;-)
-            grow(list, removeBox1(x, l), l, x[l])  # dif[l] > 0
+            dif = newtonDifR(x)        # dif[k] > 0: row k has a corner
+            grow(list, removeBox1(x, l), l, x[l])     # the last row has one
             for k in reverse(1:l-1)
                 dif[k] > 0 && grow(list, removeBox2(x, k), k, x[k])
             end
@@ -423,7 +433,8 @@ function pathfinder(x, next, path)
                 push!(path[x], q)
             end
         end
-        isempty(path[x]) && push!(path[x], Box[])   # base case: empty partition
+        # base case: the empty partition
+        isempty(path[x]) && push!(path[x], Box[])
     end
     return path[x]
 end
@@ -431,10 +442,10 @@ end
 """
     standardYTs(lambda)
 
-Return all standard Young tableaux of shape `lambda` (a partition given as a
-non-increasing integer vector). Each tableau is represented as a path in the
-Young lattice: a vector of `(row, col)` pairs where the `i`-th pair is the
-position of entry `i` in the tableau.
+Return all standard Young tableaux of shape `lambda` (a partition given as
+a non-increasing integer vector). Each tableau is represented as a path in
+the Young lattice: a vector of `(row, col)` pairs where the `i`-th pair is
+the position of entry `i` in the tableau.
 
 See also `tableauPath` to convert a path into a row-array representation.
 
@@ -458,11 +469,13 @@ end
 """
     hookFormula(lambda)
 
-Return the number ``f^\\lambda`` of standard Young tableaux of shape `lambda`,
-by the hook length formula ``f^\\lambda = n! / \\prod_{(i,j)} h(i,j)``, where the
-hook length ``h(i, j)`` of the box ``(i, j)`` counts the boxes to its right,
-the boxes below it, and the box itself.  This is also the dimension of the
-Specht module of `lambda`.
+Return the number ``f^\\lambda`` of standard Young tableaux of shape
+`lambda`,
+by the hook length formula ``f^\\lambda = n! / \\prod_{(i,j)} h(i,j)``,
+where the hook length ``h(i, j)`` of the box ``(i, j)`` counts the boxes to
+its right, the boxes below it, and the box itself.  This is also the
+dimension of the Specht module of `lambda`.  An `Int`, or a `BigInt` if it
+is larger than `typemax(Int)` (from ``n = 36`` on).
 
 # Examples
 ```jldoctest
@@ -471,15 +484,17 @@ julia> using OrbitAl, OrbitAl.syt
 julia> hookFormula([2, 2, 1])
 5
 
-julia> all(hookFormula(lambda) == length(standardYTs(lambda)) for lambda in partitions(6))
+julia> all(hookFormula(λ) == length(standardYTs(λ)) for λ in partitions(6))
 true
 ```
 """
 function hookFormula(lambda)
     isempty(lambda) && return 1
-    cols = [count(>=(j), lambda) for j in 1:lambda[1]]     # the column lengths
-    hooks = prod(big(lambda[i] - j + cols[j] - i + 1) for i in eachindex(lambda) for j in 1:lambda[i])
-    return Int(factorial(big(sum(lambda))) ÷ hooks)
+    cols = [count(>=(j), lambda) for j in 1:lambda[1]]   # the column lengths
+    hooks = prod(big(lambda[i] - j + cols[j] - i + 1)
+                 for i in eachindex(lambda) for j in 1:lambda[i])
+    f = factorial(big(sum(lambda))) ÷ hooks
+    return f <= typemax(Int) ? Int(f) : f
 end
 
 """

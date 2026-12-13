@@ -61,7 +61,7 @@ julia> length(involutions(W))
 4
 ```
 """
-involutions(W) = orbit(W.gens, W.one, onInvolutions)
+involutions(W) = orbitl(W.gens, W.one, onInvolutions)
 
 """
     onInvolutionClasses(x, a)
@@ -77,10 +77,11 @@ The orbit of the identity class under this action of the reflections of a
 finite Coxeter group ``W``, by `involutionClasses`, is the set of all classes
 of involutions of ``W``: every involution is a product of pairwise commuting
 reflections (see R. W. Richardson, Conjugacy classes of involutions in
-Coxeter groups, Bull. Austral. Math. Soc. 26 (1982)), and if `y` is conjugate to ``r_1 ⋯ r_{k-1}`` by
-``g``, then the conjugate ``r_k^g`` centralises `y`, so `y*r_k^g` is in the
-class of ``r_1 ⋯ r_k``.  The action is not well defined on classes, as it
-depends on the representative `y`, but the orbit algorithm needs no more.
+Coxeter groups, Bull. Austral. Math. Soc. 26 (1982)), and if `y` is
+conjugate to ``r_1 ⋯ r_{k-1}`` by ``g``, then the conjugate ``r_k^g``
+centralises `y`, so `y*r_k^g` is in the class of ``r_1 ⋯ r_k``.  The
+action is not well defined on classes, as it depends on the representative
+`y`, but the orbit algorithm needs no more.
 
 With a `Dict` `classOf` from involutions to their classes as a third
 argument, the class of `y*a` is looked up there first, and computed (and
@@ -140,7 +141,8 @@ function involutionClasses(W)
     # each time it is reached (262 times for the 10 classes of E7)
     one = W.one^W
     classOf = Dict(W.one => one)
-    return orbit(reflections(W), one, (x, a) -> onInvolutionClasses(x, a, classOf))
+    under(x, a) = onInvolutionClasses(x, a, classOf)
+    return orbit(reflections(W), one, under)
 end
 
 """
@@ -189,18 +191,21 @@ julia> coxeterWord(W, longestInvolutionPrefix(W, w))
 """
 function longestInvolutionPrefix(W, w)
     N = W.data[:N]
-    w0 = get!(() -> coxeterWord(W, longestElt(W, 1:W.data[:rank])), W.data, :w0word)
-    net, fired = Int[], reverse(w0)                # reversed on entry
+    w0 = get!(W.data, :w0word) do
+        coxeterWord(W, longestElt(W, 1:W.data[:rank]))
+    end
+    net, fired = Int[], reverse(w0)          # reversed on entry
     while length(fired) != length(net)
-        net, fired, u = reverse(fired), Int[], w   # net: letters in the order applied
+        # net: the letters in the order applied
+        net, fired, u = reverse(fired), Int[], w
         for s in net
-            if s^u > N                             # s is a left descent of u: it fires
+            if s^u > N                       # a left descent of u: it fires
                 u = W.gens[s] * u
                 push!(fired, s)
             end
         end
     end
-    return permCoxeterWord(W, net)                 # an involution: the order does not matter
+    return permCoxeterWord(W, net)    # an involution: in either order
 end
 
 end # module

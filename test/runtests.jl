@@ -119,6 +119,11 @@ end
 @testset "Hook Length Formula" begin
     @test all(hookFormula(lambda) == length(standardYTs(lambda)) for n in 0:7 for lambda in partitions(n))
     @test sum(hookFormula(lambda)^2 for lambda in partitions(8)) == factorial(8)
+    # beyond typemax(Int): a BigInt, still sum f^2 = n!
+    @test hookFormula(fill(6, 7)) isa BigInt && hookFormula([3, 2]) isa Int
+    @test sum(big(hookFormula(λ))^2 for λ in partitions(36)) == factorial(big(36))
+    # the Young lattice below the staircase (5, 4, 3, 2, 1): Catalan(6) = 132
+    @test length(OrbitAl.syt.youngLattice(collect(5:-1:1)).list) == 132
 end
 
 
