@@ -13,6 +13,8 @@ coefficients only.
 The modulus is a type parameter, so a vector or matrix over `Zn{n}` carries
 its modulus in its type, and integers are promoted to `Zn{n}` where needed.
 Products go through `Int128`, so `n` can be as large as ``2^{62}``.
+A residue is `==` to each integer in its class, but not `isequal` to it, so
+a `Dict` or `Set` keeps `Zn{7}(3)` and `3` apart, as their hashes differ.
 
 Since `Zn{n}` is a `Number` with `zero`, `one` and `inv`, it can be the
 coefficient type of [sparse vectors](@ref Sparse-Vectors), of linear

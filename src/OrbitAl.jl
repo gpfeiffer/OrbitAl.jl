@@ -18,15 +18,18 @@ export edges_from_images
 export orbit_and_more, orbit_and_data
 export Item, orbit_with_data
 
-include("sparsevec.jl")                  # on-demand, but needed by permgroup
+# on-demand modules needed by permgroup: unionfind (on sparsevec) and modn
+include("sparsevec.jl")
 include("unionfind.jl")
-include("modn.jl")                       # on-demand, but needed by permgroup
+include("modn.jl")
 include("permgroup.jl")
 using .permgroup
-export PermGp, cyclicGroup, elements, conjClasses, closure, subgroups, subgpClasses
+export PermGp, cyclicGroup, elements, conjClasses, closure, subgroups
+export subgpClasses
 export sizeOfGroup, randomGroupElement, memberOfGroup, wordOfElement
 export isPrimePower, zuppos, normalizer, sylowSubgroup
-export support, orbitsOfGroup, isTransitive, minimalBlocks, blockSystem, isPrimitive
+export support, orbitsOfGroup, isTransitive, minimalBlocks, blockSystem
+export isPrimitive
 
 include("bfsdfs.jl")
 include("plotting.jl")
@@ -60,7 +63,8 @@ write_d3_edges(args...) = error("write_d3_edges needs JSON: `using JSON`")
 As [`write_d3_edges`](@ref), for edges `(i, j, label)`, each link coloured
 by its label, such as the generator of an edge.
 """
-write_d3_col_edges(args...) = error("write_d3_col_edges needs JSON: `using JSON`")
+write_d3_col_edges(args...) =
+    error("write_d3_col_edges needs JSON: `using JSON`")
 
 export plot_edges, write_d3_edges, write_d3_col_edges
 

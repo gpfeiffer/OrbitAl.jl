@@ -572,7 +572,8 @@ powers, each tested for conjugacy with the representatives of the same
 cycle shape found so far by [`conjugator`](@ref), until the class lengths
 ``|G : C_G(z)|`` add up to ``|G|``.  Returns the representatives `reps`,
 sorted by element order, the identity first, their class lengths `lens`
-and their centralizers `cents`.
+(`Int`s, or `BigInt`s if ``|G|`` exceeds `typemax(Int)`) and their
+centralizers `cents`.
 
 # Examples
 ```jldoctest

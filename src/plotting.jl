@@ -14,22 +14,26 @@ module plotting
 ##  the nodes of the edges (i, j, ...), in the order of first appearance
 nodesOf(edges) = unique(Iterators.flatten((e[1], e[2]) for e in edges))
 
-##  the graph of the edges (i, j), node ids as strings
-function d3_json(edges)
-    links = [Dict("source" => string(i), "target" => string(j)) for (i, j) in edges]
-    Dict("nodes" => [Dict("id" => string(n)) for n in nodesOf(edges)], "links" => links)
+##  the graph with the nodes of the edges and the links, node ids as strings
+function d3_graph(edges, links)
+    nodes = [Dict("id" => string(n)) for n in nodesOf(edges)]
+    return Dict("nodes" => nodes, "links" => links)
 end
 
-##  the graph of the edges (i, j, label), node ids as strings
-function d3_col_json(edges)
-    links = [Dict("source" => string(i), "target" => string(j), "label" => k) for (i, j, k) in edges]
-    Dict("nodes" => [Dict("id" => string(n)) for n in nodesOf(edges)], "links" => links)
-end
+##  the graph of the edges (i, j)
+d3_json(edges) = d3_graph(edges,
+    [Dict("source" => string(i), "target" => string(j)) for (i, j) in edges])
+
+##  the graph of the edges (i, j, label)
+d3_col_json(edges) = d3_graph(edges,
+    [Dict("source" => string(i), "target" => string(j), "label" => k)
+     for (i, j, k) in edges])
 
 ##  a page with a d3 force-directed graph of graph_json, links coloured by
 ##  their labels if `colored`
-function html_d3(graph_json::String; width = 600, height = 400, distance = 50,
-                 strength = -200, radius = 8, colored = false)
+function html_d3(graph_json::String; width = 600, height = 400,
+                 distance = 50, strength = -200, radius = 8,
+                 colored = false)
     stroke = colored ? "d => color(d.label)" : "\"#aaa\""
     return """
     <div id="d3graph"></div>
@@ -47,7 +51,8 @@ function html_d3(graph_json::String; width = 600, height = 400, distance = 50,
         .attr("height", height);
 
     const simulation = d3.forceSimulation(graph.nodes)
-        .force("link", d3.forceLink(graph.links).id(d => d.id).distance($distance))
+        .force("link", d3.forceLink(graph.links)
+            .id(d => d.id).distance($distance))
         .force("charge", d3.forceManyBody().strength($strength))
         .force("center", d3.forceCenter(width / 2, height / 2));
 
@@ -122,7 +127,7 @@ end
 html_d3_force_graph(graph_json::String) = html_d3(graph_json)
 
 html_d3_col_force_graph(graph_json::String) =
-    html_d3(graph_json; width = 1200, height = 800, distance = 5, strength = -40,
-            radius = 5, colored = true)
+    html_d3(graph_json; width = 1200, height = 800, distance = 5,
+            strength = -40, radius = 5, colored = true)
 
 end # module

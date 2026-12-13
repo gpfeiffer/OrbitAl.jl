@@ -139,7 +139,9 @@ integer matrix for the series A to F, and a matrix of cyclotomics
 `(1, 2)`) and the dihedral type ``I_2(m)``, ``m \\geq 2``
 (symmetric with ``-2 \\cos(\\pi/m)`` for odd `m`, and with ``-1`` and
 ``-4 \\cos^2(\\pi/m)`` for even `m`, so that ``I_2(4)`` and ``I_2(6)`` are
-``C_2`` and ``G_2``).
+``C_2`` and ``G_2``).  Type ``F_4`` is the exception: its diagram is
+numbered 1–3=4–2, with the double bond between 3 and 4, not 1–2=3–4 as in
+CHEVIE.
 
 # Examples
 ```jldoctest
