@@ -591,6 +591,8 @@ end
     w0 = longestElt(W, [1, 2])
     o = prefixes_with_edges(W, w0)
     @test Set(o.list) == Set(prefixes(W, w0)) && length(o.list) == 6
+    W4 = CoxeterGp("B", 4)                   # all of W lies below w0
+    @test sort(prefixes(W4, longestElt(W4, 1:4))) == elements(W4)
     # the Hasse diagram of the weak order on S3: a hexagon, each edge one step down
     @test length(o.edges) == 6
     @test all(coxeterLength(W, o.list[i]) == coxeterLength(W, o.list[j]) + 1 for (i, j) in o.edges)
@@ -645,6 +647,10 @@ end
 end
 
 @testset "Poincaré Polynomials" begin
+    a, b = [1, -2, 3], [4, 0, 5, 1]                  # conv against expansion
+    @test conv(a, b) == [sum(a[i] * b[k-i+1] for i in eachindex(a)
+                             if 1 <= k-i+1 <= length(b)) for k in 1:6]
+    @test conv([1//2], [2, 4]) == [1, 2] && conv([1], Int[]) == Int[]
     for (series, n, degrees) in [("A", 4, [2, 3, 4, 5]), ("B", 4, [2, 4, 6, 8]), ("D", 4, [2, 4, 4, 6]),
                                  ("F", 4, [2, 6, 8, 12]), ("E", 6, [2, 5, 6, 8, 9, 12])]
         W = CoxeterGp(cartanMat(series, n))

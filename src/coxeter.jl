@@ -17,7 +17,8 @@ import ..simsgroup: ASimsGp, stabChain, schreier_sims, classReps, centralizer
 import ..syt: takeAway
 using ..cyclotomics: Cyc, E, conductor
 
-export coxeterGraph, coxeterMat, cartanMat, CoxeterGp, coxeterConjugacyClasses
+export coxeterGraph, coxeterMat, cartanMat, CoxeterGp
+export coxeterConjugacyClasses
 export coxeterLength, coxeterWord, permCoxeterWord, reflections
 export prefixes, prefixes_with_edges, shape, shapes, reducedWord
 export shape_with_edges, shape_with_transversal, parabolicComplement
@@ -30,12 +31,13 @@ export qint, conv, lengthPoly, poincareByChain, coxeterNumber
     coxeterGraph(series, rank)
 
 Return the edge list of the Coxeter diagram for the finite Coxeter group of
-the given `series` and `rank`: A (rank at least 0), B (at least 1), C and D (at least 2), E (4 to 8),
-F (rank 4), H (rank 2 to 4, with ``H_2 = I_2(5)``) or I (rank 2).  Other
-series and ranks throw an `ArgumentError`.  Each edge `(i, j)` joins
-generators `s_i` and `s_j` that do not commute; the order of `s_i s_j`, 3
-unless stated otherwise, comes from [`cartanMat`](@ref): 4 on the double bonds of types B,
-C and F, 5 on the edge `(1, 2)` of type H, and `m` for type ``I_2(m)``.
+the given `series` and `rank`: A (rank at least 0), B (at least 1), C and D
+(at least 2), E (4 to 8), F (rank 4), H (rank 2 to 4, with
+``H_2 = I_2(5)``) or I (rank 2).  Other series and ranks throw an
+`ArgumentError`.  Each edge `(i, j)` joins generators `s_i` and `s_j` that
+do not commute; the order of `s_i s_j`, 3 unless stated otherwise, comes
+from [`cartanMat`](@ref): 4 on the double bonds of types B, C and F, 5 on
+the edge `(1, 2)` of type H, and `m` for type ``I_2(m)``.
 
 # Examples
 ```jldoctest
@@ -50,11 +52,12 @@ function coxeterGraph(series::String, rank::Int)
          series in ("C", "D") ? rank >= 2 : series == "E" ? 4 <= rank <= 8 :
          series == "F" ? rank == 4 : series == "H" ? rank in (2, 3, 4) :
          series == "I" ? rank == 2 : false
-    ok || throw(ArgumentError("no finite Coxeter group of type $series$rank"))
+    ok ||
+        throw(ArgumentError("no finite Coxeter group of type $series$rank"))
     edges = [(j-1,j) for j in 2:rank]     # type A: chain
     series in ("H", "I") && return edges  # chains as well (no forks below)
-    series == "D" && rank == 2 && empty!(edges)              # D2 = A1 x A1
-    series >= "D" && rank >= 3 && (edges[1] = (1,3))   # type D: add fork
+    series == "D" && rank == 2 && empty!(edges)       # D2 = A1 x A1
+    series >= "D" && rank >= 3 && (edges[1] = (1,3))  # type D: add fork
     series >= "E" && (edges[2] = (2,4))   # type E: another fork
     return edges
 end
@@ -64,10 +67,11 @@ end
     coxeterMat("I", 2, m)
     coxeterMat(C)
 
-Return the Coxeter matrix for the group of given `series` and `rank`, or of the
-Cartan matrix `C`.  Entry `m[i,j]` is the order of the product `s_i * s_j` of
-generators, computed from the reflections of the Cartan matrix: for an integer
-one, ``m_{ij} = 2, 3, 4, 6`` for ``a_{ij} a_{ji} = 0, 1, 2, 3``.
+Return the Coxeter matrix for the group of given `series` and `rank`, or
+of the Cartan matrix `C`.  Entry `m[i,j]` is the order of the product
+`s_i * s_j` of generators, computed from the reflections of the Cartan
+matrix: for an integer one, ``m_{ij} = 2, 3, 4, 6`` for
+``a_{ij} a_{ji} = 0, 1, 2, 3``.
 
 # Examples
 ```jldoctest
@@ -85,11 +89,12 @@ julia> coxeterMat("B", 3)
  2  3  1
 ```
 """
-coxeterMat(series::String, n::Int, m::Int...) = coxeterMat(cartanMat(series, n, m...))
+coxeterMat(series::String, n::Int, m::Int...) =
+    coxeterMat(cartanMat(series, n, m...))
 
-##  The order of s_i s_j is at most 6 for an integer Cartan matrix, and at most
-##  twice the conductor of a cyclotomic one (a_ij a_ji = 2 + E(m) + E(m)^-1,
-##  conductor m or m/2): beyond that the product has infinite order.
+##  The order of s_i s_j is at most 6 for an integer Cartan matrix, and at
+##  most twice the conductor of a cyclotomic one (a_ij a_ji = 2 + E(m) +
+##  E(m)^-1, conductor m or m/2): beyond that the product has infinite order.
 function coxeterMat(C::AbstractMatrix)
     n = size(C, 1)
     R = [reflection(C, s) for s in 1:n]
@@ -108,7 +113,8 @@ end
 
 mij(i, j, m) = repeat([i,j], div(m+1,2))[1:m]
 
-##  the braid relations (s_i s_j ...) = (s_j s_i ...), m_ij factors on each side
+##  the braid relations (s_i s_j ...) = (s_j s_i ...), m_ij factors on each
+##  side
 function coxeterPresentation(series::String, rank::Int, mm::Int...)
     gens = collect(1:rank)
     genrel = (gens = gens, invr = gens, rels = [])
@@ -125,11 +131,12 @@ end
     cartanMat(series, rank)
     cartanMat("I", 2, m)
 
-Return the Cartan matrix for the Lie algebra of given `series` and `rank`, or
-for the finite Coxeter group of that type: as CHEVIE's `CartanMat`, an integer
-matrix for the series A to F, and a matrix of cyclotomics (`Cyc{Int}`) for
-types ``H_2 = I_2(5)``, ``H_3``, ``H_4`` (with ``-\\tau = E(5)^2 + E(5)^3``, ``\\tau`` the golden
-ratio, on the edge `(1, 2)`) and the dihedral type ``I_2(m)``, ``m \\geq 2``
+Return the Cartan matrix for the Lie algebra of given `series` and `rank`,
+or for the finite Coxeter group of that type: as CHEVIE's `CartanMat`, an
+integer matrix for the series A to F, and a matrix of cyclotomics
+(`Cyc{Int}`) for types ``H_2 = I_2(5)``, ``H_3``, ``H_4`` (with
+``-\\tau = E(5)^2 + E(5)^3``, ``\\tau`` the golden ratio, on the edge
+`(1, 2)`) and the dihedral type ``I_2(m)``, ``m \\geq 2``
 (symmetric with ``-2 \\cos(\\pi/m)`` for odd `m`, and with ``-1`` and
 ``-4 \\cos^2(\\pi/m)`` for even `m`, so that ``I_2(4)`` and ``I_2(6)`` are
 ``C_2`` and ``G_2``).
@@ -150,7 +157,8 @@ julia> cartanMat("I", 2, 5)
 ```
 """
 function cartanMat(series::String, rank::Int)
-    series == "I" && throw(ArgumentError("type I2(m) needs m: cartanMat(\"I\", 2, m)"))
+    series == "I" &&
+        throw(ArgumentError("type I2(m) needs m: cartanMat(\"I\", 2, m)"))
     if series == "H"
         coxeterGraph(series, rank)          # checks the rank
         C = Cyc.(cartanMat("A", rank))
@@ -169,7 +177,8 @@ end
 
 function cartanMat(series::String, rank::Int, m::Int)
     series == "I" && rank == 2 && m >= 2 ||
-        throw(ArgumentError("no finite Coxeter group of type $series$rank($m)"))
+        throw(ArgumentError(
+            "no finite Coxeter group of type $series$rank($m)"))
     C = Cyc.([2 0; 0 2])
     m == 2 && return C                          # I2(2) = A1 x A1
     if isodd(m)                                 # -2 cos(pi/m), symmetric
@@ -210,9 +219,10 @@ end
 """
     CoxeterGp(C)
 
-Construct a Coxeter group from the Cartan matrix `C`, realized as a permutation
-group acting on its root system. The generators correspond to simple reflections.
-The group must be finite: for an infinite one, the root system has no end.
+Construct a Coxeter group from the Cartan matrix `C`, realized as a
+permutation group acting on its root system. The generators correspond to
+simple reflections.  The group must be finite: for an infinite one, the
+root system has no end.
 The entries of `C` are integers, or cyclotomics for the non-crystallographic
 types (see [`cartanMat`](@ref)).
 
@@ -257,7 +267,8 @@ julia> sizeOfGroup(CoxeterGp("H", 4)), sizeOfGroup(CoxeterGp("I", 2, 7))
 (14400, 14)
 ```
 """
-CoxeterGp(series::String, rank::Int, m::Int...) = CoxeterGp(cartanMat(series, rank, m...))
+CoxeterGp(series::String, rank::Int, m::Int...) =
+    CoxeterGp(cartanMat(series, rank, m...))
 
 """
     stabChain(W::CoxeterGp)
@@ -265,14 +276,15 @@ CoxeterGp(series::String, rank::Int, m::Int...) = CoxeterGp(cartanMat(series, ra
 The stabilizer chain of `W`, computed by `schreier_sims` on first use, and
 kept in `W.data[:chain]`.
 """
-stabChain(W::CoxeterGp) = get!(() -> schreier_sims(W.gens, W.one), W.data, :chain)
+stabChain(W::CoxeterGp) =
+    get!(() -> schreier_sims(W.gens, W.one), W.data, :chain)
 
 """
     reflections(W)
 
 Return all reflections in the Coxeter group `W` as a vector of permutations.
-Reflections are conjugates of the generators; their count equals the number of
-positive roots.
+Reflections are conjugates of the generators; their count equals the
+number of positive roots.
 
 # Examples
 ```jldoctest
@@ -382,7 +394,9 @@ julia> using OrbitAl, OrbitAl.coxeter
 
 julia> W = CoxeterGp(cartanMat("A", 3));
 
-julia> coxeterWord(W, longestElt(W, [1, 2, 3])), coxeterWord(W, longestElt(W, [1, 3]))
+julia> w0, w13 = longestElt(W, [1, 2, 3]), longestElt(W, [1, 3]);
+
+julia> coxeterWord(W, w0), coxeterWord(W, w13)
 ([1, 2, 1, 3, 2, 1], [1, 3])
 ```
 """
@@ -399,11 +413,12 @@ end
     prefixes(W, w)
 
 Return all right-sided prefixes of `w` in the right weak order of `W`,
-i.e., the elements obtained from `w` by removing right descents one at a time.
+i.e., the elements obtained from `w` by removing right descents one at a
+time.
 """
 function prefixes(W, w)
     weak_quo(w, s) = isLeftDescent(W, w^-1, s) ? w * W.gens[s] : w
-    return orbit(1:W.data[:rank], w, weak_quo)
+    return orbitl(1:W.data[:rank], w, weak_quo)
 end
 
 """
@@ -424,23 +439,25 @@ longestCosetElt(W, J, L) = longestElt(W, J) * longestElt(W, L)
 
 Return the shortest representatives of the right cosets ``W_J x`` of the
 parabolic subgroup ``W_J`` of `W` generated by `J`: the elements `x` with
-``\ell(s x) > \ell(x)`` for all `s` in `J`.
+``\\ell(s x) > \\ell(x)`` for all `s` in `J`.
 """
-parabolicTransversal(W, J) = prefixes(W, longestCosetElt(W, J, 1:W.data[:rank]))
+parabolicTransversal(W, J) =
+    prefixes(W, longestCosetElt(W, J, 1:W.data[:rank]))
 
 #############################################################################
 ##
 ##  Meets of weak order ideals, after
-##  C. Gaetz and Y. Gao, Separable elements and Bruhat orders, arXiv:2610.22857.
+##  C. Gaetz and Y. Gao, Separable elements and Bruhat orders,
+##  arXiv:2610.22857.
 ##
 
 """
     downAction(W, x, a)
 
-The downward (0-Hecke) action ``x \\lhd a`` of `a` on `x`: along a reduced word
-``s_1 \\cdots s_k`` of `a`, replace `x` by ``x s_i`` whenever this is shorter.
-The result is a prefix of `x` of length at least ``\\ell(x) - \\ell(a)``; it
-does not depend on the reduced word.
+The downward (0-Hecke) action ``x \\lhd a`` of `a` on `x`: along a reduced
+word ``s_1 \\cdots s_k`` of `a`, replace `x` by ``x s_i`` whenever this is
+shorter.  The result is a prefix of `x` of length at least
+``\\ell(x) - \\ell(a)``; it does not depend on the reduced word.
 
 # Examples
 ```jldoctest
@@ -448,7 +465,9 @@ julia> using OrbitAl, OrbitAl.coxeter
 
 julia> W = CoxeterGp("A", 2);
 
-julia> coxeterWord(W, downAction(W, permCoxeterWord(W, [1, 2]), permCoxeterWord(W, [1, 2])))
+julia> x = permCoxeterWord(W, [1, 2]);
+
+julia> coxeterWord(W, downAction(W, x, x))
 1-element Vector{Int64}:
  1
 ```
@@ -478,18 +497,20 @@ leftBruhatMeet(W, x, y) = downAction(W, x, y^-1)^-1 * x
 
 The Bruhat-greatest element ``\\mathrm{br}(x, y)`` of the set of prefixes `t`
 of `y` (``t \\leq_R y``) with ``t \\leq_B x``:
-``\\mathrm{lb}(y^{-1}, x^{-1})^{-1} = y\\,(y^{-1} \\lhd x)``, by [`downAction`](@ref);
-so ``y = \\mathrm{br}(x, y) \\cdot (y^{-1} \\lhd x)^{-1}`` is reduced.
+``\\mathrm{lb}(y^{-1}, x^{-1})^{-1} = y\\,(y^{-1} \\lhd x)``, by
+[`downAction`](@ref); so
+``y = \\mathrm{br}(x, y) \\cdot (y^{-1} \\lhd x)^{-1}`` is reduced.
 """
 bruhatRightMeet(W, x, y) = y * downAction(W, y^-1, x)
 
 """
     leftRightMeet(W, x, y)
 
-The Bruhat-greatest element ``\\mathrm{lr}(x, y)`` of the set of elements that
-are suffixes of `x` and prefixes of `y`, ``[e, x]_L \\cap [e, y]_R``
+The Bruhat-greatest element ``\\mathrm{lr}(x, y)`` of the set of elements
+that are suffixes of `x` and prefixes of `y`, ``[e, x]_L \\cap [e, y]_R``
 (Gaetz and Gao, Theorem 1.1): the limit of ``z_0 = x``,
-``z_{i+1} = \\mathrm{lb}(x, \\mathrm{br}(z_i, y))``, a sequence that decreases
+``z_{i+1} = \\mathrm{lb}(x, \\mathrm{br}(z_i, y))``, a sequence that
+decreases
 in the Bruhat order, so stops after at most ``\\ell(x)`` rounds.
 
 # Examples
@@ -541,14 +562,21 @@ julia> print(conv(qint(2), qint(3)))
 [1, 2, 2, 1]
 ```
 """
-conv(a, b) = [sum(a[i] * b[k - i + 1] for i in eachindex(a) if 1 <= k - i + 1 <= length(b)) for k in 1:length(a) + length(b) - 1]
+function conv(a, b)
+    c = zeros(promote_type(eltype(a), eltype(b)), length(a) + length(b) - 1)
+    for i in eachindex(a), j in eachindex(b)
+        c[i + j - 1] += a[i] * b[j]
+    end
+    return c
+end
 
 """
     lengthPoly(W, list)
 
-Return the polynomial ``\\sum_x q^{\\ell(x)}``, for the elements `x` in `list`,
-as a list of coefficients.  For `list = parabolicTransversal(W, J)`, this is
-the factor ``P_{X_J}(q)`` in ``P_W(q) = P_{W_J}(q) P_{X_J}(q)``.
+Return the polynomial ``\\sum_x q^{\\ell(x)}``, for the elements `x` in
+`list`, as a list of coefficients.  For
+`list = parabolicTransversal(W, J)`, this is the factor ``P_{X_J}(q)`` in
+``P_W(q) = P_{W_J}(q) P_{X_J}(q)``.
 """
 function lengthPoly(W, list)
     lens = [coxeterLength(W, x) for x in list]
@@ -563,10 +591,10 @@ end
     poincareByChain(W)
 
 Return the Poincaré polynomial ``P_W(q) = \\sum_{w \\in W} q^{\\ell(w)}`` of
-the finite Coxeter group `W`, as a list of coefficients.  It is the product of
-the factors ``P_{X_J}(q)`` along the chain of parabolic subgroups
-``\\{1\\} \\subset \\{1, 2\\} \\subset \\dots \\subset S``, each computed from the
-shortest coset representatives only.
+the finite Coxeter group `W`, as a list of coefficients.  It is the product
+of the factors ``P_{X_J}(q)`` along the chain of parabolic subgroups
+``\\{1\\} \\subset \\{1, 2\\} \\subset \\dots \\subset S``, each computed
+from the shortest coset representatives only.
 
 # Examples
 ```jldoctest
@@ -579,13 +607,15 @@ julia> print(poincareByChain(W))
 
 julia> W = CoxeterGp(cartanMat("E", 8));
 
-julia> poincareByChain(W) == foldl(conv, qint.([2, 8, 12, 14, 18, 20, 24, 30]))
+julia> degrees = [2, 8, 12, 14, 18, 20, 24, 30];
+
+julia> poincareByChain(W) == foldl(conv, qint.(degrees))
 true
 ```
 """
 function poincareByChain(W)
-    n = W.data[:rank]
-    return foldl(conv, [lengthPoly(W, prefixes(W, longestCosetElt(W, 1:k-1, 1:k))) for k in 1:n]; init = [1])
+    factor(k) = lengthPoly(W, prefixes(W, longestCosetElt(W, 1:k-1, 1:k)))
+    return foldl(conv, [factor(k) for k in 1:W.data[:rank]]; init = [1])
 end
 
 """
@@ -611,26 +641,27 @@ onSortedTuples(tup, a) = sort([x^a for x in tup])
 """
     shape(W, J)
 
-Return the orbit of the parabolic subset `J` under conjugation by double coset
-representatives, i.e., the set of all parabolic subsets conjugate to `J` in `W`.
+Return the orbit of the parabolic subset `J` under conjugation by double
+coset representatives, i.e., the set of all parabolic subsets conjugate to
+`J` in `W`.
 """
 function shape(W::ACoxeterGp, J::AbstractVector{<:Integer})
     function onParabolics(K, s)
         return onSortedTuples(K, longestCosetElt(W, K, tackOn(K, s)))
     end
-    sort(orbit(1:W.data[:rank], J, onParabolics))
+    sort(orbitl(1:W.data[:rank], J, onParabolics))
 end
 
 """
     shapes(W)
 
-Return all parabolic shapes in `W`, i.e., the orbits of all parabolic subsets
-under conjugation by double coset representatives.
+Return all parabolic shapes in `W`, i.e., the orbits of all parabolic
+subsets under conjugation by double coset representatives.
 """
 function shapes(W)
     onShapes(x, s) = shape(W, takeAway(x[1], s))
     S = 1:W.data[:rank]
-    orbit(S, shape(W, collect(S)), onShapes)
+    orbitl(S, shape(W, collect(S)), onShapes)
 end
 
 """
@@ -689,8 +720,8 @@ function shape_with_transversal(W, J)
             a = longestCosetElt(W, K, tackOn(K, s))
             L = onSortedTuples(K, a)
             get!(index, L) do
-                push!(list, L);
-                push!(reps, reps[i] * a);
+                push!(list, L)
+                push!(reps, reps[i] * a)
                 length(list)
             end
         end
@@ -702,12 +733,12 @@ end
     parabolicComplement(W, J)
 
 Generators of the complement ``N_J`` of the parabolic subgroup ``W_J`` in
-its normalizer, ``N_W(W_J) = W_J \rtimes N_J``: the stabilizer of `J` in the
-action on its shape, by Schreier generators, one for each edge of the graph
-of the shape outside a spanning tree.  A named tuple of two sets: the `ears`,
-from the loops ``K.s = K``, and the `eyes`, from the other edges.  The ears
-can be regarded as reflections and generate a Coxeter group; nontrivial eyes
-are rare (Howlett 1980, Brink and Howlett 1999).
+its normalizer, ``N_W(W_J) = W_J \\rtimes N_J``: the stabilizer of `J` in
+the action on its shape, by Schreier generators, one for each edge of the
+graph of the shape outside a spanning tree.  A named tuple of two sets:
+the `ears`, from the loops ``K.s = K``, and the `eyes`, from the other
+edges.  The ears can be regarded as reflections and generate a Coxeter
+group; nontrivial eyes are rare (Howlett 1980, Brink and Howlett 1999).
 
 # Examples
 ```jldoctest
@@ -770,7 +801,8 @@ julia> [coxeterWord(W, x) for x in cyclic_shifts(W, s[1] * s[2] * s[3])]
  [3, 2, 1]
 ```
 """
-cyclic_shifts(W, w) = orbit(W.gens, w, byCyclicShift(W, coxeterLength(W, w)))
+cyclic_shifts(W, w) =
+    orbitl(W.gens, w, byCyclicShift(W, coxeterLength(W, w)))
 
 """
     cyclic_shifts_with_edges(W, w)
@@ -795,11 +827,11 @@ function minLenCons(W, x)
     seen = Set(list)                   # the elements seen so far
     for (i, y) in enumerate(list)
         yi = invs[i]
-        for (s, g) in enumerate(W.gens)    # first a shorter conjugate, if any
+        for (s, g) in enumerate(W.gens)  # first a shorter conjugate, if any
             y.list[s] > N && yi.list[s] > N && y.list[s] != s + N &&
                 return minLenCons(W, y^g)   # recurse!
         end
-        for (s, g) in enumerate(W.gens)    # then the conjugates of equal length
+        for (s, g) in enumerate(W.gens)  # then conjugates of equal length
             if (y.list[s] > N) != (yi.list[s] > N)
                 z = y^g
                 z in seen || begin
@@ -820,10 +852,10 @@ end
 ##  have the same shift class, so the same answer, and the search is skipped.
 function coxeterMinRep(W, w, cache = Dict{Perm,Perm}())
     v = first(minLenCons(W, w))
-    K = unique(sort(coxeterWord(W, v)))    # the support of v, as a sorted tuple
-    shape = shape_with_transversal(W, K)
-    (L, j) = findmin(shape.list)
-    u = v^shape.reps[j]
+    K = unique(sort(coxeterWord(W, v)))  # the support of v, sorted
+    sh = shape_with_transversal(W, K)
+    _, j = findmin(sh.list)
+    u = v^sh.reps[j]
     m = get(cache, u, nothing)
     isnothing(m) || return m
     list = minLenCons(W, u)
@@ -848,7 +880,9 @@ julia> using OrbitAl, OrbitAl.coxeter
 
 julia> W = CoxeterGp(cartanMat("A", 3));
 
-julia> [coxeterWord(W, w) for w in coxeterConjugacyClasses(W; progress = false)]
+julia> cc = coxeterConjugacyClasses(W; progress = false);
+
+julia> [coxeterWord(W, w) for w in cc]
 5-element Vector{Vector{Int64}}:
  []
  [1]
@@ -897,7 +931,8 @@ function classReps(W::ACoxeterGp)
     sort!(reps, by = w -> (order(w), coxeterLength(W, w)))
     cents = [centralizer(W, w) for w in reps]
     N = size(W)
-    return (reps = reps, lens = [Int(N ÷ size(C)) for C in cents], cents = cents)
+    lens = [Int(N ÷ size(C)) for C in cents]
+    return (reps = reps, lens = lens, cents = cents)
 end
 
 end # module

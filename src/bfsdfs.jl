@@ -85,14 +85,12 @@ Print the tree with root `x`, one branch per line, each child below the
 first child of its parent (see [`Node`](@ref OrbitAl.bfsdfs.Node) for an
 example).
 """
-function tree_print(x, indent = "", first = true)
-    first || print("\n", indent)
+function tree_print(x, indent = "", isfirst = true)
+    isfirst || print("\n", indent)
     label = "-" * string(x.id)
     print(label)
-    first = true
-    for c in x.next
-        tree_print(c, indent * " "^length(label), first)   # the width of the label
-        first = false
+    for (k, c) in enumerate(x.next)    # indented by the width of the label
+        tree_print(c, indent * " "^length(label), k == 1)
     end
 end
 
