@@ -153,8 +153,9 @@ function charTable(G)
             rows[modp.(x, g, p)] = x
         end
     end
+    err() = ErrorException("Galois orbits do not match characters mod $p")
     length(rows) == r && all(haskey(rows, chi) for chi in chis) ||
-        error("the Galois orbits do not match the characters mod $p")
+        throw(err())
     irrs = permutedims(reduce(hcat, [rows[chi] for chi in chis]))
     return CharTable(G, reps, lens, ords, irrs)
 end

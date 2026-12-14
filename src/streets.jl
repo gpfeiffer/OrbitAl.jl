@@ -569,8 +569,8 @@ julia> (length(P.arrows), sum(length, values(P.relations)))
 ```
 """
 function descentPresentation(X::StreetSystem; arrows = :orthogonal)
-    arrows in (:orthogonal, :streets) ||
-        throw(ArgumentError("arrows must be :orthogonal or :streets"))
+    err() = ArgumentError("arrows must be :orthogonal or :streets")
+    arrows in (:orthogonal, :streets) || throw(err())
     D = delta_reps(X)
 
     # the arrows (comb, source, target), with their images Delta(L o arrow)
@@ -605,8 +605,8 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
             c = eliminate!(G, g, unitVec(Q, i))
             isnothing(c) || push!(perp, c)
         end
-        length(perp) == length(bs) - length(us) ||
-            error("degenerate inner product in block $key")
+        errBlock() = ErrorException("degenerate inner product in block $key")
+        length(perp) == length(bs) - length(us) || throw(errBlock())
         # their span in reduced echelon form, pivots at the smallest subsets
         N = 1 << X.n
         C = Eliminator{Q}()

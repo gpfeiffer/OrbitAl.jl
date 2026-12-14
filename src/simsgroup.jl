@@ -428,8 +428,8 @@ end
 
 function preimage(φ::ActionHom, Q::APermGp)
     gens = [preimage(φ, y) for y in Q.gens]
-    any(isnothing, gens) &&
-        throw(ArgumentError("Q is not a subgroup of the image"))
+    err() = ArgumentError("Q is not a subgroup of the image")
+    any(isnothing, gens) && throw(err())
     return SimsGp([gens; kernel(φ).gens], Perm(φ.n))
 end
 

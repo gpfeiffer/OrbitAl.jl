@@ -47,8 +47,8 @@ function spinning(aaa, x, under)
     function inSpan!(v)
         v = SparseVec(F.(v))
         i = unite!(parent, v, zero(v))
-        i < 0 && throw(ArgumentError(
-            "no unit coefficient in $v: spinning needs a field"))
+        err() = ArgumentError("no unit coefficient in $v: needs a field")
+        i < 0 && throw(err())
         return i == 0
     end
 

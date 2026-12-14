@@ -647,14 +647,12 @@ EB(n::Integer) = atlas(:EB, n, 2)
 ##  integer, which in the integral Zumbroich basis means k divides every
 ##  coefficient
 function atlas(name, n::Integer, k::Int)
-    n >= 1 && mod(n, k) == 1 ||
-        throw(ArgumentError(
-            "$name(n) needs n >= 1 with n = 1 mod $k, not $n"))
+    errN() = ArgumentError("$name(n) needs n >= 1, n = 1 mod $k, not $n")
+    n >= 1 && mod(n, k) == 1 || throw(errN())
     n == 1 && return Cyc(0)
     x = cyclotomic(Int, n, ((powermod(j, k, n), 1) for j in 1:n-1), n)
-    all(c -> mod(c, k) == 0, x.cofs) ||
-        throw(ArgumentError(
-            "$name($n): the sum divided by $k is not a cyclotomic integer"))
+    errInt() = ArgumentError("$name($n): not a cyclotomic integer")
+    all(c -> mod(c, k) == 0, x.cofs) || throw(errInt())
     return Cyc(x.n, x.exps, x.cofs .÷ k)
 end
 
@@ -688,7 +686,7 @@ julia> EC(13) + galois(EC(13), 2) + galois(EC(13), 4) == -1
 true
 
 julia> EC(4)
-ERROR: ArgumentError: EC(4): the sum divided by 3 is not a cyclotomic integer
+ERROR: ArgumentError: EC(4): not a cyclotomic integer
 [...]
 ```
 """

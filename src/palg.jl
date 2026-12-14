@@ -265,16 +265,16 @@ function PAlg(name::AbstractString, params::Vector{Vector{T}},
               words::Vector{Vector{Int}}, right, left) where T
     d = length(words)
     d >= 1 || throw(ArgumentError("the basis is empty"))
-    isempty(words[1]) ||
-        throw(ArgumentError("the first basis element is not 1"))
+    err() = ArgumentError("the first basis element is not 1")
+    isempty(words[1]) || throw(err())
     index = Dict(w => x for (x, w) in enumerate(words))
     length(index) == d || throw(ArgumentError("the basis repeats a word"))
-    notclosed(w) = throw(ArgumentError(
-        "the basis is not closed under prefixes: $w"))
-    parent = [isempty(w) ? 0 : get(() -> notclosed(w), index, w[1:end-1])
+    notclosed(w) = ArgumentError("basis not closed under prefixes: $w")
+    parent = [isempty(w) ? 0 :
+              get(() -> throw(notclosed(w)), index, w[1:end-1])
               for w in words]
-    all(x -> x == 1 || parent[x] < x, 1:d) ||
-        throw(ArgumentError("the basis is not ordered along its tree"))
+    errTree() = ArgumentError("the basis is not ordered along its tree")
+    all(x -> x == 1 || parent[x] < x, 1:d) || throw(errTree())
 
     ##  the trie of all suffixes, so that a product can be expanded from
     ##  whichever side is cheaper
@@ -553,8 +553,8 @@ end
 The element with coordinates `l`, which must have length `d`.
 """
 function fromcoeffs(A::PAlg{T}, l::AbstractVector) where T
-    length(l) == A.d ||
-        throw(ArgumentError("$(length(l)) coordinates, expected $(A.d)"))
+    err() = ArgumentError("$(length(l)) coordinates, expected $(A.d)")
+    length(l) == A.d || throw(err())
     idx = Int32[]
     val = T[]
     for k in 1:A.d
@@ -640,9 +640,9 @@ function findUnitInverse(A::PAlg{T}, h::PElt{T}, isunitcoeff;
     m = monomialOf(h, isunitcoeff)
     m === nothing || return scale(inverse(m[1]), basisInverse(A, m[2]))
     y = unitSearch(A, h, isunitcoeff, min(Int(limit), A.d))
+    err() = ErrorException("findUnitInverse: a wrong inverse for $h")
     y === nothing ||
-        (mul(A, h, y) == one(A) && mul(A, y, h) == one(A)) ||
-        error("findUnitInverse: a wrong inverse for ", h)
+        (mul(A, h, y) == one(A) && mul(A, y, h) == one(A)) || throw(err())
     y
 end
 
@@ -655,8 +655,8 @@ end
 ##  wants `u^k` is an error and not a wrong answer.
 ##
 function assertcyclic(A::PAlg, what)
-    iscyclic(A) ||
-        throw(ArgumentError("$what: the algebra $(A.name) is not cyclic"))
+    err() = ArgumentError("$what: the algebra $(A.name) is not cyclic")
+    iscyclic(A) || throw(err())
 end
 
 """
@@ -677,8 +677,8 @@ end
 function uinv(A::PAlg{T}) where T
     assertcyclic(A, "uinv")
     v = mulinv(A, one(A), A.right[1], 1)
-    mul(A, v, ugen(A)) == one(A) ||
-        error("u^-1 does not check out in $(A.name)")
+    err() = ErrorException("u^-1 does not check out in $(A.name)")
+    mul(A, v, ugen(A)) == one(A) || throw(err())
     v
 end
 

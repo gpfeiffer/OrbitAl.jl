@@ -76,59 +76,37 @@ end
 ##  -- the scanner --
 
 ##  the generator names of the generators section: single capital
-##  letters, and runs of lower-case letters
+##  letters, and runs of lower-case letters, separated by spaces, ',' or ';'
 function generatorNames(s)
-    names = String[]
-    i = firstindex(s)
-    while i <= lastindex(s)
-        c = s[i]
-        if isuppercase(c)
-            push!(names, string(c))
-            i = nextind(s, i)
-        elseif islowercase(c)
-            j = i
-            while j <= lastindex(s) && islowercase(s[j])
-                j = nextind(s, j)
-            end
-            push!(names, s[i:prevind(s, j)])
-            i = j
-        elseif isspace(c) || c in ",;"
-            i = nextind(s, i)
-        else
-            throw(ArgumentError("unexpected '$c' in the generators"))
-        end
-    end
-    allunique(names) ||
-        throw(ArgumentError("a generator name occurs twice"))
+    rest = replace(s, r"\p{Lu}|\p{Ll}+|[\s,;]" => "")
+    errChar() = ArgumentError("unexpected '$(first(rest))' in generators")
+    isempty(rest) || throw(errChar())
+    names = [String(m.match) for m in eachmatch(r"\p{Lu}|\p{Ll}+", s)]
+    errTwice() = ArgumentError("a generator name occurs twice")
+    allunique(names) || throw(errTwice())
     return names
 end
 
-##  the tokens of s: (:gen, k) for the generator k, by longest match,
-##  (:num, n) for a number, and (:sym, c) for any other character
+##  the tokens of s: (:num, n) for a number, (:gen, k) for the generator
+##  names[k], by longest match (the names longest first in the pattern),
+##  and (:sym, c) for any other character; a letter that starts no name is
+##  an error
 function tokens(s, names)
+    order = sort(eachindex(names); by = k -> length(names[k]), rev = true)
+    gens = isempty(names) ? "(?!)" :
+        join(("\\Q" * names[k] * "\\E" for k in order), "|")
+    index = Dict(name => k for (k, name) in enumerate(names))
     toks = Tuple{Symbol, Any}[]
-    i = firstindex(s)
-    while i <= lastindex(s)
-        c = s[i]
-        if isspace(c)
-            i = nextind(s, i)
-        elseif isdigit(c)
-            j = i
-            while j <= lastindex(s) && isdigit(s[j])
-                j = nextind(s, j)
-            end
-            push!(toks, (:num, parse(Int, s[i:prevind(s, j)])))
-            i = j
-        elseif isletter(c)
-            k = findmax(k -> startswith(SubString(s, i), names[k]) ?
-                             length(names[k]) : 0, eachindex(names))
-            k[1] == 0 &&
-                throw(ArgumentError("unknown generator at '$(s[i:end])'"))
-            push!(toks, (:gen, k[2]))
-            i = nextind(s, i, k[1])
+    for m in eachmatch(Regex("(\\d+)|($gens)|(\\S)"), s)
+        num, gen, sym = m.captures
+        if !isnothing(num)
+            push!(toks, (:num, parse(Int, num)))
+        elseif !isnothing(gen)
+            push!(toks, (:gen, index[gen]))
+        elseif isletter(first(sym))
+            throw(ArgumentError("unknown generator at '$(s[m.offset:end])'"))
         else
-            push!(toks, (:sym, c))
-            i = nextind(s, i)
+            push!(toks, (:sym, first(sym)))
         end
     end
     return toks
@@ -143,15 +121,32 @@ mutable struct Parser{C}
 end
 
 peek(P::Parser) = P.pos <= length(P.toks) ? P.toks[P.pos] : (:end, nothing)
+atEnd(P::Parser) = peek(P)[1] == :end
 issym(P::Parser, c) = peek(P) == (:sym, c)
+
 function next!(P::Parser)
+    atEnd(P) && throw(ArgumentError("unexpected end of a section"))
     P.pos += 1
     return P.toks[P.pos-1]
 end
-function expect!(P::Parser, c)
-    issym(P, c) || throw(ArgumentError("expected '$c', found $(peek(P))"))
-    next!(P)
+
+##  the next token, consumed and its symbol returned if it is one of the
+##  symbols cs; otherwise nothing
+function accept!(P::Parser, cs...)
+    t = peek(P)
+    t[1] == :sym && t[2] in cs || return nothing
+    P.pos += 1
+    return t[2]
 end
+
+##  whether the next token is one of the symbols cs, which is then consumed
+skip!(P::Parser, cs...) = !isnothing(accept!(P, cs...))
+
+function expect!(P::Parser, c)
+    skip!(P, c) || throw(ArgumentError("expected '$c', found $(peek(P))"))
+end
+
+invertible(P::Parser, w) = all(s -> P.inv[s] > 0, w)
 
 const Elt{C} = Dict{Vector{Int}, C}
 
@@ -171,26 +166,26 @@ function mul(x::Elt{C}, y::Elt{C}) where C
     end
     return filter!(t -> !iszero(t.second), z)
 end
-power(x::Elt{C}, n) where C = foldl(mul, fill(x, n); init = scalar(C, 1))
+power(x::Elt{C}, n) where C =
+    foldl((y, _) -> mul(y, x), 1:n; init = scalar(C, 1))
 
 ##  the inverse of a single term c w, letter by letter
 function inverse(P::Parser{C}, x::Elt{C}) where C
-    length(x) == 1 ||
-        throw(ArgumentError("only a single term can be inverted"))
+    errTerm() = ArgumentError("only a single term can be inverted")
+    length(x) == 1 || throw(errTerm())
     (w, c), = x
-    all(s -> P.inv[s] > 0, w) ||
-        throw(ArgumentError("a generator not known to be invertible"))
+    errInv() = ArgumentError("a generator not known to be invertible")
+    invertible(P, w) || throw(errInv())
     return Elt{C}(reverse(P.inv[w]) => inv(c))
 end
 
 ##  sum := ['+'|'-'] product {('+'|'-') product}
 function parseSum(P::Parser{C}) where C
-    s = issym(P, '-') ? -one(C) : one(C)
-    (issym(P, '-') || issym(P, '+')) && next!(P)
+    signOf(op) = op == '-' ? -one(C) : one(C)
+    s = signOf(accept!(P, '+', '-'))
     x = add(Elt{C}(), parseProduct(P), s)
-    while issym(P, '+') || issym(P, '-')
-        s = next!(P)[2] == '+' ? one(C) : -one(C)
-        x = add(x, parseProduct(P), s)
+    while (op = accept!(P, '+', '-')) !== nothing
+        x = add(x, parseProduct(P), signOf(op))
     end
     return x
 end
@@ -199,12 +194,11 @@ end
 function parseProduct(P::Parser{C}) where C
     x = parseFactor(P)
     while true
-        issym(P, '*') && next!(P)
+        skip!(P, '*')
         t = peek(P)
-        t[1] in (:gen, :num) || t in ((:sym, '('), (:sym, '[')) || break
+        t[1] in (:gen, :num) || issym(P, '(') || issym(P, '[') || return x
         x = mul(x, parseFactor(P))
     end
-    return x
 end
 
 ##  factor := atom {'~' | number | '^' atom}, a number after an atom
@@ -212,14 +206,11 @@ end
 function parseFactor(P::Parser{C}) where C
     x = parseAtom(P)
     while true
-        t = peek(P)
-        if t == (:sym, '~')
-            next!(P)
+        if skip!(P, '~')
             x = inverse(P, x)
-        elseif t[1] == :num
+        elseif peek(P)[1] == :num
             x = power(x, next!(P)[2])
-        elseif t == (:sym, '^')
-            next!(P)
+        elseif skip!(P, '^')
             y = parseAtom(P)
             x = mul(mul(inverse(P, y), x), y)
         else
@@ -232,20 +223,18 @@ end
 ##        | '[' sum ',' sum ']'
 function parseAtom(P::Parser{C}) where C
     t = next!(P)
-    t[1] == :gen && return Elt{C}([t[2]] => one(C))
-    if t[1] == :num
-        issym(P, '/') || return scalar(C, t[2])
-        next!(P)
+    if t[1] == :gen
+        return Elt{C}([t[2]] => one(C))
+    elseif t[1] == :num
+        skip!(P, '/') || return scalar(C, t[2])
         d = next!(P)
         d[1] == :num || throw(ArgumentError("expected a denominator"))
         return Elt{C}(Int[] => C(t[2]) / C(d[2]))
-    end
-    if t == (:sym, '(')
+    elseif t == (:sym, '(')
         x = parseSum(P)
         expect!(P, ')')
         return x
-    end
-    if t == (:sym, '[')
+    elseif t == (:sym, '[')
         x = parseSum(P)
         expect!(P, ',')
         y = parseSum(P)
@@ -257,27 +246,23 @@ end
 
 ##  an optional weight <w> or <w1,w2>, which is ignored
 function skipWeight!(P::Parser)
-    issym(P, '<') || return
-    while !issym(P, '>')
-        peek(P)[1] == :end && throw(ArgumentError("unclosed weight"))
-        next!(P)
+    skip!(P, '<') || return
+    while !skip!(P, '>')
+        next!(P)                   # an error at the end: an unclosed weight
     end
-    next!(P)
 end
 
-##  a list of elements or equations, separated by ',' or ';', up to `stop`:
-##  an element x gives x - 1 (x = 1), an equation l = r gives l - r
-function parseList(P::Parser{C}, stop; minus1 = true) where C
+##  a list of items (read by item), separated by ',' or ';', up to the
+##  symbol stop or the end of the section: an equation l = r gives l - r,
+##  and a single item x gives x - 1 (x = 1), or x itself if not minus1
+function parseList(P::Parser{C}, stop = nothing;
+                   item = parseSum, minus1 = true) where C
     out = Elt{C}[]
-    while !(peek(P)[1] == :end || issym(P, stop))
-        if issym(P, ',') || issym(P, ';')
-            next!(P)
-            continue
-        end
-        x = parseSum(P)
-        if issym(P, '=')
-            next!(P)
-            x = add(x, parseSum(P), -one(C))
+    while !(atEnd(P) || issym(P, stop))
+        skip!(P, ',', ';') && continue
+        x = item(P)
+        if skip!(P, '=')
+            x = add(x, item(P), -one(C))
         elseif minus1
             x = add(x, scalar(C, 1), -one(C))
         end
@@ -291,62 +276,39 @@ end
 function parseRelations(P::Parser{C}) where C
     group = parseList(P, ':')
     for x in group      # w - 1, with w a group word
-        length(x) <= 2 && haskey(x, Int[]) ||
-            throw(ArgumentError("not a group relator: $x"))
-        all(w -> all(s -> P.inv[s] > 0, w), keys(x)) ||
-            throw(ArgumentError(
-                "a group relator needs invertible generators"))
+        errWord() = ArgumentError("not a group relator: $x")
+        length(x) <= 2 && haskey(x, Int[]) || throw(errWord())
+        errInv() = ArgumentError("group relators need invertible generators")
+        all(w -> invertible(P, w), keys(x)) || throw(errInv())
     end
-    issym(P, ':') || return group
-    next!(P)
-    return [group; parseList(P, :none)]
+    skip!(P, ':') || return group
+    return [group; parseList(P)]
 end
 
 ##  the submodule generators of a cyclic module, as relators at x_1: in the
 ##  simple form they fix x_1 (x - 1), in the form {1} they annihilate it
 function parseSubmodule(P::Parser{C}) where C
-    issym(P, '{') || return parseRelations(P)
-    next!(P)
+    skip!(P, '{') || return parseRelations(P)
     s = next!(P)
     expect!(P, '}')
-    s == (:num, 1) || throw(ArgumentError(
-        "only cyclic modules: {1}, not {$(s[2])} module generators"))
-    out = Elt{C}[]
-    while peek(P)[1] != :end
-        if issym(P, ',') || issym(P, ';')
-            next!(P)
-            continue
-        end
-        x = parseEntry(P)
-        if issym(P, '=')
-            next!(P)
-            x = add(x, parseEntry(P), -one(C))
-        end
-        isempty(x) || push!(out, x)
-    end
-    return out
+    err() = ArgumentError("only cyclic modules: {1}, not {$(s[2])}")
+    s == (:num, 1) || throw(err())
+    return parseList(P; item = parseEntry, minus1 = false)
 end
 
 ##  an entry of the form {1}: (x), [1, x], [1-1, x] or [*, x]
 function parseEntry(P::Parser)
-    if issym(P, '(')
-        next!(P)
+    if skip!(P, '(')
         x = parseSum(P)
         expect!(P, ')')
         return x
     end
     expect!(P, '[')
-    if issym(P, '*')
-        next!(P)
-    else
+    skip!(P, '*') || begin
         a = next!(P)
-        b = a
-        if issym(P, '-')
-            next!(P)
-            b = next!(P)
-        end
-        a == b == (:num, 1) ||
-            throw(ArgumentError("module generators $a to $b"))
+        b = skip!(P, '-') ? next!(P) : a
+        err() = ArgumentError("module generators $a to $b")
+        a == b == (:num, 1) || throw(err())
     end
     expect!(P, ',')
     x = parseSum(P)
@@ -361,8 +323,8 @@ terms(x::Elt{C}) where C = sort!([(c, w) for (w, c) in x]; by = last)
 ##  commute = true (the option -A of `me`) the generators commute
 function parsePres(text::AbstractString; commute = false)
     parts = split(text, '.'; limit = 7)
-    length(parts) >= 6 ||
-        throw(ArgumentError("a presentation has six parts ending in '.'"))
+    errParts() = ArgumentError("a presentation has six parts ending in '.'")
+    length(parts) >= 6 || throw(errParts())
     p = parse(Int, strip(parts[1]))
     C = p == 0 ? Rational{Int} : Zn{p}
     names = generatorNames(parts[2])
@@ -370,13 +332,13 @@ function parsePres(text::AbstractString; commute = false)
     function listed(s)
         strip(s) == "*" && return collect(1:n)
         toks = tokens(s, names)
-        all(t -> t[1] == :gen || t[2] in (',', ';'), toks) ||
-            throw(ArgumentError("not a list of generators: $(strip(s))"))
+        err() = ArgumentError("not a list of generators: $(strip(s))")
+        all(t -> t[1] == :gen || t[2] in (',', ';'), toks) || throw(err())
         return [t[2] for t in toks if t[1] == :gen]
     end
     noinv, noinvol = listed(parts[3]), listed(parts[4])
-    isempty(intersect(noinv, noinvol)) || throw(ArgumentError(
-        "a generator is both not invertible and not an involution"))
+    errBoth() = ArgumentError("a generator not invertible and no involution")
+    isempty(intersect(noinv, noinvol)) || throw(errBoth())
     inv = [s in noinv ? 0 : s for s in 1:n]
     rels = Vector{Term{C}}[]
     for s in 1:n
@@ -385,10 +347,10 @@ function parsePres(text::AbstractString; commute = false)
             push!(names, names[s] * "^-1")
             inv[s] = length(names)
             push!(inv, s)
-            push!(rels, [(one(C), [s, inv[s]]), (-one(C), Int[])],
-                  [(one(C), [inv[s], s]), (-one(C), Int[])])
+            push!(rels, [(-one(C), Int[]), (one(C), [s, inv[s]])],
+                  [(-one(C), Int[]), (one(C), [inv[s], s])])
         else
-            push!(rels, [(one(C), [s, s]), (-one(C), Int[])])
+            push!(rels, [(-one(C), Int[]), (one(C), [s, s])])
         end
     end
     if commute
@@ -399,7 +361,6 @@ function parsePres(text::AbstractString; commute = false)
     parser(s) = Parser{C}(tokens(s, names), 1, inv)
     sub = parseSubmodule(parser(parts[5]))
     append!(rels, terms.(parseRelations(parser(parts[6]))))
-    foreach(r -> sort!(r; by = last), rels)
     return ModulePresentation{C}(p, names, unique!(rels), terms.(sub), inv)
 end
 

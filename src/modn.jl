@@ -31,8 +31,8 @@ struct Zn{n} <: Number
 
     function Zn{n}(x::Integer) where n
         n isa Int64 || throw(ArgumentError("the modulus $n is not an Int64"))
-        1 < n <= 1 << 62 ||
-            throw(ArgumentError("the modulus $n is out of range"))
+        err() = ArgumentError("the modulus $n is out of range")
+        1 < n <= 1 << 62 || throw(err())
         new{n}(Int64(mod(x, n)))
     end
 end

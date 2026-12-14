@@ -469,16 +469,14 @@ function vector_enum(genrel, q, J, Jcoef;
                      defs = Vector{Int}[], relators = nothing, modrels = [],
                      invr = nothing)
     n = length(genrel.gens)
-    isnothing(invr) || isInvolution(invr, n) || throw(ArgumentError(
-        "invr must list for each of the generators 1:$n its inverse " *
-        "or 0, and the inverse of the inverse must be the generator"))
+    errInvr() = ArgumentError("invr must pair the generators 1:$n, or 0")
+    isnothing(invr) || isInvolution(invr, n) || throw(errInvr())
+    errQ() = ArgumentError("invr with a Hecke algebra needs q = 1")
     isnothing(invr) || relators !== nothing || isone(q) ||
-        all(iszero, invr) || throw(ArgumentError(
-        "the T_s of a Hecke algebra with q != 1 are not inverses " *
-        "of generators: invr needs q = 1, or relators"))
+        all(iszero, invr) || throw(errQ())
     c = isempty(Jcoef) ? one(q) : one(first(Jcoef))
-    c isa Integer && throw(ArgumentError("the coefficients must lie in a " *
-        "field, such as Rational{Int}, not $(typeof(c))"))
+    errField() = ArgumentError("coefficients need a field, not $(typeof(c))")
+    c isa Integer && throw(errField())
     # with invr, a letter -t stands for invr[t] (0, an error, if none)
     letter(s) = s < 0 && !isnothing(invr) && -s <= n ? invr[-s] : s
     word(w) = Int[letter(s) for s in w]
@@ -488,12 +486,10 @@ function vector_enum(genrel, q, J, Jcoef;
         map(conv, relators)
     mrels = map(conv, modrels)
     defs = map(word, defs)
+    errWords() = ArgumentError("words in the generators 1:$n (-t: invr[t])")
     all(1 <= s <= n for rel in [rels; mrels] for (_, w) in rel for s in w) &&
         all(w -> !isempty(w) && all(s -> 1 <= s <= n, w), defs) &&
-        all(t -> 1 <= t <= n, J) ||
-        throw(ArgumentError("vector_enum needs relations and defs in " *
-                            "positive words in the generators 1:$n, or " *
-                            "a letter -t with an inverse invr[t]"))
+        all(t -> 1 <= t <= n, J) || throw(errWords())
     isnothing(invr) || (rels = variantsRelators(rels, invr, c))
     T = VectorTable(c, rels, n, mrels)
     x = newcoset!(T, Int[])
@@ -528,8 +524,8 @@ function matrices(T::VectorTable)
     idx = Dict(x => k for (k, x) in enumerate(acti))
     mats = [fill(zero(T.one), length(acti), length(acti)) for _ in 1:T.ngens]
     for (k, x) in enumerate(acti), s in 1:T.ngens
-        isnothing(T.next[x][s]) && throw(ArgumentError(
-            "the table is not complete: x$x.$s is unknown"))
+        err() = ArgumentError("the table is not complete: x$x.$s unknown")
+        isnothing(T.next[x][s]) && throw(err())
         v = find!(T, T.next[x][s])
         for (j, h) in zip(v.poss, v.vals)
             mats[s][k, idx[j]] = h

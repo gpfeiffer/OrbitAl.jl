@@ -33,8 +33,7 @@ end
 
 ##  an integer q would fail only later, at the first inverse, as inv(2) = 0.5
 HeckeAlg(W::CoxeterGp, q::Integer) =
-    throw(ArgumentError(
-        "q = $q must be an element of a field, such as $q//1"))
+    throw(ArgumentError("q = $q must lie in a field, such as $q//1"))
 
 Base.show(io::IO, H::HeckeAlg) =
     print(io, "HeckeAlg(rank ", length(H.W.gens), ", q = ", H.q, ")")

@@ -300,8 +300,8 @@ function eliminate!(E::Eliminator{T}, v::SparseVec{T},
     v, c = find_with_coeffs(E.parent, E.coeffs, v, -c)
     iszero(v) && return -c
     i = unite!(E.parent, v, zero(v))             # v = -c.b, solved for e_i
-    i > 0 || throw(ArgumentError(
-        "no unit coefficient in $v: eliminate! needs a field"))
+    err() = ArgumentError("no unit coefficient in $v: needs a field")
+    i > 0 || throw(err())
     E.coeffs[i] = inv(v[i]) * (-c)
     return nothing
 end

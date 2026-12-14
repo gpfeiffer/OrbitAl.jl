@@ -52,8 +52,8 @@ function coxeterGraph(series::String, rank::Int)
          series in ("C", "D") ? rank >= 2 : series == "E" ? 4 <= rank <= 8 :
          series == "F" ? rank == 4 : series == "H" ? rank in (2, 3, 4) :
          series == "I" ? rank == 2 : false
-    ok ||
-        throw(ArgumentError("no finite Coxeter group of type $series$rank"))
+    err() = ArgumentError("no finite Coxeter group of type $series$rank")
+    ok || throw(err())
     edges = [(j-1,j) for j in 2:rank]     # type A: chain
     series in ("H", "I") && return edges  # chains as well (no forks below)
     series == "D" && rank == 2 && empty!(edges)       # D2 = A1 x A1
@@ -159,8 +159,8 @@ julia> cartanMat("I", 2, 5)
 ```
 """
 function cartanMat(series::String, rank::Int)
-    series == "I" &&
-        throw(ArgumentError("type I2(m) needs m: cartanMat(\"I\", 2, m)"))
+    err() = ArgumentError("type I2(m) needs m: cartanMat(\"I\", 2, m)")
+    series == "I" && throw(err())
     if series == "H"
         coxeterGraph(series, rank)          # checks the rank
         C = Cyc.(cartanMat("A", rank))
@@ -178,9 +178,8 @@ function cartanMat(series::String, rank::Int)
 end
 
 function cartanMat(series::String, rank::Int, m::Int)
-    series == "I" && rank == 2 && m >= 2 ||
-        throw(ArgumentError(
-            "no finite Coxeter group of type $series$rank($m)"))
+    err() = ArgumentError("no finite Coxeter group of type $series$rank($m)")
+    series == "I" && rank == 2 && m >= 2 || throw(err())
     C = Cyc.([2 0; 0 2])
     m == 2 && return C                          # I2(2) = A1 x A1
     if isodd(m)                                 # -2 cos(pi/m), symmetric

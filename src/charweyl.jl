@@ -623,8 +623,8 @@ function charTableE(n::Int)
         append!(chars, [induced(h, hcents, fusion, chi) for chi in hchars])
     end
     irr = irreducibles(h, chars; extra = inducedCyclic(h))
-    length(irr) == length(reps) ||
-        error("charTableE: only $(length(irr)) irreducibles found")
+    err() = ErrorException("charTableE: only $(length(irr)) irreducibles")
+    length(irr) == length(reps) || throw(err())
     X = Cyc{Int}.(reduce(vcat, permutedims.(irr)))
     return CharTable(W, reps, h.lens, order.(reps), X)
 end

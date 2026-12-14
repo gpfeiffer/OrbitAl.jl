@@ -260,8 +260,8 @@ A = -E(5)-E(5)^4
 ```
 """
 function charTableAlternating(n::Int)
-    n >= 1 ||
-        throw(ArgumentError("charTableAlternating: n must be positive"))
+    err() = ArgumentError("charTableAlternating: n must be positive")
+    n >= 1 || throw(err())
     n == 1 && return charTableSymmetric(1)
     ps = partitions(n)
     pos = Dict(a => i for (i, a) in enumerate(ps))
@@ -529,8 +529,8 @@ julia> Int.(t.irrs[1:3, 8:10])      # the split characters, split classes
 ```
 """
 function charTableImprimitive(r::Int, p::Int, n::Int)
-    (p >= 1 && r % p == 0 && n >= 1) ||
-        throw(ArgumentError("G(r, p, n) needs p to divide r, and n >= 1"))
+    err() = ArgumentError("G(r, p, n) needs p to divide r, and n >= 1")
+    (p >= 1 && r % p == 0 && n >= 1) || throw(err())
     t1 = charTableImprimitive(r, n)
     p == 1 && return t1
     d = r ÷ p
