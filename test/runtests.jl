@@ -863,6 +863,27 @@ using OrbitAl.vecenum
     @test isempty(active_cosets(V))
     @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
                                            modrels = [[(1//1, [-1])]])
+
+    # group algebras, with the relation variants from invr: the permutation module on the
+    # cosets of sbgp, with exactly the index defined (without variants: 61 for G7, 1011 for M12)
+    for (G, index) in [(presentations.G7, 48), (presentations.G24, 42), (presentations.M12, 144)]
+        rels = [[(1//1, l), (-1//1, r)] for (l, r) in G.rels]     # signed letters
+        mods = [[(1//1, w), (-1//1, Int[])] for w in G.sbgp]
+        V = vector_enum(G, 1//1, Int[], Rational{Int}[]; relators = rels, modrels = mods,
+                        invr = G.invr)
+        @test length(active_cosets(V)) == index == coset_table(G, G.sbgp).active && holds(V)
+        index < 100 && @test length(V.next) == index
+        M = matrices(V)
+        @test all(M[s] * M[G.invr[s]] == M[s]^0 for s in G.gens)
+    end
+    # the Hecke algebra with q = 1 is the group algebra: the variants of the braid relations
+    V = vector_enum(presentations.A3, 1//1, [1, 2], [1//1, 1//1]; invr = [1, 2, 3])
+    @test length(active_cosets(V)) == length(V.next) == 4 && holds(V)
+    # invr must be an involution on the generators, and -t needs an inverse
+    @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
+                                           invr = [2, 3, 1])
+    @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
+                                           modrels = [[(1//1, [-1])]], invr = [0, 2, 3])
 end
 
 using OrbitAl.modn

@@ -25,10 +25,23 @@ basis vectors.
   only a combination of them has.  That step needs commuting coefficients,
   so it is skipped when they are `HElt`s.
 
-New cosets are defined in breadth-first order, and each relator is applied at
-each coset, giving deductions where only one entry is unknown.  For Coxeter
+As in the coset enumerator, the rows are filled in order, and an entry is
+defined as a new coset only when nothing can be deduced.  Each relator is
+applied at each new coset; it gives a deduction where only one entry is
+unknown (with a unit coefficient), a relation where none is, and otherwise
+waits for its unknown entries: it is applied again when one of them becomes
+known.  The rows of eliminated cosets are equations, handled in the same
+way.  So no relator is applied twice to the same table.  For Coxeter
 groups, this defines exactly ``|W : W_J|`` cosets (Deodhar), without
 coincidences.
+
+A relator gives deductions only at the end of its words.  When the
+generators act invertibly, as in a group algebra, the keyword `invr` names
+their inverses, and the relation variants of the coset enumerator are
+added: the rotations of each relator ``l = r`` in invertible letters, as
+``w = 1``, which give deductions at every position of its cycle.  On the
+cosets of ``L_2(11)`` in ``M_{12}``, this defines 203 cosets instead of
+1011, for the index 144.
 
 ```jldoctest
 julia> using OrbitAl, OrbitAl.presentations, OrbitAl.vecenum
