@@ -884,6 +884,21 @@ using OrbitAl.vecenum
                                            invr = [2, 3, 1])
     @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
                                            modrels = [[(1//1, [-1])]], invr = [0, 2, 3])
+    # for q != 1 the T_s are not involutions: invr would collapse the module
+    @test_throws ArgumentError vector_enum(presentations.A3, 2//1, Int[], Rational{Int}[];
+                                           invr = [1, 2, 3])
+    # defs: nonempty words in the generators, -t translated by invr
+    @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
+                                           defs = [Int[]])
+    @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
+                                           defs = [[4]])
+    V = vector_enum(presentations.A3, 1//1, Int[], Rational{Int}[]; invr = [1, 2, 3],
+                    defs = [[-2]])
+    @test V.words[2] == [2] && length(active_cosets(V)) == 24
+    # a relator a l - a r gives no variants unless a is a unit
+    @test OrbitAl.vecenum.variantsRelators([[(0//1, [1]), (0//1, [2])]], [1, 2], 1//1) ==
+          [[(0//1, [1]), (0//1, [2])], [(1//1, [1, 1]), (-1//1, Int[])],
+           [(1//1, [2, 2]), (-1//1, Int[])]]
 end
 
 using OrbitAl.modn

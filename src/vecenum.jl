@@ -22,8 +22,7 @@ const Row{C} = Union{Nothing, SparseVec{C}}
 A vector table under construction, with coefficients of type `C`.  The
 cosets `1, 2, 3, ...` are basis vectors ``e_1, e_2, e_3, \\dots``;
 `next[x][s]` is the image ``e_x.s``, as a `SparseVec`, or `nothing` if not
-yet known.  `parent`
-holds the linear relations between the cosets (see
+yet known.  `parent` holds the linear relations between the cosets (see
 [`OrbitAl.unionfind`](@ref Union-Find)), `dead` the rows `(i, s, w)` of
 eliminated cosets, `pending` the relations that have no unit coefficient
 (yet), and `words[x]` is the word that defined coset `x`.  The `relators` act
@@ -89,18 +88,53 @@ function heckeRelators(genrel, q, c)
     append!(rels, [[(c, l), (-c, r)] for (l, r) in genrel.rels])
 end
 
-##  find, with path compression: a parent[i] that involves eliminated
-##  cosets is reduced before it is used, and stored, so that later finds do
-##  not walk the same chain again.  (Not in unionfind.find, which an
-##  Eliminator uses with coefficients that would have to follow.)
-function find!(T::VectorTable, v::SparseVec)
-    while (k = lastInactive(T.parent, v)) > 0
-        i, c = v.poss[k], v.vals[k]
-        p = T.parent[i]
-        lastInactive(T.parent, p) > 0 && (p = T.parent[i] = find!(T, p))
-        v = drop(v, i) + c * p
+##  a linear combination, collected as terms (positions poss, coefficients
+##  vals) in any order, and added up in one pass by addUp: the terms
+##  sorted by position, equal positions added, zeros dropped.  (Adding one
+##  vector at a time copies the sum each time.)
+function addTerm!(poss, vals, c, w::SparseVec)
+    for (i, x) in zip(w.poss, w.vals)
+        push!(poss, i)
+        push!(vals, c * x)                 # c acts from the left
     end
-    return v
+end
+
+function addUp(poss, vals)
+    if all(k -> poss[k] < poss[k+1], 1:length(poss)-1)   # already in order
+        nz = .!iszero.(vals)
+        return SparseVec(poss[nz], vals[nz])
+    end
+    ps, vs = Int[], similar(vals, 0)
+    for k in sortperm(poss)
+        if isempty(ps) || last(ps) != poss[k]
+            push!(ps, poss[k]); push!(vs, vals[k])
+        else
+            vs[end] += vals[k]
+        end
+    end
+    nz = .!iszero.(vs)
+    return SparseVec(ps[nz], vs[nz])
+end
+
+##  find, with path compression: parent[i] is reduced to active cosets
+##  when it is used, and stored, so that later finds do not walk the same
+##  chain again; then every eliminated coset of v is replaced in one pass.
+##  (Not in unionfind.find, which an Eliminator uses with coefficients
+##  that would have to follow.)
+function find!(T::VectorTable, v::SparseVec)
+    lastInactive(T.parent, v) > 0 || return v
+    poss, vals = Int[], similar(v.vals, 0)
+    for (i, c) in zip(v.poss, v.vals)
+        if is_active(T, i)
+            push!(poss, i)
+            push!(vals, c)
+        else
+            p = T.parent[i]
+            lastInactive(T.parent, p) > 0 && (p = T.parent[i] = find!(T, p))
+            addTerm!(poss, vals, c, p)
+        end
+    end
+    return addUp(poss, vals)
 end
 
 ##  whether invr pairs each of the generators 1:n with its inverse, or 0
@@ -122,7 +156,7 @@ function cyclicReduce(w, invr)
 end
 
 ##  the relation variants: the relators rels, then for each relator
-##  a l - a r (a scalar, l and r words in invertible letters) the relators
+##  a l - a r (a a unit, l and r words in invertible letters) the relators
 ##  c w - c for all rotations w of l r^-1, cyclically reduced, and of its
 ##  inverse, and the relators s invr[s] - c for the invertible generators s,
 ##  each once.  Valid as the generators act invertibly, by invr; a rotation
@@ -130,8 +164,8 @@ end
 function variantsRelators(rels, invr, c)
     inverse(w) = reverse(invr[w])
     invertible(w) = all(s -> invr[s] > 0, w)
-    grouplike(r) = length(r) == 2 && r[1][1] == -r[2][1] &&
-        invertible(r[1][2]) && invertible(r[2][2])
+    grouplike(r) = length(r) == 2 && isunit(r[1][1]) &&
+        r[1][1] == -r[2][1] && invertible(r[1][2]) && invertible(r[2][2])
     seen = Set(w for r in rels if grouplike(r)
                for (l, w) in ((r[1][2], r[2][2]), (r[2][2], r[1][2]))
                if isempty(l))
@@ -152,18 +186,18 @@ function variantsRelators(rels, invr, c)
     return rels
 end
 
-##  v.word and (0, 0), or nothing and the first unknown entry (j, s) on
-##  the way
-function act(T::VectorTable, v, word)
+##  the partial action: v.word and (0, 0), or nothing and the first
+##  unknown entry (j, s) on the way
+function underWordPartial(T::VectorTable, v, word)
     for s in word
         v = find!(T, v)
-        r = zero(v)
+        poss, vals = Int[], similar(v.vals, 0)
         for (j, h) in zip(v.poss, v.vals)
             w = T.next[j][s]
             isnothing(w) && return nothing, (j, s)
-            r += h * w
+            addTerm!(poss, vals, h, w)
         end
-        v = r
+        v = addUp(poss, vals)
     end
     return find!(T, v), (0, 0)
 end
@@ -173,7 +207,7 @@ end
 
 The image `v.word`, if the table knows it, and `nothing` otherwise.
 """
-knownact(T::VectorTable, v, word) = first(act(T, v, word))
+knownact(T::VectorTable, v, word) = first(underWordPartial(T, v, word))
 
 ##  wake the tasks that wait for the entry (j, s)
 function wake!(T::VectorTable, j, s)
@@ -181,64 +215,23 @@ function wake!(T::VectorTable, j, s)
     isnothing(tasks) || append!(T.queue, tasks)
 end
 
-##  set x.s = w
-function deduce!(T::VectorTable, x, s, w)
+##  x.s = w, for an unknown entry x.s
+function setImage!(T::VectorTable, x, s, w)
     T.next[x][s] = w
     wake!(T, x, s)
 end
 
-##  the relation sum u.s + constant = 0, for the terms (u, s): a relation
-##  between the cosets, or a deduction if exactly one entry is unknown and
-##  its coefficient is a unit.  Returns nothing, or the unknown entries to
-##  wait for
-function settle!(T::VectorTable, terms, constant)
-    v = constant
-    unknown = Dict{Tuple{Int, Int}, typeof(T.one)}()
-    for (u, s) in terms
-        u = find!(T, u)
-        for (j, h) in zip(u.poss, u.vals)
-            w = T.next[j][s]
-            if isnothing(w)
-                unknown[(j, s)] = get(unknown, (j, s), zero(h)) + h
-            else
-                v += h * w
-            end
-        end
-    end
-    filter!(p -> !iszero(p.second), unknown)
-    v = find!(T, v)
-    if isempty(unknown)
-        iszero(v) || relation!(T, v)
-        return nothing
-    elseif length(unknown) == 1 && isunit(only(values(unknown)))
-        ((j, s), h) = only(unknown)
-        deduce!(T, j, s, find!(T, -(inv(h) * v)))
-        return nothing
-    end
-    return collect(keys(unknown))
+##  define a new coset y = x.s
+function sprout!(T::VectorTable, x, s)
+    y = newcoset!(T, [T.words[x]; s])
+    setImage!(T, x, s, basis(T, y))
+    return y
 end
 
-##  the relator rel at the vector v: nothing, or the unknown entries to
-##  wait for (only the first, while a prefix is unknown)
-function settle!(T::VectorTable, v::SparseVec, rel)
-    terms = Tuple{SparseVec{typeof(T.one)}, Int}[]
-    constant = zero(v)
-    for (c, word) in rel
-        if isempty(word)
-            constant += c * v
-        else
-            u, b = act(T, v, @view word[1:end-1])
-            isnothing(u) && return [b]
-            push!(terms, (c * u, word[end]))
-        end
-    end
-    return settle!(T, terms, constant)
-end
-
-##  a relation v = 0 eliminates a coset, whose row becomes a list of
-##  equations, or waits for a unit coefficient
-function relation!(T::VectorTable, v)
-    i = unite!(T.parent, find!(T, v), zero(v))
+##  the relation v = 0: Union-Find with consequences.  It eliminates a
+##  coset, whose rows become tasks, or waits for a unit coefficient
+function unite!(T::VectorTable, v)
+    i = unite!(T.parent, find!(T, v))
     i == -1 && push!(T.pending, v)
     i > 0 || return
     for s in 1:T.ngens
@@ -252,32 +245,65 @@ function relation!(T::VectorTable, v)
     end
 end
 
+##  the relation sum u.s + constant = 0, for the terms (u, s): a relation
+##  between the cosets, or a deduction if exactly one entry is unknown and
+##  its coefficient is a unit.  Returns nothing, or the unknown entries to
+##  wait for
+function settle!(T::VectorTable, terms, constant)
+    poss, vals = copy(constant.poss), copy(constant.vals)
+    unknown = Dict{Tuple{Int, Int}, typeof(T.one)}()
+    for (u, s) in terms
+        u = find!(T, u)
+        for (j, h) in zip(u.poss, u.vals)
+            w = T.next[j][s]
+            if isnothing(w)
+                unknown[(j, s)] = get(unknown, (j, s), zero(h)) + h
+            else
+                addTerm!(poss, vals, h, w)
+            end
+        end
+    end
+    filter!(p -> !iszero(p.second), unknown)
+    v = find!(T, addUp(poss, vals))
+    if isempty(unknown)
+        iszero(v) || unite!(T, v)
+        return nothing
+    elseif length(unknown) == 1 && isunit(only(values(unknown)))
+        ((j, s), h) = only(unknown)
+        setImage!(T, j, s, find!(T, -(inv(h) * v)))
+        return nothing
+    end
+    return collect(keys(unknown))
+end
+
+##  the relator rel at the vector v: nothing, or the unknown entries to
+##  wait for (only the first, while a prefix is unknown)
+function applyRelator!(T::VectorTable, v::SparseVec, rel)
+    terms = Tuple{SparseVec{typeof(T.one)}, Int}[]
+    constant = zero(v)
+    for (c, word) in rel
+        if isempty(word)
+            constant += c * v
+        else
+            u, b = underWordPartial(T, v, @view word[1:end-1])
+            isnothing(u) && return [b]
+            push!(terms, (c * u, word[end]))
+        end
+    end
+    return settle!(T, terms, constant)
+end
+
 ##  do a task: nothing, or the unknown entries to wait for
 function run!(T::VectorTable, (kind, x, r))
     if kind == RELATOR
         is_active(T, x) || return nothing  # a combination of active ones
-        return settle!(T, basis(T, x), T.relators[r])
+        return applyRelator!(T, basis(T, x), T.relators[r])
     elseif kind == MODREL                  # at x_1, or what it has become
-        return settle!(T, find!(T, basis(T, 1)), T.modrels[r])
+        return applyRelator!(T, find!(T, basis(T, 1)), T.modrels[r])
+    else                                   # the dead row e_i.s = w
+        (i, s, w) = T.dead[x]
+        return settle!(T, [(basis(T, i), s)], -w)
     end
-    (i, s, w) = T.dead[x]
-    return settle!(T, [(basis(T, i), s)], -w)
-end
-
-##  do the tasks in the queue, and those they wake, until none is left;
-##  a task that cannot be done waits for each of its unknown entries
-function drain!(T::VectorTable)
-    k = 0
-    while k < length(T.queue)              # the queue grows while we loop
-        k += 1
-        task = T.queue[k]
-        bs = run!(T, task)
-        isnothing(bs) && continue
-        for b in bs
-            push!(get!(T.watch, b, NTuple{3, Int}[]), task)
-        end
-    end
-    empty!(T.queue)
 end
 
 ##  retry the pending relations, with what is known now, and reduce them
@@ -286,30 +312,52 @@ end
 function retry!(T::VectorTable)
     isempty(T.pending) && return false
     n = length(T.parent)
-    pending, T.pending = T.pending, empty(T.pending)
-    foreach(v -> relation!(T, v), pending)
-    length(T.parent) > n && return true
+    function again()
+        pending, T.pending = T.pending, empty(T.pending)
+        foreach(v -> unite!(T, v), pending)
+        return length(T.parent) > n
+    end
+    again() && return true
     length(T.pending) > 1 && commutes(T.one) &&
         echelon!(T.parent, T.pending) > 0 || return false
-    pending, T.pending = T.pending, empty(T.pending)
-    foreach(v -> relation!(T, v), pending)
-    return length(T.parent) > n
+    return again()
 end
 
-##  the next entry (x, s) to define: along a word in defs, if possible,
-##  else the first unknown entry from (x, s) on
-function nextEntry(T::VectorTable, defs, x, s)
-    for w in defs                  # a prescribed definition, if possible
-        k = findfirst(==(w[1:end-1]), T.words)
-        !isnothing(k) && is_active(T, k) && isnothing(T.next[k][w[end]]) &&
-            return k, w[end], x, s
+##  all deductions possible now: do the tasks in the queue, and those they
+##  wake, until none is left, then retry the pending relations.  A task
+##  that cannot be done waits for each of its unknown entries
+function drain!(T::VectorTable)
+    while true
+        k = 0
+        while k < length(T.queue)          # the queue grows while we loop
+            k += 1
+            task = T.queue[k]
+            bs = run!(T, task)
+            isnothing(bs) && continue
+            for b in bs
+                push!(get!(T.watch, b, NTuple{3, Int}[]), task)
+            end
+        end
+        empty!(T.queue)
+        retry!(T) || return
     end
-    while x <= length(T.next)
-        is_active(T, x) && isnothing(T.next[x][s]) && return x, s, x, s
-        s += 1
-        s > T.ngens && ((x, s) = (x + 1, 1))
+end
+
+##  x_1.word, defining new cosets on the way where necessary
+function underWordSprout!(T::VectorTable, word)
+    while true
+        drain!(T)
+        _, (y, t) = underWordPartial(T, basis(T, 1), word)
+        y == 0 && return
+        sprout!(T, y, t)
     end
-    return 0, 0, x, s
+end
+
+##  find x.s by all deductions possible now, or define it
+function finalize!(T::VectorTable, x, s)
+    drain!(T)
+    is_active(T, x) || return
+    isnothing(T.next[x][s]) && sprout!(T, x, s)
 end
 
 """
@@ -322,14 +370,15 @@ Enumerate a basis of the module ``H \\otimes_{H_J} M`` of the Hecke algebra
 quadratic relations ``T_s^2 = (q-1)T_s + q``; the relations have to be
 positive words, as ``T_s^{-1}`` is not a letter here: a signed letter `-t`,
 as the coset enumerator allows, is an `ArgumentError`, unless `invr`, below,
-gives the inverse).  The generators `J`
-act on the first coset ``x_1`` as the coefficients `Jcoef`: scalars, such as
-`q`, or elements of the Hecke algebra ``H_J``, such as [`HElt`](@ref
-OrbitAl.hecke.HElt)s, acting from the left.  Scalar coefficients come from a
-field, such as `Rational{Int}`: integers are an `ArgumentError`.
+gives the inverse).  The generators `J` act on the first coset ``x_1`` as the
+coefficients `Jcoef`: scalars, such as `q`, or elements of the Hecke algebra
+``H_J``, such as [`HElt`](@ref OrbitAl.hecke.HElt)s, acting from the left.
+Scalar coefficients come from a field, such as `Rational{Int}`: integers are
+an `ArgumentError`.
 
-New cosets are defined in breadth-first order, or along the words `defs`
-first, where possible.  Returns a [`VectorTable`](@ref
+New cosets are defined in breadth-first order, or first along the words
+`defs`, in turn: from ``x_1`` along the word, at the first unknown entry,
+until the word is known.  Returns a [`VectorTable`](@ref
 OrbitAl.vecenum.VectorTable).  A relation without a unit coefficient
 waits; if any are left at the end, the active cosets span the module but need
 not be a basis.
@@ -346,16 +395,19 @@ coefficient is a unit (for instance ``e^2 = \\delta e``, or ``T^2 = 0``).
 Further relations of the module go in `modrels`, in the same form: each
 relator ``m = \\sum c\\, T_w`` acts as 0 on ``x_1`` only, so the module is
 the quotient by the right ideal they generate together with the
-``T_t - h_t``,
-``t \\in J``.  (`x_1.t = h_t x_1` is the relator `[(1, [t]), (-h_t, [])]`.)
+``T_t - h_t``, ``t \\in J``.  (`x_1.t = h_t x_1` is the relator
+`[(1, [t]), (-h_t, [])]`.)
 
 If the generators act invertibly, `invr` names the inverse `invr[s]` of
 each generator `s` (or 0, if it has none), as in the presentations of the
 [coset enumerator](@ref Coset-Enumeration), and a letter `-t` then stands
-for `invr[t]`.  The relators ``s \\, s^{-1} - 1`` are added, and the
-relation variants: for each relator ``a l - a r`` (``a`` a scalar, ``l`` and
-``r`` words in invertible letters), all rotations of ``l r^{-1}`` and of its
-inverse ``r l^{-1}``, as relators ``w - 1``.  They are consequences of the
+for `invr[t]`.  (For a Hecke algebra, from `genrel`, the ``T_s`` are
+invertible, but not inverses of generators unless ``q = 1``: other `q`
+with a nonzero `invr` are an `ArgumentError`.)  The relators
+``s \\, s^{-1} - 1`` are added, and the relation variants: for each relator
+``a l - a r`` (``a`` a unit scalar, ``l`` and ``r`` words in invertible
+letters), all rotations of ``l r^{-1}`` and of its inverse ``r l^{-1}``, as
+relators ``w - 1``.  They are consequences of the
 others, but each gives deductions at every position of its cycle, where
 the relator itself gives them only at its end: fewer cosets are defined.
 
@@ -420,40 +472,44 @@ function vector_enum(genrel, q, J, Jcoef;
     isnothing(invr) || isInvolution(invr, n) || throw(ArgumentError(
         "invr must list for each of the generators 1:$n its inverse " *
         "or 0, and the inverse of the inverse must be the generator"))
-    # with invr, a letter -t stands for invr[t] (0, an error, if none)
-    letter(s) = s < 0 && !isnothing(invr) && -s <= n ? invr[-s] : s
-    word(w) = Int[letter(s) for s in w]
-    grels = isnothing(relators) ?
-        [(word(l), word(r)) for (l, r) in genrel.rels] : []
-    words = isnothing(relators) ? collect(Iterators.flatten(grels)) :
-        [word(w) for rel in relators for (_, w) in rel]
-    append!(words, [word(w) for rel in modrels for (_, w) in rel])
-    all(s -> 1 <= s <= n, Iterators.flatten(words)) &&
-        all(t -> 1 <= t <= n, J) ||
-        throw(ArgumentError("vector_enum needs relations in positive " *
-                            "words in the generators 1:$n, or a letter " *
-                            "-t with an inverse invr[t]"))
+    isnothing(invr) || relators !== nothing || isone(q) ||
+        all(iszero, invr) || throw(ArgumentError(
+        "the T_s of a Hecke algebra with q != 1 are not inverses " *
+        "of generators: invr needs q = 1, or relators"))
     c = isempty(Jcoef) ? one(q) : one(first(Jcoef))
     c isa Integer && throw(ArgumentError("the coefficients must lie in a " *
         "field, such as Rational{Int}, not $(typeof(c))"))
+    # with invr, a letter -t stands for invr[t] (0, an error, if none)
+    letter(s) = s < 0 && !isnothing(invr) && -s <= n ? invr[-s] : s
+    word(w) = Int[letter(s) for s in w]
     conv(rel) = [(a * c, word(w)) for (a, w) in rel]
-    rels = isnothing(relators) ?
-        heckeRelators((gens = genrel.gens, rels = grels), q, c) :
+    rels = isnothing(relators) ? heckeRelators((gens = genrel.gens,
+        rels = [(word(l), word(r)) for (l, r) in genrel.rels]), q, c) :
         map(conv, relators)
+    mrels = map(conv, modrels)
+    defs = map(word, defs)
+    all(1 <= s <= n for rel in [rels; mrels] for (_, w) in rel for s in w) &&
+        all(w -> !isempty(w) && all(s -> 1 <= s <= n, w), defs) &&
+        all(t -> 1 <= t <= n, J) ||
+        throw(ArgumentError("vector_enum needs relations and defs in " *
+                            "positive words in the generators 1:$n, or " *
+                            "a letter -t with an inverse invr[t]"))
     isnothing(invr) || (rels = variantsRelators(rels, invr, c))
-    T = VectorTable(c, rels, n, map(conv, modrels))
+    T = VectorTable(c, rels, n, mrels)
     x = newcoset!(T, Int[])
     for (t, h) in zip(J, Jcoef)
         T.next[x][t] = h * basis(T, x)
     end
     append!(T.queue, (MODREL, 0, r) for r in eachindex(T.modrels))
-    x, s = 1, 1                    # all entries before (x, s) are known
-    while true
-        drain!(T)
-        retry!(T) && continue
-        (y, t, x, s) = nextEntry(T, defs, x, s)
-        y == 0 && break
-        deduce!(T, y, t, basis(T, newcoset!(T, [T.words[y]; t])))
+    for word in defs                   # prescribed definitions first
+        underWordSprout!(T, word)
+    end
+    x = 0
+    while x < length(T.next)           # the table grows while we loop
+        x += 1
+        for s in 1:T.ngens
+            finalize!(T, x, s)
+        end
     end
     left = length(T.pending)
     left == 0 || @warn "$left relations without a unit coefficient left"

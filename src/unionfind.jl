@@ -396,10 +396,12 @@ end
 
 """
     unite!(parent::Dict, u::SparseVec, w::SparseVec)
+    unite!(parent::Dict, v::SparseVec)
 
-Add the relation `u = w` to `parent`: reduce `u - w`, and solve the result
-for its last position with a unit coefficient (see [`isunit`](@ref)), which
-then becomes inactive.  Returns that position, or `0` if the relation follows
+Add the relation `u = w` (or `v = 0`) to `parent`: reduce `u - w`, and
+solve the result for its last position with a unit coefficient (see
+[`isunit`](@ref)), which then becomes inactive.  Returns that position, or
+`0` if the relation follows
 from the earlier ones, or `-1` if no coefficient is a unit, so that the
 relation cannot be solved (yet).
 
@@ -421,8 +423,10 @@ julia> parent[4], unite!(parent, e(4), e(1) + 2 * e(2))  # follows
 (e1 + e3, 0)
 ```
 """
-function unite!(parent::Dict, u::SparseVec, w::SparseVec)
-    v = find(parent, u - w)                    # the relation u = w, reduced
+unite!(parent::Dict, u::SparseVec, w::SparseVec) = unite!(parent, u - w)
+
+function unite!(parent::Dict, v::SparseVec)
+    v = find(parent, v)                        # the relation v = 0, reduced
     iszero(v) && return 0
     # the last position with a unit coefficient is replaced by the others:
     # c e_i + r = 0 means e_i = -c⁻¹ r
