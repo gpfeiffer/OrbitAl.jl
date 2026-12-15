@@ -29,7 +29,8 @@ eliminated cosets, `pending` the relations that have no unit coefficient
 as 0 on every coset, the `modrels` only on the first, ``x_1`` (on its image
 under `parent`, should it be eliminated).  The `queue` holds the tasks still
 to be done: a relator at a coset, a module relator, or a dead row; `watch`
-maps an unknown entry `(x, s)` to the tasks that wait for it.
+maps an unknown entry `(x, s)` to the tasks that wait for it, and
+`waiting` a waiting task to the number of its entries still to be found.
 """
 mutable struct VectorTable{C}
     one::C                                     # the coefficient 1
@@ -43,11 +44,12 @@ mutable struct VectorTable{C}
     modrels::Vector{Vector{Tuple{C, Vector{Int}}}}  # relators at x_1 only
     queue::Vector{NTuple{3, Int}}              # tasks still to be done
     watch::Dict{Tuple{Int, Int}, Vector{NTuple{3, Int}}}  # waiting tasks
+    waiting::Dict{NTuple{3, Int}, Int}         # task => wakes still needed
 end
 
 VectorTable(c::C, relators, ngens, modrels = []) where C =
     VectorTable{C}(c, [], [], Dict(), [], [], relators, ngens, modrels,
-                   [], Dict())
+                   [], Dict(), Dict())
 
 basis(T::VectorTable, i) = SparseVec([i], [T.one])
 
@@ -209,10 +211,21 @@ The image `v.word`, if the table knows it, and `nothing` otherwise.
 """
 knownact(T::VectorTable, v, word) = first(underWordPartial(T, v, word))
 
-##  wake the tasks that wait for the entry (j, s)
+##  the entry (j, s) is known now, or its coset died: queue the tasks that
+##  wait for it and have no other wake left to wait for.  A task that is
+##  not in `waiting` is in the queue already, or done
 function wake!(T::VectorTable, j, s)
     tasks = pop!(T.watch, (j, s), nothing)
-    isnothing(tasks) || append!(T.queue, tasks)
+    isnothing(tasks) && return
+    for task in tasks
+        c = get(T.waiting, task, 0)
+        if c == 1
+            delete!(T.waiting, task)
+            push!(T.queue, task)
+        elseif c > 1
+            T.waiting[task] = c - 1
+        end
+    end
 end
 
 ##  x.s = w, for an unknown entry x.s
@@ -325,7 +338,11 @@ end
 
 ##  all deductions possible now: do the tasks in the queue, and those they
 ##  wake, until none is left, then retry the pending relations.  A task
-##  that cannot be done waits for each of its unknown entries
+##  that cannot be done waits for each of its unknown entries, and is
+##  queued again only when all but one of them are known (or their cosets
+##  died): a deduction needs one unknown entry, a relation none.
+##  Registrations left from an earlier wait of the same task only count
+##  down early: a task queued too soon waits again
 function drain!(T::VectorTable)
     while true
         k = 0
@@ -334,6 +351,7 @@ function drain!(T::VectorTable)
             task = T.queue[k]
             bs = run!(T, task)
             isnothing(bs) && continue
+            T.waiting[task] = max(length(bs) - 1, 1)
             for b in bs
                 push!(get!(T.watch, b, NTuple{3, Int}[]), task)
             end

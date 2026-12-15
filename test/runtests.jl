@@ -899,6 +899,29 @@ using OrbitAl.vecenum
     @test OrbitAl.vecenum.variantsRelators([[(0//1, [1]), (0//1, [2])]], [1, 2], 1//1) ==
           [[(0//1, [1]), (0//1, [2])], [(1//1, [1, 1]), (-1//1, Int[])],
            [(1//1, [2, 2]), (-1//1, Int[])]]
+
+    # Funar's algebra K_n over GF(p): s_i^3 = 1, braid relations, far commutation and
+    # c(x, y) = yx^2y + xy^2x + x^2yx + xyx^2 + x^2y^2 + y^2x^2 + x + y at (s_i, s_{i+1});
+    # t_i = s_i^-1 by invr.  A task with several unknown entries waits until all but one
+    # are known: none is left waiting at the end
+    function funar(F, n)
+        o, m = one(F), n - 1
+        rels = [[(o, [i, i, i]), (-o, Int[])] for i in 1:m]
+        for x in 1:m-1
+            y = x + 1
+            push!(rels, [(o, [x, y, x]), (-o, [y, x, y])])
+            push!(rels, [(o, w) for w in ([y, x, x, y], [x, y, y, x], [x, x, y, x],
+                                          [x, y, x, x], [x, x, y, y], [y, y, x, x], [x], [y])])
+        end
+        append!(rels, [[(o, [i, j]), (-o, [j, i])] for i in 1:m for j in i+2:m])
+        return vector_enum((gens = 1:2m,), o, Int[], F[]; relators = rels,
+                           invr = [m+1:2m; 1:m])
+    end
+    for (p, n, dim) in [(2, 3, 21), (5, 4, 183)]
+        V = funar(OrbitAl.modn.Zn{p}, n)
+        @test length(active_cosets(V)) == dim && holds(V)
+        @test isempty(V.watch) && isempty(V.waiting) && isempty(V.pending)
+    end
 end
 
 using OrbitAl.modn

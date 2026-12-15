@@ -119,7 +119,8 @@ fitInt(N, lens) = N <= typemax(Int) ? Int.(lens) : lens
 ##
 ##      chi^alpha(pi) = sum_s phi[s, t] sum_R (-1)^leg(R) chi^(alpha-R)(rho),
 ##
-##  R the rim k-hooks of alpha^s.  S_n is the case of the trivial group G.
+##  R the rim k-hooks of alpha^s.  S_n, the case of the trivial group G,
+##  has its own symmetricColumns.
 function wreathColumns(phi::AbstractMatrix{T}, n, classes) where T
     r = size(phi, 1)
     tuples = [partitionTuples(m, r) for m in 0:n]
@@ -169,10 +170,43 @@ function wreathColumns(phi::AbstractMatrix{T}, n, classes) where T
     return reduce(hcat, [column(pi) for pi in classes])
 end
 
-##  the columns of the table of S_n for the given classes, the rows in the
-##  order of partitions(n)
-symmetricColumns(n, classes) =
-    wreathColumns(ones(Int, 1, 1), n, [[pi] for pi in classes])
+##  the columns of the table of S_n for the given classes (partitions of n),
+##  the rows in the order of partitions(n), by the Murnaghan-Nakayama rule:
+##  the column of pi = (k, rho) from that of rho, by the k-hooks of the
+##  partitions of m = |pi|, each list of hooks computed when first needed.
+##  The case of the trivial group in wreathColumns, kept as its own
+##  function for speed
+function symmetricColumns(n, classes)
+    parts = [partitions(m) for m in 0:n]   # parts[m+1]: partitions of m
+    index = Dict{Int, Dict{Vector{Int}, Int}}()
+    positions(m) = get!(index, m) do
+        Dict(p => i for (i, p) in enumerate(parts[m+1]))
+    end
+
+    # hooks[(m, k)][a]: the (sign, position) of the partitions of m - k left
+    # by removing a rim hook of length k from the a-th partition of m
+    hooks = Dict{Tuple{Int,Int}, Vector{Vector{Tuple{Int,Int}}}}()
+    function kHooks(m, k)
+        get!(hooks, (m, k)) do
+            pos = positions(m - k)
+            map(parts[m+1]) do alpha
+                [(sign, pos[partitionOfBeta(gamma)])
+                 for (sign, gamma) in rimHooks(betaSet(alpha), k)]
+            end
+        end
+    end
+
+    # the column of the class pi, from that of pi without its largest part
+    cols = Dict{Vector{Int}, Vector{Int}}(Int[] => [1])
+    function column(pi)
+        haskey(cols, pi) && return cols[pi]
+        t = column(pi[2:end])
+        return cols[pi] = [sum((s * t[j] for (s, j) in hks); init = 0)
+                           for hks in kHooks(sum(pi), pi[1])]
+    end
+
+    return reduce(hcat, [column(pi) for pi in classes])
+end
 
 """
     charTableSymmetric(n)
