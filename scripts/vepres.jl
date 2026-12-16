@@ -32,14 +32,16 @@
 ##
 ##  Every element is read, by recursive descent, as a `Dict` from positive
 ##  words to coefficients, in `Zn{p}` for a prime characteristic p and in
-##  `Rational{Int}` for characteristic 0; generator names by longest match.
-##  Run as
+##  `Rational{Int}` for characteristic 0 (`Rational{BigInt}` with
+##  big = true); generator names by longest match.  Run as
 ##
-##      julia --project scripts/vepres.jl [-A] file[.pres] ...
+##      julia --project scripts/vepres.jl [-A] [--big] file[.pres] ...
 ##
 ##  to enumerate the module of each file and print its dimension (`-A`:
-##  the generators commute, as the option of `me`), or `include` this file
-##  for `readPres`, `parsePres` and `enumeratePres`.
+##  the generators commute, as the option of `me`; `--big`: characteristic
+##  0 in `Rational{BigInt}`, exact without overflow, as `qme` with GMP,
+##  where `Rational{Int}` stops with an `OverflowError`), or `include`
+##  this file for `readPres`, `parsePres` and `enumeratePres`.
 ##
 ##  The examples of VE (s3, s3a, mond8, poly with -A, the cyclic parts of
 ##  fromgap) give the dimensions that `me` gives, and so does
@@ -87,7 +89,8 @@ function generatorNames(s)
     return names
 end
 
-##  the tokens of s: (:num, n) for a number, (:gen, k) for the generator
+##  the tokens of s: (:num, n) for a number (an Int, or a BigInt if it is
+##  too large), (:gen, k) for the generator
 ##  names[k], by longest match (the names longest first in the pattern),
 ##  and (:sym, c) for any other character; a letter that starts no name is
 ##  an error
@@ -100,7 +103,8 @@ function tokens(s, names)
     for m in eachmatch(Regex("(\\d+)|($gens)|(\\S)"), s)
         num, gen, sym = m.captures
         if !isnothing(num)
-            push!(toks, (:num, parse(Int, num)))
+            push!(toks, (:num, something(tryparse(Int, num),
+                                         parse(BigInt, num))))
         elseif !isnothing(gen)
             push!(toks, (:gen, index[gen]))
         elseif isletter(first(sym))
@@ -320,13 +324,14 @@ end
 terms(x::Elt{C}) where C = sort!([(c, w) for (w, c) in x]; by = last)
 
 ##  the ModulePresentation in the text of a presentation file; with
-##  commute = true (the option -A of `me`) the generators commute
-function parsePres(text::AbstractString; commute = false)
+##  commute = true (the option -A of `me`) the generators commute, with
+##  big = true characteristic 0 is in Rational{BigInt}
+function parsePres(text::AbstractString; commute = false, big = false)
     parts = split(text, '.'; limit = 7)
     errParts() = ArgumentError("a presentation has six parts ending in '.'")
     length(parts) >= 6 || throw(errParts())
     p = parse(Int, strip(parts[1]))
-    C = p == 0 ? Rational{Int} : Zn{p}
+    C = p != 0 ? Zn{p} : big ? Rational{BigInt} : Rational{Int}
     names = generatorNames(parts[2])
     n = length(names)
     function listed(s)
@@ -366,9 +371,9 @@ end
 
 ##  the ModulePresentation in the file filename (with .pres added to a
 ##  name without it)
-function readPres(filename::AbstractString; commute = false)
+function readPres(filename::AbstractString; commute = false, big = false)
     endswith(filename, ".pres") || (filename *= ".pres")
-    return parsePres(read(filename, String); commute)
+    return parsePres(read(filename, String); commute, big)
 end
 
 ##  the vector enumeration of the module presented by P, with the relation
@@ -383,18 +388,34 @@ end # module VEPres
 using .VEPres
 using OrbitAl.vecenum: active_cosets
 
-##  the dimension of the module of each file on the command line
+##  the dimension of the module of each file on the command line; an
+##  overflow of Rational{Int} suggests --big
 function main(args)
-    commute = "-A" in args
-    for file in filter(!=("-A"), args)
+    options = ["-A", "--big"]
+    commute, big = "-A" in args, "--big" in args
+    bad = filter(a -> startswith(a, "-") && !(a in options), args)
+    errOpt() = ArgumentError("unknown option $(first(bad)); " *
+                             "options are -A and --big")
+    isempty(bad) || throw(errOpt())
+    overflow(e) = e isa OverflowError || e isa InexactError
+    for file in filter(a -> !(a in options), args)
         P = try
-            readPres(file; commute)
+            readPres(file; commute, big)
         catch e
-            e isa ArgumentError || rethrow()
-            println(file, ": ", e.msg)
+            e isa ArgumentError || overflow(e) || rethrow()
+            println(file, ": ", overflow(e) ? "overflow, try --big" : e.msg)
             continue
         end
-        t = @elapsed V = enumeratePres(P)
+        V = nothing
+        t = @elapsed try
+            V = enumeratePres(P)
+        catch e
+            overflow(e) || rethrow()
+        end
+        if isnothing(V)
+            println(file, ": overflow, try --big")
+            continue
+        end
         pending = isempty(V.pending) ? "" :
             ", $(length(V.pending)) relations pending"
         println(file, ": ", P)
