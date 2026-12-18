@@ -33,24 +33,17 @@ with over `Rational{Int}` (whose arithmetic is checked for overflow), but
 the basis vectors returned are the vectors themselves.
 
 A vector is new if it is not in the span of the basis so far.  Linear
-Union-Find tests this incrementally: each basis vector `v` is entered as the
-relation `v = 0`, and `unite!` returns `0` exactly for the vectors in the
-span.
+Union-Find tests this incrementally, by
+[`inspan!`](@ref OrbitAl.unionfind.inspan!).
 """
 function spinning(aaa, x, under)
 
-    # the span of list, as relations v = 0
+    # the span of list
     F = fieldOf(eltype(x))
-    parent = Dict{Int, SparseVec{F}}()
+    E = Eliminator{F}()
 
     # records v, if new
-    function inSpan!(v)
-        v = SparseVec(F.(v))
-        i = unite!(parent, v, zero(v))
-        err() = ArgumentError("no unit coefficient in $v: needs a field")
-        i < 0 && throw(err())
-        return i == 0
-    end
+    inSpan!(v) = inspan!(E, SparseVec(F.(v)))
 
     inSpan!(x) && return typeof(x)[]            # x = 0
     list = [x]
@@ -69,7 +62,8 @@ for each operator `a` in `aaa` the list of the images `under(y, a)` of the
 basis vectors `y`, as `SparseVec`s of coordinates in terms of `list`.  These
 are the rows of the matrices of the operators on the subspace.
 
-The coordinates come from linear Union-Find with witnesses, an
+The coordinates come from linear Union-Find with witnesses, by
+[`coordinates!`](@ref OrbitAl.unionfind.coordinates!) on an
 [`Eliminator`](@ref OrbitAl.unionfind.Eliminator): a vector that reduces to
 `0` gives a relation among the basis vectors and itself, and so its
 coordinates, as in extended Gaussian elimination.
@@ -79,20 +73,17 @@ function spinning_with_images(aaa, x, under)
     E = Eliminator{T}()            # the span of list
 
     # the coordinates of z in terms of list, after adding z if it is new
-    function coordinates!(z)
-        m = length(list) + 1                       # z as the input b_m
-        r = eliminate!(E, SparseVec(T.(z)), unitVec(T, m))
-        # r = e_m - the coordinates of z
-        isnothing(r) || return unitVec(T, m) - r
-        push!(list, z)
-        return unitVec(T, m)
+    function coords!(z)
+        c, new = coordinates!(E, SparseVec(T.(z)), length(list) + 1)
+        new && push!(list, z)
+        return c
     end
 
     list = typeof(x)[]
-    coordinates!(x)
+    coords!(x)
     images = [SparseVec{T}[] for _ in aaa]
     for y in list, (k, a) in enumerate(aaa)
-        push!(images[k], coordinates!(under(y, a)))
+        push!(images[k], coords!(under(y, a)))
     end
     return (list = list, images = images)
 end
@@ -103,24 +94,16 @@ end
 A basis of the left null space `{d : d A = 0}` of the matrix `A`, as a list
 of row vectors; over the rationals if `A` has integer entries.
 
-The rows of `A` are entered one by one into an
-[`Eliminator`](@ref OrbitAl.unionfind.Eliminator), as in
-`spinning_with_images`.  A row `k` that reduces to `0` gives a null vector
-`d`, a relation among the rows; its last nonzero entry is `d[k] = 1`, so the
-null vectors are linearly independent.
+The null vectors are the relations among the rows, by
+[`kernel`](@ref OrbitAl.unionfind.kernel): a row `k` in the span of the
+earlier ones gives a null vector `d` with last nonzero entry `d[k] = 1`, so
+the null vectors are linearly independent.
 """
 function left_nullspace(A)
     n = size(A, 1)
     T = fieldOf(eltype(A))
-    E = Eliminator{T}()            # the span of the rows so far
-
-    nulls = Matrix{T}[]
-    for k in 1:n
-        d = eliminate!(E, SparseVec(T.(A[k, :])), unitVec(T, k))
-        # d A = 0
-        isnothing(d) || push!(nulls, permutedims([d[i] for i in 1:n]))
-    end
-    return nulls
+    rows = SparseVec{T}[SparseVec(T.(A[k, :])) for k in 1:n]
+    return Matrix{T}[permutedims([d[i] for i in 1:n]) for d in kernel(rows)]
 end
 
 """

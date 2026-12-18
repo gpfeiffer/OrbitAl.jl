@@ -18,7 +18,7 @@ import ..permutation: Perm, isidentity, last_moved, degree, domain, order,
     shape, cycles
 import ..orbits: orbitl, onPoints, onSets
 import ..modn: isprime, ppart
-import ..unionfind: find, unite!
+import ..unionfind: find, unite!, kernel
 import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup,
     memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support,
     orbitsOfGroup

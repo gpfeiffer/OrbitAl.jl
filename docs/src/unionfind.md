@@ -103,6 +103,9 @@ OrbitAl.unionfind.classNumbers
 OrbitAl.unionfind.find_with_coeffs
 OrbitAl.unionfind.Eliminator
 OrbitAl.unionfind.eliminate!
+OrbitAl.unionfind.inspan!
+OrbitAl.unionfind.coordinates!
+OrbitAl.unionfind.kernel(::AbstractVector{OrbitAl.sparsevec.SparseVec{T}}) where T
 OrbitAl.unionfind.isunit(::Any)
 OrbitAl.unionfind.commutes
 OrbitAl.unionfind.echelon!

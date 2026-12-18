@@ -27,8 +27,8 @@ using ..permutation
 using ..permgroup: PermGp
 using ..cyclotomics: Cyc, conductor, coefficients, galoisOrbit
 using ..modn: mobius, totient
-using ..sparsevec: SparseVec, unitVec
-using ..unionfind: Eliminator, eliminate!
+using ..sparsevec: SparseVec
+using ..unionfind: Eliminator, coordinates!
 using ..chartab: CharTable
 using ..syt: partitions
 using ..charsym: charTableSymmetric
@@ -259,7 +259,7 @@ end
 
 ##  a Z-basis of the lattice spanned by cands: an independent subset B and
 ##  the coordinates of all candidates in B, by linear Union-Find with
-##  witnesses (an `Eliminator`, as `coordinates!` in
+##  witnesses (`coordinates!` on an `Eliminator`, as in
 ##  `linear.spinning_with_images`: a candidate that does not reduce to 0 is
 ##  new, and joins B), cleared of
 ##  denominators and brought to echelon form over Z.  Returns B, the basis as
@@ -267,15 +267,12 @@ end
 function zBasis(h, cands)
     B = eltype(cands)[]
     E = Eliminator{Q}()                            # the span of B
-    function coordinates!(z, rz)          # rz: z as a rational vector
-        m = length(B) + 1                 # z as the input b_m
-        r = eliminate!(E, rz, unitVec(Q, m))
-        # r = e_m - the coordinates of z
-        isnothing(r) || return unitVec(Q, m) - r
-        push!(B, z)
-        return unitVec(Q, m)
+    function coords!(z, rz)               # rz: z as a rational vector
+        c, new = coordinates!(E, rz, length(B) + 1)
+        new && push!(B, z)
+        return c
     end
-    cs = [coordinates!(v, rv) for (v, rv) in zip(cands, rationalVecs(cands))]
+    cs = [coords!(v, rv) for (v, rv) in zip(cands, rationalVecs(cands))]
     d = length(B)
     function todense(c)
         x = zeros(Q, d)

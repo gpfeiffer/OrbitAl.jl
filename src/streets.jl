@@ -22,7 +22,8 @@ module streets
 
 using ..coxeter: ACoxeterGp, longestElt
 using ..sparsevec: SparseVec, unitVec
-using ..unionfind: unite!, find_with_coeffs, classNumbers, Eliminator
+using ..unionfind: unite!, find_with_coeffs, classNumbers, Eliminator,
+    kernel
 import ..unionfind
 
 export StreetSystem, nrAlleys, nrStreets, nrShapes, shapeReps
@@ -669,14 +670,8 @@ end
 ##
 ##  the relations among a list of paths: a basis of the kernel of the map
 ##  from the paths (numbered 1, 2, ...) to their images
-function pathKernel(images)
-    E = Eliminator{Q}();  ker = Dict{Int,Q}[]
-    for (i, v) in enumerate(images)
-        c = eliminate!(E, v, unitVec(Q, i))
-        isnothing(c) || push!(ker, todict(c))
-    end
-    return ker
-end
+pathKernel(images) =
+    [todict(c) for c in kernel(SparseVec{Q}[tosparse(v) for v in images])]
 
 ##  the minimal relations: in each block (lam, mu), a complement of the
 ##  consequences e.rho and rho.e of the relations rho among shorter paths,

@@ -11,7 +11,7 @@ using ..sparsevec
 
 export find, find_with_coeffs, unite!, classes, classNumbers
 export isunit, commutes, echelon!
-export Eliminator, eliminate!
+export Eliminator, eliminate!, inspan!, coordinates!, kernel
 
 #############################################################################
 ##
@@ -304,6 +304,95 @@ function eliminate!(E::Eliminator{T}, v::SparseVec{T},
     i > 0 || throw(err())
     E.coeffs[i] = inv(v[i]) * (-c)
     return nothing
+end
+
+"""
+    inspan!(E::Eliminator, v)
+
+Whether the vector `v` is in the span of the vectors added to `E` so far.
+If it is not, it is added, so that the vectors for which `inspan!` returns
+`false` form a basis of the span of all of them.  With no combination
+given, the witnesses of `v` are zero.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind, OrbitAl.sparsevec
+
+julia> e(i) = unitVec(Rational{Int}, i);
+
+julia> E = Eliminator{Rational{Int}}();
+
+julia> [inspan!(E, v) for v in [e(1) + e(2), e(2), e(1), e(3)]]
+4-element Vector{Bool}:
+ 0
+ 0
+ 1
+ 0
+```
+"""
+inspan!(E::Eliminator{T}, v::SparseVec{T}) where T =
+    !isnothing(eliminate!(E, v))
+
+"""
+    coordinates!(E::Eliminator, z, m)
+
+The coordinates of the vector `z` in terms of the inputs ``b_1, \\dots,
+b_{m-1}`` of `E`, where each ``b_l`` was added with the combination
+``e_l``, as by `coordinates!` itself.  If `z` is not in their span, it is
+added as the new input ``b_m`` and its coordinates are ``e_m``.  Returns
+the coordinates and whether `z` was added.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind, OrbitAl.sparsevec
+
+julia> e(i) = unitVec(Rational{Int}, i);
+
+julia> E = Eliminator{Rational{Int}}();
+
+julia> coordinates!(E, e(1) + e(2), 1), coordinates!(E, e(1) - e(2), 2)
+((e1, true), (e2, true))
+
+julia> coordinates!(E, e(1), 3)                  # e_1 = (b_1 + b_2)/2
+((1//2)e1 + (1//2)e2, false)
+```
+"""
+function coordinates!(E::Eliminator{T}, z::SparseVec{T},
+                      m::Integer) where T
+    em = unitVec(T, m)
+    r = eliminate!(E, z, em)         # r = e_m - the coordinates of z
+    isnothing(r) && return em, true
+    return em - r, false
+end
+
+"""
+    kernel(vs::AbstractVector{<:SparseVec})
+
+A basis of the relations among the vectors `vs`: the vectors `c` with
+``\\sum_k c_k v_k = 0``, over a field.  There is one for each vector
+`vs[k]` in the span of the earlier ones, with last nonzero entry
+`c[k] = 1`, so they are linearly independent.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind, OrbitAl.sparsevec
+
+julia> e(i) = unitVec(Rational{Int}, i);
+
+julia> kernel([e(1) + e(2), e(2), e(1), 2 * e(2)])
+2-element Vector{SparseVec{Rational{Int64}}}:
+ (-1)e1 + e2 + e3
+ (-2)e2 + e4
+```
+"""
+function kernel(vs::AbstractVector{SparseVec{T}}) where T
+    E = Eliminator{T}()
+    ker = SparseVec{T}[]
+    for (k, v) in enumerate(vs)
+        c = eliminate!(E, v, unitVec(T, k))
+        isnothing(c) || push!(ker, c)
+    end
+    return ker
 end
 
 """

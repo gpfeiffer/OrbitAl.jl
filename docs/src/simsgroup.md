@@ -63,7 +63,7 @@ OrbitAl.simsgroup.ActionHom
 OrbitAl.simsgroup.action_hom
 OrbitAl.simsgroup.image
 OrbitAl.simsgroup.preimage
-OrbitAl.simsgroup.kernel
+OrbitAl.simsgroup.kernel(::OrbitAl.simsgroup.ActionHom)
 ```
 
 ---
