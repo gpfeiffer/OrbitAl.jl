@@ -492,6 +492,23 @@ using OrbitAl.linear
         @test eltype(res.list[1]) == Int && res.images == spinning_with_images([A], Rational{Int}.(v), onRight).images
     end
     @test left_nullspace([2 4; 1 2]) == [Rational{Int}[-1//2 1]]
+
+    # inverse: Gauss-Jordan by linear Union-Find with witnesses
+    Id(n) = [i == j ? 1 : 0 for i in 1:n, j in 1:n]
+    rng = Random.MersenneTwister(7)     # leaves the global seed alone
+    for n in [1, 2, 5, 12]
+        A = Rational{BigInt}.(rand(rng, -3:3, n, n))
+        while length(left_nullspace(A)) > 0
+            A = Rational{BigInt}.(rand(rng, -3:3, n, n))
+        end
+        B = inverse(A)
+        @test A * B == Id(n) && B * A == Id(n)
+    end
+    Z7 = OrbitAl.modn.Zn{7}
+    @test inverse(Z7[1 2; 3 4]) * Z7[1 2; 3 4] == Id(2)
+    @test inverse(zeros(Int, 0, 0)) == zeros(Rational{Int}, 0, 0)
+    @test_throws ArgumentError inverse([1 2 3; 4 5 6; 7 8 9])
+    @test_throws ArgumentError inverse([1 2 3])
 end
 
 using OrbitAl.coxeter, OrbitAl.hecke

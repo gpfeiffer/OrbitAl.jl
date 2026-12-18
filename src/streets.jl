@@ -22,8 +22,8 @@ module streets
 
 using ..coxeter: ACoxeterGp, longestElt
 using ..sparsevec: SparseVec, unitVec
-using ..unionfind: unite!, find_with_coeffs, classNumbers, Eliminator,
-    kernel
+using ..unionfind: unite!, classNumbers, Eliminator, kernel, reducedRows,
+    spanDim
 import ..unionfind
 
 export StreetSystem, nrAlleys, nrStreets, nrShapes, shapeReps
@@ -271,26 +271,13 @@ todict(v::SparseVec) = Dict{Int,Q}(zip(v.poss, v.vals))
 eliminate!(E::Eliminator{Q}, v, c = zero(SparseVec{Q})) =
     unionfind.eliminate!(E, tosparse(v), tosparse(c))
 
-##  the span of E in reduced echelon form, pivots at the largest positions,
-##  sorted by pivot, with the combinations: the row of the pivot k is
-##  e_k - find(e_k)
-function reducedRows(E::Eliminator)
-    rows = Tuple{SparseVec{Q}, SparseVec{Q}}[]
-    for k in sort(collect(keys(E.parent)))
-        e = unitVec(Q, k)
-        v, c = find_with_coeffs(E.parent, E.coeffs, e, zero(e))
-        push!(rows, (e - v, c))
-    end
-    return rows
-end
-
 ##  the rank of a list of sparse rows
 function rowRank(rows)
     E = Eliminator{Q}()
     for v in rows
         eliminate!(E, v)
     end
-    return length(E.parent)
+    return spanDim(E)
 end
 
 #############################################################################

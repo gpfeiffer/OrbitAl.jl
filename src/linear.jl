@@ -13,7 +13,7 @@ using ..unionfind
 import ..orbits: onRight
 import ..modn: modulus
 
-export spinning, spinning_with_images, left_nullspace, meataxe
+export spinning, spinning_with_images, left_nullspace, inverse, meataxe
 
 ##  the field to compute in, for coefficients of type T: the rationals for an
 ##  integer type (inv(2) would be 0.5), and T itself otherwise
@@ -104,6 +104,53 @@ function left_nullspace(A)
     T = fieldOf(eltype(A))
     rows = SparseVec{T}[SparseVec(T.(A[k, :])) for k in 1:n]
     return Matrix{T}[permutedims([d[i] for i in 1:n]) for d in kernel(rows)]
+end
+
+"""
+    inverse(A)
+
+The inverse of the square matrix `A`, over the rationals if `A` has
+integer entries.  An `ArgumentError` if `A` is singular, naming a
+combination of its rows that is zero.
+
+This is Gauss-Jordan elimination on ``[A \\mid I]`` by linear Union-Find
+with witnesses: row `k` of `A` goes into an
+[`Eliminator`](@ref OrbitAl.unionfind.Eliminator) as the combination
+``e_k``.  If all rows are independent, every position becomes a pivot,
+so the reduced echelon form of
+[`reducedRows`](@ref OrbitAl.unionfind.reducedRows) is the identity, and
+the combination ``c`` of its row ``e_k`` has ``c A = e_k``: it is row `k`
+of the inverse.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.linear
+
+julia> inverse([2 1; 1 1])
+2×2 Matrix{Rational{Int64}}:
+  1  -1
+ -1   2
+
+julia> inverse([1 2; 2 4])
+ERROR: ArgumentError: singular matrix: (-2)e1 + e2 times its rows is 0
+```
+"""
+function inverse(A::AbstractMatrix)
+    n = size(A, 1)
+    errSquare() = ArgumentError("not a square matrix: $(size(A))")
+    size(A, 2) == n || throw(errSquare())
+    errSingular(r) = ArgumentError("singular matrix: $r times its rows is 0")
+    T = fieldOf(eltype(A))
+    E = Eliminator{T}()
+    for k in 1:n
+        r = eliminate!(E, SparseVec(T.(A[k, :])), unitVec(T, k))
+        isnothing(r) || throw(errSingular(r))
+    end
+    B = zeros(T, n, n)
+    for (k, (_, c)) in enumerate(reducedRows(E))   # row k of R is e_k
+        B[k, c.poss] = c.vals
+    end
+    return B
 end
 
 """

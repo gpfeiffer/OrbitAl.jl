@@ -44,5 +44,6 @@ OrbitAl.linear.spinning_with_images
 
 ```@docs
 OrbitAl.linear.left_nullspace
+OrbitAl.linear.inverse
 OrbitAl.linear.meataxe
 ```

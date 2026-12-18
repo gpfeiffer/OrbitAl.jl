@@ -106,6 +106,8 @@ OrbitAl.unionfind.eliminate!
 OrbitAl.unionfind.inspan!
 OrbitAl.unionfind.coordinates!
 OrbitAl.unionfind.kernel(::AbstractVector{OrbitAl.sparsevec.SparseVec{T}}) where T
+OrbitAl.unionfind.reducedRows
+OrbitAl.unionfind.spanDim
 OrbitAl.unionfind.isunit(::Any)
 OrbitAl.unionfind.commutes
 OrbitAl.unionfind.echelon!

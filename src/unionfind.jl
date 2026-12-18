@@ -12,6 +12,7 @@ using ..sparsevec
 export find, find_with_coeffs, unite!, classes, classNumbers
 export isunit, commutes, echelon!
 export Eliminator, eliminate!, inspan!, coordinates!, kernel
+export reducedRows, spanDim
 
 #############################################################################
 ##
@@ -394,6 +395,60 @@ function kernel(vs::AbstractVector{SparseVec{T}}) where T
     end
     return ker
 end
+
+"""
+    reducedRows(E::Eliminator)
+
+The span of `E` in reduced echelon form, with pivots at the largest
+positions, as pairs `(row, c)` sorted by pivot: the row of the pivot `k`
+is ``e_k - `` `find(E.parent, e_k)`, and `c` is that row as a combination
+of the inputs.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind, OrbitAl.sparsevec
+
+julia> e(i) = unitVec(Rational{Int}, i);
+
+julia> E = Eliminator{Rational{Int}}();
+
+julia> eliminate!(E, e(1) + e(2), e(1)), eliminate!(E, e(2) - e(3), e(2))
+(nothing, nothing)
+
+julia> foreach(println, reducedRows(E))    # e_2 = -e_1, e_3 = -e_1
+(e1 + e2, e1)
+(e1 + e3, e1 + (-1)e2)
+```
+"""
+function reducedRows(E::Eliminator{T}) where T
+    rows = Tuple{SparseVec{T}, SparseVec{T}}[]
+    for k in sort(collect(keys(E.parent)))
+        e = unitVec(T, k)
+        v, c = find_with_coeffs(E.parent, E.coeffs, e, zero(e))
+        push!(rows, (e - v, c))
+    end
+    return rows
+end
+
+"""
+    spanDim(E::Eliminator)
+
+The dimension of the span of the vectors added to `E`, their rank: the
+number of positions that have become inactive.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind, OrbitAl.sparsevec
+
+julia> e(i) = unitVec(Rational{Int}, i);
+
+julia> E = Eliminator{Rational{Int}}();
+
+julia> [inspan!(E, v) for v in [e(1), e(2), e(1) - e(2)]]; spanDim(E)
+2
+```
+"""
+spanDim(E::Eliminator) = length(E.parent)
 
 """
     commutes(c)
