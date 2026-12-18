@@ -5,18 +5,18 @@
 
 A cyclotomic number is a rational linear combination of roots of unity
 ``E(n) = e^{2\pi i/n}``, the kind of number that character values are.  The
-roots ``E(n)^i``, ``0 \le i < n``, span the field ``\mathbb{Q}(E(n))``, of
+roots ``E(n)^k``, ``0 \le k < n``, span the field ``\mathbb{Q}(E(n))``, of
 dimension ``\varphi(n)``, so they are linearly dependent.  As in GAP, a
-cyclotomic is written in the **Zumbroich basis**: the roots ``E(n)^i`` such
+cyclotomic is written in the **Zumbroich basis**: the roots ``E(n)^k`` such
 that, for each prime ``p`` dividing ``n``, with ``q`` the ``p``-part of ``n``
-and ``i = aq + b(n/q)``, ``b`` is not in
+and ``k = aq + b(n/q)``, ``b`` is not in
 
 * ``[q/2 \,..\, q-1] \bmod q``, if ``p = 2``,
 * ``[-(q/p-1)/2 \,..\, (q/p-1)/2] \bmod q``, if ``p`` is odd.
 
 Writing a cyclotomic in this basis is a **linear Union-Find** (see
 [Union-Find](unionfind.md)).  The roots are the positions, and the relations
-``\sum_{j=0}^{p-1} E(n)^{i + jn/p} = 0``, one for each prime ``p`` dividing
+``\sum_{j=0}^{p-1} E(n)^{k + jn/p} = 0``, one for each prime ``p`` dividing
 ``n`` and each coset of ``\langle n/p \rangle`` in ``\mathbb{Z}/n``, are
 solved for the roots outside the basis, which become inactive.  A root
 ``E(n)^k`` outside the basis because of ``p`` has the parent
@@ -76,10 +76,10 @@ dependencies come from one relation for each prime ``p`` dividing ``n`` and
 each coset of ``\langle n/p \rangle`` in ``\mathbb{Z}/n``:
 
 ```math
-E(n)^i + E(n)^{i + n/p} + \dots + E(n)^{i + (p-1)n/p} = 0,
+E(n)^k + E(n)^{k + n/p} + \dots + E(n)^{k + (p-1)n/p} = 0,
 ```
 
-that is, ``1 + E(p) + \dots + E(p)^{p-1} = 0`` times ``E(n)^i``.  In linear
+that is, ``1 + E(p) + \dots + E(p)^{p-1} = 0`` times ``E(n)^k``.  In linear
 Union-Find, each relation is solved for one of its positions.  That position
 becomes inactive (dead), and its parent is the rest of the relation:
 
@@ -132,8 +132,8 @@ There is no parent table; two functions compute what one would hold.
 
 | Linear Union-Find (`unionfind.jl`)            | `cyclotomics.jl`                                                         |
 |:----------------------------------------------|:-------------------------------------------------------------------------|
-| `haskey(parent, i)`: is `i` inactive?         | `isdead(k, p, q, w)`                                                     |
-| `parent[i]`: the vector replacing ``e_i``     | `parent(n, k, p)`: the other ``p - 1`` positions of the coset, each with coefficient ``-1`` |
+| `haskey(parent, k)`: is `k` inactive?         | `isdead(k, p, q, w)`                                                     |
+| `parent[k]`: the vector replacing ``e_k``     | `parent(n, k, p)`: the other ``p - 1`` positions of the coset, each with coefficient ``-1`` |
 | `unite!` chooses the pivot                    | the Zumbroich basis fixes it in advance                                  |
 | `find(parent, v)`                             | `findroot` (one root) or `find!` (a dense vector)                        |
 
@@ -193,12 +193,12 @@ be stored in its smallest field, so that `==` can compare the stored data.
 The internal `lower` does this in two steps.
 
 * **The gcd step:** if every exponent is divisible by ``g``, then
-  ``E(n)^{gi} = E(n/g)^i``.
+  ``E(n)^{gk} = E(n/g)^k``.
 * **`collapse`** runs a parent step backwards.  Take a prime ``p`` with
   ``p^2`` not dividing ``n``, and suppose the terms are complete parent sets
-  ``\{i + jn/p : j = 1, \dots, p-1\}``, each with a constant coefficient
-  ``c``.  Then each set is ``-c E(n)^i``, for the dead root ``i`` it
-  replaced.  Since ``i \equiv 0 \bmod p``, that root lies in
+  ``\{k + jn/p : j = 1, \dots, p-1\}``, each with a constant coefficient
+  ``c``.  Then each set is ``-c E(n)^k``, for the dead root ``k`` it
+  replaced.  Since ``k \equiv 0 \bmod p``, that root lies in
   ``\mathbb{Q}(E(n/p))``.  Each set is checked at its smallest member, by
   binary search.
 

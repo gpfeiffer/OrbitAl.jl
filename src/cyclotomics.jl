@@ -41,7 +41,7 @@ const Rat = Union{Integer, Rational}
 A cyclotomic number with coefficients of type `T`, an `Integer` or a
 `Rational` type: its conductor `n`, the smallest `n` with the number in
 ``\\mathbb{Q}(E(n))``, and its coefficients on the Zumbroich basis of that
-field, as the sorted exponents `exps` of the roots ``E(n)^i`` and the nonzero
+field, as the sorted exponents `exps` of the roots ``E(n)^k`` and the nonzero
 coefficients `cofs`.  This form is unique, so `==` compares the fields.
 A rational is the case `n = 1`, and `Cyc(x)` makes one.  All rationals share
 one vector of exponents, and the integers up to 1024 in absolute value are
@@ -193,10 +193,10 @@ parent(n, k, p) = (mod(k + j * (n ÷ p), n) for j in 1:p-1)
 """
     zumbroichBase(n)
 
-The exponents `i` in `0:n-1` for which `E(n)^i` is in the Zumbroich basis
+The exponents `k` in `0:n-1` for which `E(n)^k` is in the Zumbroich basis
 of ``\\mathbb{Q}(E(n))``, the active positions of the linear Union-Find
 that writes a cyclotomic in this basis: those such that, for each prime `p`
-dividing `n`, with `q` the `p`-part of `n` and ``i = aq + b(n/q)``, `b` mod
+dividing `n`, with `q` the `p`-part of `n` and ``k = aq + b(n/q)``, `b` mod
 `q` is not in ``[q/2 .. q-1]`` if `p = 2`, and not in
 ``[-(q/p-1)/2 .. (q/p-1)/2]`` if `p` is odd.  There are ``\\varphi(n)`` of
 them, as in GAP's `ZumbroichBase(n, 1)`.
@@ -483,8 +483,8 @@ The image of `x` under the Galois automorphism ``E(n) \\mapsto E(n)^k`` of
 ``\\mathbb{Q}(E(n))``, for `k` coprime to the conductor `n`: it permutes the
 roots, then a change of basis.
 
-For other `k`, as GAP's `GaloisCyc`, it maps each root ``E(n)^i`` of the
-basis representation of `x` to ``E(n)^{ik}``.  That is not a map of the
+For other `k`, as GAP's `GaloisCyc`, it maps each root ``E(n)^j`` of the
+basis representation of `x` to ``E(n)^{jk}``.  That is not a map of the
 field: `galois(E(9) + E(9)^2, 3)` is `-2*E(3)+E(3)^2`, not
 `galois(E(9), 3) + galois(E(9)^2, 3) = -1`.
 
