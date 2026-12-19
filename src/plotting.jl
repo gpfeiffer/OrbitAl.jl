@@ -2,6 +2,7 @@
 ##
 #A  plotting.jl                                                       OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  The graph data and the d3 page, as plain Dicts and strings.
 ##

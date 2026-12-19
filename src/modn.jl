@@ -2,6 +2,7 @@
 ##
 #A  modn.jl                                                           OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  The residues modulo n: the coefficient field F_n, if n is prime.
 ##

@@ -2,6 +2,8 @@
 
 Welcome to the documentation for `OrbitAl.jl`, a Julia package for working with permutations and orbits in a simple and composable way, and for the algorithms built on them: permutation groups and stabilizer chains, Coxeter groups and Hecke algebras, cyclotomic numbers and character tables, coset and vector enumeration.
 
+This package is developed, documented and tested with Claude Code.
+
 ## Core modules
 
 Loaded automatically with `using OrbitAl`:

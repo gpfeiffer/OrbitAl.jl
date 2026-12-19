@@ -2,6 +2,7 @@
 ##
 #A  hecke.jl                                                          OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Iwahori-Hecke algebras of finite Coxeter groups, in the basis T_w.
 ##

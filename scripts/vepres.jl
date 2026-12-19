@@ -2,6 +2,7 @@
 ##
 #A  vepres.jl                                                         OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Presentation files of Linton's vector enumerator (VE, the program `me`),
 #C  read into the relators and module relators of `vector_enum`.

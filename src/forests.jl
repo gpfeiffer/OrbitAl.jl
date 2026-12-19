@@ -2,6 +2,7 @@
 ##
 #A  forests.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  The quiver presentation of the descent algebra of the symmetric group,
 #C  after M. Bishop and G. Pfeiffer, On the quiver presentation of the

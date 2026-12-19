@@ -2,6 +2,7 @@
 ##
 #A  streets.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Alleys, streets, the street algebra Xi and the quiver of the descent
 #C  algebra, after G. Pfeiffer, A quiver presentation for Solomon's descent

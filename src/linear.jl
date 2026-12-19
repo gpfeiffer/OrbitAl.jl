@@ -2,6 +2,7 @@
 ##
 #A  linear.jl                                                         OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Linear orbit algorithms: spinning, and spinning with images,
 #C  and the MeatAxe: Norton's irreducibility test.

@@ -2,6 +2,7 @@
 ##
 #A  bfsdfs.jl                                                         OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Simple BFS and DFS on trees of nodes that know their children.
 ##

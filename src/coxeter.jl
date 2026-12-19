@@ -2,6 +2,7 @@
 ##
 #A  coxeter.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Constructing finite Coxeter groups and related orbits.
 ##

@@ -24,7 +24,11 @@ makedocs(
                OrbitAl.modn, OrbitAl.cyclotomics, OrbitAl.chartab, OrbitAl.charsym, OrbitAl.charweyl, OrbitAl.sparsevec, OrbitAl.unionfind, OrbitAl.hecke, OrbitAl.streets, OrbitAl.forests, OrbitAl.palg, OrbitAl.linear, OrbitAl.enumerator, OrbitAl.vecenum],
     checkdocs = :none,
     doctest = true,
-    format = Documenter.HTML(),
+    format = Documenter.HTML(footer =
+        "This package is developed, documented and tested with " *
+        "[Claude Code](https://claude.com/claude-code).  Powered by " *
+        "[Documenter.jl](https://github.com/JuliaDocs/Documenter.jl) " *
+        "and the [Julia Programming Language](https://julialang.org/)."),
     repo = Remotes.GitHub("gpfeiffer", "OrbitAl.jl"),
     pages = [
         "Home" => "index.md",

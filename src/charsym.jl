@@ -2,6 +2,7 @@
 ##
 #A  charsym.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Character tables of symmetric and alternating groups, of wreath products
 #C  G wr S_n, and of the complex reflection groups G(r, p, n).

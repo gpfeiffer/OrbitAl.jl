@@ -2,6 +2,7 @@
 ##
 #A  cyclotomics.jl                                                    OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Cyclotomic numbers in the Zumbroich basis, after GAP's src/cyclotom.c
 #C  (Martin Schönert) and lib/fldabnum.gi (ZumbroichBase).

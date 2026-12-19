@@ -2,6 +2,8 @@
 
 A Julia package for working with permutations and orbits in a simple and composable way, and for the algorithms built on them: permutation groups and stabilizer chains, Coxeter groups and Hecke algebras, cyclotomic numbers and character tables, coset and vector enumeration.
 
+This package is developed, documented and tested with Claude Code.
+
 ## Features
 
 ### Core (`using OrbitAl`)

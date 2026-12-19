@@ -2,6 +2,7 @@
 ##
 #A  unionfind.jl                                                      OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Union-Find, for equivalence relations and for linear relations.
 ##

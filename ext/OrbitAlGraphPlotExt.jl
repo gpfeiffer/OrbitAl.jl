@@ -2,6 +2,7 @@
 ##
 #A  OrbitAlGraphPlotExt.jl                                            OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  plot_edges, when Graphs and GraphPlot are loaded.
 ##

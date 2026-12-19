@@ -2,6 +2,7 @@
 ##
 #A  OrbitAlJSONExt.jl                                                 OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  The d3 writers, when JSON is loaded.
 ##

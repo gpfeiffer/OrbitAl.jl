@@ -2,6 +2,7 @@
 ##
 #A  vecenum.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
+#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  A vector enumerator for Hecke algebras: the coset enumerator, with
 #C  cosets as basis vectors and linear Union-Find for the coincidences.
