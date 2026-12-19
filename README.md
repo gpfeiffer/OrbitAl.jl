@@ -30,7 +30,7 @@ This package is developed, documented and tested with Claude Code.
 - **Vector enumeration** (`vecenum`) — a vector enumerator after Linton for modules of Hecke algebras induced from parabolic subalgebras.
 - **Combinatorics** (`syt`, `bfsdfs`) — partitions and partition tuples, compositions and subsets, standard Young tableaux; BFS and DFS on trees.
 - **Example groups** (`permgroups`, `presentations`) — the Mathieu groups, the Rubik's cube group and a few group presentations.
-- **Visualization** — graphs of orbits: `plot_edges` by GraphPlot (with `Graphs` and `GraphPlot` loaded), or a web page with a D3.js force-directed graph (with `JSON` loaded).
+- **Visualization** — `D3Graph`: orbit graphs, Cayley graphs and Hasse diagrams drawn by D3.js, inline in a notebook or as a web page, with zoom, tooltips, a legend by generator, and canvas drawing for thousands of nodes; `plot_edges` by GraphPlot (with `Graphs` and `GraphPlot` loaded).
 
 ## Installation
 

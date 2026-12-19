@@ -323,14 +323,42 @@ end
 
 @testset "Plotting" begin
     P = OrbitAl.plotting
-    g = P.d3_json([(1, 2), (2, 3), (3, 1)])
-    @test [n["id"] for n in g["nodes"]] == ["1", "2", "3"] && length(g["links"]) == 3
-    g = P.d3_col_json([(2, 1, 1), (1, 3, 2)])
-    @test [n["id"] for n in g["nodes"]] == ["2", "1", "3"] && g["links"][2]["label"] == 2
-    @test isempty(P.d3_col_json(Tuple{Int,Int,Int}[])["nodes"])
-    @test occursin("color(d.label)", P.html_d3_col_force_graph("{}")) &&
-          !occursin("color(d.label)", P.html_d3_force_graph("{}"))
-    @test_throws ErrorException write_d3_edges([(1, 2)])           # without JSON
+    # labelled edges: a pair (i, j, k), (j, i, k) is one link, loops go
+    g = D3Graph([(1, 2, 1), (2, 1, 1), (2, 3, 2), (3, 3, 1)]; names = ["s", "t"])
+    @test g.labels == ["1", "2", "3"] && g.directed &&
+          g.links == [(1, 2, 1, 1), (2, 3, 2, 0)] && g.names == ["s", "t"]
+    @test D3Graph([(1, 2)]).names == [""]                  # no legend
+    @test D3Graph([(1, 2, 1), (2, 3, 3)]).names == ["1", "2", "3"]
+    # other nodes, in order of appearance; labels, tips, groups by function
+    g = D3Graph([("b", "a"), ("a", "c")]; tips = uppercase, groups = x -> x == "a")
+    @test g.labels == ["b", "a", "c"] && g.tips == ["B", "A", "C"] &&
+          g.groups == [1, 2, 1] && g.links == [(1, 2, 1, 0), (2, 3, 1, 0)]
+    # non-integer edge labels are numbered, and name themselves
+    @test D3Graph([(1, 2, :x), (2, 3, :y)]).names == ["x", "y"]
+    # a Hasse diagram: levels by rank, undirected unless asked
+    h = D3Graph([(2, 1), (3, 1)]; labels = ["0", "a", "b"], rank = [0, 1, 1])
+    @test h.rank == [0, 1, 1] && !h.directed && length(h.labels) == 3
+    @test D3Graph([(1, 2)]; rank = [0, 1], directed = true).directed
+    # isolated nodes come from labels
+    @test length(D3Graph(Tuple{Int, Int}[]; labels = ["x", "y"]).labels) == 2
+    @test_throws ArgumentError D3Graph([(1, 3)]; labels = ["x", "y"])
+    @test_throws ArgumentError D3Graph([(1, 2)]; labels = ["x"])
+    @test_throws ArgumentError D3Graph([(1, 2, 3)]; names = ["s"])
+    @test_throws ArgumentError D3Graph([(1, 2, 0)])
+    # the JSON: escaped, and no "</script>" from a label
+    js = P.graphJSON(D3Graph([(1, 2)]; labels = ["a\"b", "</script>"]))
+    @test occursin("a\\\"b", js) && !occursin("</", js) && occursin("\\u003c", js)
+    # in a notebook, an iframe with the page; to a file, the page
+    html = sprint(show, MIME"text/html"(), D3Graph([(1, 2)]))
+    @test startswith(html, "<iframe srcdoc=\"") && occursin("&quot;", html)
+    @test sprint(show, D3Graph([(1, 2)])) == "D3Graph with 2 nodes and 1 links"
+    mktempdir() do dir
+        f = joinpath(dir, "g.html")
+        write_d3_edges([(1, 2), (2, 3)], f)
+        @test occursin("d3.v7.min.js", read(f, String))
+        write_d3(D3Graph([(1, 2, 1)]), f)
+        @test occursin("\"links\":[{\"source\":1", read(f, String))
+    end
 end
 
 @testset "Sparse Vectors" begin

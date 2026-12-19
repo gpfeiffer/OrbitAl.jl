@@ -58,7 +58,7 @@ OrbitAl.jl is a Julia package for computational group theory and orbit algorithm
 - `vepres.jl [-A] [--big] file[.pres] ...` — reads Linton's `me` presentation files (module `VEPres`: `parsePres`, `readPres` → `ModulePresentation{C}`, `C = Zn{p}`, `Rational{Int}`, or `Rational{BigInt}` with `--big`; overflow reported with a hint), and `enumeratePres` runs `vector_enum`.  Non-involutions get an extra inverse generator; `{s}` submodule generators in packed, sparse and universal form for `ngens = s`.  Agrees with `me` on its examples and `data/2s7.pres`.
 
 **Visualization**
-- `plotting.jl` — `d3_json`, `d3_col_json`, the template `html_d3`.  `plot_edges`, `write_d3_edges`, `write_d3_col_edges` are stubs in `OrbitAl.jl` given methods by the extensions `OrbitAlGraphPlotExt` (Graphs, GraphPlot) and `OrbitAlJSONExt` (JSON).
+- `plotting.jl` — `D3Graph(edges; labels, tips, groups, rank, names, directed)`: a d3 page (JSON written by hand, no package needed), shown inline as an iframe (`text/html`) or written by `write_d3` (`write_d3_edges`, `write_d3_col_edges` kept).  The page draws on a canvas: zoom/pan, drag, hover with neighbours and tooltip, legend toggling edge labels, arrows and bent parallel links, fit and PNG; with `rank` a layered Hasse layout (barycentre sweeps, then forces).  `plot_edges` is a stub in `OrbitAl.jl` given a method by the extension `OrbitAlGraphPlotExt` (Graphs, GraphPlot).
 
 ## Key Conventions
 
