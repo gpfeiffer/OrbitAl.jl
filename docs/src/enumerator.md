@@ -1,9 +1,5 @@
 # Coset Enumeration
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.enumerator`.
-    Example presentations are in `OrbitAl.presentations`.
-
 A simple Todd-Coxeter coset enumerator, put together from three ingredients:
 
 - the **orbit algorithm**: each coset is finalized under each generator, while
@@ -20,6 +16,9 @@ A presentation is a named tuple with fields `gens` (the generators `1:k`,
 closed under inverses), `invr` (the inverse of each generator), `rels` (the
 relations, as pairs of words) and, optionally, `sbgp` (words generating a
 subgroup).
+
+This module is loaded on demand, with `using OrbitAl.enumerator`;
+example presentations are in `OrbitAl.presentations`.
 
 ```jldoctest
 julia> using OrbitAl, OrbitAl.presentations, OrbitAl.enumerator

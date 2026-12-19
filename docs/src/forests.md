@@ -1,8 +1,5 @@
 # Forests and the Descent Algebra of the Symmetric Group
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.forests`.
-
 For the symmetric group ``S_n``, M. Bishop and G. Pfeiffer, *On the quiver
 presentation of the descent algebra of the symmetric group*, J. Algebra 383
 (2013) 212--231, replace the alleys and streets of
@@ -14,6 +11,8 @@ two distinct parts.  A path splits parts one at a time, and its image in
 ``a + b`` into ``a`` and ``b`` replaces that letter of a word by the Lie
 bracket ``ab - ba``.  No alleys are listed, so ``n`` can be larger than with
 [`StreetSystem`](@ref OrbitAl.streets.StreetSystem).
+
+This module is loaded on demand, with `using OrbitAl.forests`.
 
 ```@docs
 OrbitAl.forests.symmetricPresentation

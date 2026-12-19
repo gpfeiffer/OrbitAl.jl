@@ -1,9 +1,9 @@
 # Example Groups
 
-!!! note
-    These are on-demand modules, in the folder `src/data`.  Load them with
-    `using OrbitAl.presentations` or `using OrbitAl.permgroups`, or refer to
-    their contents as `presentations.A3`, `permgroups.m24`, and so on.
+These modules, in the folder `src/data`, are loaded on demand, with
+`using OrbitAl.presentations` or `using OrbitAl.permgroups`; their contents
+can also be named in full, as `presentations.A3`, `permgroups.m24`, and so
+on.
 
 ---
 

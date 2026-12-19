@@ -1,8 +1,5 @@
 # Linear Orbit Algorithms
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.linear`.
-
 Spinning is the linear version of the orbit algorithm: starting from a vector
 `x`, it finds a basis of the smallest subspace that contains `x` and is
 invariant under the given operators.  A vector is new if it is not in the span
@@ -12,6 +9,8 @@ of the basis so far, which linear Union-Find (see
 `spinning_with_images` also expresses the image of each basis vector under
 each operator in terms of the basis: the rows of the matrices of the operators
 on the subspace.
+
+This module is loaded on demand, with `using OrbitAl.linear`.
 
 ```jldoctest
 julia> using OrbitAl, OrbitAl.linear

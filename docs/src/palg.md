@@ -1,8 +1,5 @@
 # Prefix Algebras
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.palg`.
-
 A [`PAlg`](@ref OrbitAl.palg.PAlg) is an algebra ``A``, free of rank ``d``
 over a commutative ring ``\Lambda``, given by generators ``p_1, \dots, p_r``
 and a basis of positive words in them,
@@ -31,6 +28,8 @@ The coefficient type carries the ground ring — `Zn{p}` for a run over
 module branches on which. Zero and one are taken from a parameter instance,
 not from `zero(T)`, so a coefficient type that defines them only on instances
 still works.
+
+This module is loaded on demand, with `using OrbitAl.palg`.
 
 ## Against `HeckeAlg`
 

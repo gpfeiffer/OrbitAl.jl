@@ -1,8 +1,5 @@
 # Character Tables
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.chartab`.
-
 The character table of a permutation group, by the Dixon-Schneider
 method.  The class sums span the centre of the group algebra, and an
 irreducible character ``\chi`` acts on it by its central character
@@ -35,6 +32,8 @@ Only one character in each Galois class is lifted: the Galois group of
 [`galois`](@ref OrbitAl.cyclotomics.galois) on their values, and the other
 characters of the class are the orbit of the lifted one, by
 [`galoisOrbit`](@ref OrbitAl.cyclotomics.galoisOrbit).
+
+This module is loaded on demand, with `using OrbitAl.chartab`.
 
 J. D. Dixon, High speed computation of group characters, *Numer. Math.*
 **10** (1967) 446–450.

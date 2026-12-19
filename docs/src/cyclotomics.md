@@ -1,8 +1,5 @@
 # Cyclotomic Numbers
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.cyclotomics`.
-
 A cyclotomic number is a rational linear combination of roots of unity
 ``E(n) = e^{2\pi i/n}``, the kind of number that character values are.  The
 roots ``E(n)^k``, ``0 \le k < n``, span the field ``\mathbb{Q}(E(n))``, of
@@ -30,9 +27,14 @@ computed, without polynomial arithmetic.  The details are in
 Each cyclotomic is then kept in the smallest field ``\mathbb{Q}(E(n))``
 that contains it; that ``n`` is its [`conductor`](@ref
 OrbitAl.cyclotomics.conductor).  So its representation is unique, `==` is a
-comparison of the stored data, and a rational is a cyclotomic of conductor
-1.  The arithmetic and the printing follow GAP's (`src/cyclotom.c`), and the
-results agree with GAP 4.15.1.
+comparison of the stored data, and a rational is a cyclotomic of
+conductor 1.  The arithmetic and the printing follow GAP's
+(`src/cyclotom.c`), and the results agree with GAP 4.15.1.
+
+This module is loaded on demand, with `using OrbitAl.cyclotomics`.
+
+M. Zumbroich, *Grundlagen der Kreisteilungskörper und deren Implementation
+in CAS*, Diplomarbeit, RWTH Aachen, 1989.
 
 ```jldoctest
 julia> using OrbitAl.cyclotomics
@@ -57,9 +59,6 @@ julia> y^2 + y
 julia> ER(5) == 2y + 1
 true
 ```
-
-M. Zumbroich, *Grundlagen der Kreisteilungskörper und deren Implementation
-in CAS*, Diplomarbeit, RWTH Aachen, 1989.
 
 ---
 

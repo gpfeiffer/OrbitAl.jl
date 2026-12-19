@@ -1,8 +1,5 @@
 # Schreier-Sims Groups
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.simsgroup`.
-
 This module is the code of Part 5 of the notebooks: the Schreier-Sims
 algorithm, which computes a stabilizer chain with a strong generating set, and
 backtrack search through the elements of a group along such a chain.  The
@@ -10,6 +7,8 @@ chain is recursive: each `Link` holds the next one, for the stabilizer of its
 base point, as in the recursion of `sizeOfGroup` for a `PermGp`.  A `SimsGp`
 is a permutation group together with its stabilizer chain, for fast size
 computations and membership tests without enumerating its elements.
+
+This module is loaded on demand, with `using OrbitAl.simsgroup`.
 
 ---
 

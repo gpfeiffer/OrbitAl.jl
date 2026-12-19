@@ -1,8 +1,5 @@
 # Streets and Descent Algebras
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.streets`.
-
 The alleys of a finite Coxeter group ``W`` with simple reflections ``S`` are the
 paths in the Hasse diagram of the power set of ``S``; the streets are the
 orbits of a conjugation action of the free monoid ``S^*`` on the alleys.  The
@@ -16,6 +13,8 @@ Everything is combinatorial: from ``W`` only the opposition involutions
 bit masks, and the alleys are numbered without a table, so that the rank can
 be as large as memory allows (type ``D_9``, with ``2\,681\,216`` alleys, takes
 about ten seconds).
+
+This module is loaded on demand, with `using OrbitAl.streets`.
 
 ```@docs
 OrbitAl.streets.StreetSystem

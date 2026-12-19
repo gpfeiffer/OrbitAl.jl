@@ -1,8 +1,5 @@
 # Character Tables of Symmetric Groups, Wreath Products and ``G(r, p, n)``
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.charsym`.
-
 The character tables of the symmetric and alternating groups, of wreath
 products ``G \wr S_n``, and of the complex reflection groups
 ``G(r, p, n)``, all from the Murnaghan-Nakayama formula, after G. Pfeiffer,
@@ -10,6 +7,8 @@ Character tables of Weyl groups in GAP, *Bayreuther Math. Schr.* **47**
 (1994) 165–222.  The results are [`CharTable`](@ref OrbitAl.chartab.CharTable)s,
 with classes and characters labelled by partitions or tuples of partitions,
 in the order and with the names of GAP and CHEVIE.
+
+This module is loaded on demand, with `using OrbitAl.charsym`.
 
 ## Symmetric and alternating groups
 

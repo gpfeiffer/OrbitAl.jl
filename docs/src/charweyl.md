@@ -1,8 +1,5 @@
 # Character Tables from Characters
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.charweyl`.
-
 A character table can be built without listing the elements of the group,
 from its classes (their lengths and power maps, a [`ClassHead`](@ref)) and
 some characters: induced from subgroups with known tables
@@ -25,6 +22,8 @@ Dynkin diagram: ``S_6 × S_2`` for ``E_6``, ``S_8`` for ``E_7``, and
 ``W(E_7) × W(A_1)`` and ``S_9`` for ``E_8``, with the tables of
 [`charTableSymmetric`](@ref OrbitAl.charsym.charTableSymmetric) and of
 ``E_7``.
+
+This module is loaded on demand, with `using OrbitAl.charweyl`.
 
 ```@docs
 OrbitAl.charweyl.ClassHead

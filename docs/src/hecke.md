@@ -1,8 +1,5 @@
 # Hecke Algebras
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.hecke`.
-
 The Iwahori-Hecke algebra ``H`` of a finite Coxeter group ``W`` with
 parameter ``q`` has a basis ``T_w``, ``w \in W``, with
 ``T_w T_s = T_{ws}`` if ``\ell(ws) > \ell(w)``, and the quadratic relations
@@ -25,6 +22,8 @@ vectors](@ref Sparse-Vectors), acting from the left, and of linear
 makes `unite!` solve relations for monomial unit coefficients only.  Other
 units, such as ``1 - T_s`` for ``q \neq 1``, are not recognised, and a
 relation with no monomial unit coefficient waits.
+
+This module is loaded on demand, with `using OrbitAl.hecke`.
 
 ```jldoctest
 julia> using OrbitAl.coxeter, OrbitAl.hecke

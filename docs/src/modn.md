@@ -1,8 +1,5 @@
 # Modular Arithmetic
 
-!!! note
-    This is an on-demand module. Load it with `using OrbitAl.modn`.
-
 `Zn{n}` holds the residues modulo `n`, with `+`, `-`, `*`, `/`, `^` and
 `inv`.  For a prime `n`, this is the field ``\mathbb{F}_n``.  Otherwise it is
 the ring ``\mathbb{Z}/n\mathbb{Z}``: `inv` (by the extended Euclidean algorithm)
@@ -20,6 +17,8 @@ Since `Zn{n}` is a `Number` with `zero`, `one` and `inv`, it can be the
 coefficient type of [sparse vectors](@ref Sparse-Vectors), of linear
 [Union-Find](@ref), and of [spinning](@ref Linear-Orbit-Algorithms), without
 any changes there.
+
+This module is loaded on demand, with `using OrbitAl.modn`.
 
 ```jldoctest
 julia> using OrbitAl.modn
