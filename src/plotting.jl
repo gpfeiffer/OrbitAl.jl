@@ -323,7 +323,8 @@ function svg(io::IO, g::D3Graph)
     y0, y1 = n > 0 ? extrema(y) : (0.0, 0.0)
     k = min(1.0, (g.width - 2m) / max(SVG_GAP * (x1 - x0), 1),
             (g.height - top - 2m) / max(SVG_GAP * (y1 - y0), 1))
-    r = min(nodeRadius(n), max(2, round(Int, k * SVG_GAP / 4)))
+    # nodes half as large as on the page, smaller if shrunk
+    r = min(nodeRadius(n) / 2, max(2, round(k * SVG_GAP / 8)))
     k *= SVG_GAP
     W = round(Int, max(k * (x1 - x0) + 2m, wide))
     H = round(Int, k * (y1 - y0) + 2m + top)
@@ -351,7 +352,7 @@ function svg(io::IO, g::D3Graph)
         g.directed && both == 0 || continue
         ux, uy = x[j] - cx, y[j] - cy
         len = max(hypot(ux, uy), 1e-9)
-        ux, uy, a = ux / len, uy / len, max(5, 0.9r)
+        ux, uy, a = ux / len, uy / len, max(4, 1.2r)
         px, py = x[j] - ux * r, y[j] - uy * r
         bx, by = px - ux * a, py - uy * a          # the base of the arrow
         tri = [(px, py), (bx - uy * a / 2, by + ux * a / 2),
@@ -362,8 +363,9 @@ function svg(io::IO, g::D3Graph)
     end
     for v in 1:n
         println(io, "<circle class=\"node\" cx=\"", f(x[v]), "\" cy=\"",
-                f(y[v]), "\" r=\"$r\" fill=\"", nodeColor(g.groups[v]),
-                "\" stroke=\"white\" stroke-width=\"1.5\"/>")
+                f(y[v]), "\" r=\"", f(r), "\" fill=\"",
+                nodeColor(g.groups[v]), "\" stroke=\"white\" ",
+                "stroke-width=\"1\"/>")
     end
     if n <= 100
         for v in 1:n
@@ -373,11 +375,11 @@ function svg(io::IO, g::D3Graph)
         end
     end
     if legend               # the names, left to right, above the drawing
-        lx = n > 0 ? max(4, minimum(x) - r) : 4
+        lx = n > 0 ? max(4, min(minimum(x) - r, W - wide)) : 4
         ly = n > 0 ? max(14, minimum(y) - r - 24) : 14
         for (k, name) in enumerate(g.names)
             println(io, "<circle cx=\"", f(lx + 4), "\" cy=\"", f(ly),
-                    "\" r=\"4\" fill=\"", linkColor(k), "\"/>")
+                    "\" r=\"3\" fill=\"", linkColor(k), "\"/>")
             println(io, "<text x=\"", f(lx + 12), "\" y=\"", f(ly + 4),
                     "\">", xmlEscape(name), "</text>")
             lx += 24 + 7 * length(name)
