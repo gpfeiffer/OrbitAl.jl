@@ -44,6 +44,11 @@ responsive: drag a node to move it, drag the background to pan, scroll to
 zoom; the pointer over a node highlights its neighbours; `fit` shows the
 whole graph and `PNG` saves a picture.  It loads d3 from d3js.org.
 
+Where the page cannot be shown, as in a notebook exported to LaTeX or PDF,
+a graph with at most 1000 nodes is shown as a picture (SVG), with a layout
+computed in Julia: the same layered layout for a Hasse diagram, and a
+force layout otherwise.
+
 # Examples
 ```jldoctest
 julia> using OrbitAl
@@ -186,6 +191,184 @@ function graphJSON(g::D3Graph)
     return sprint(json, data)
 end
 
+##  -- a picture: a layout computed here, drawn as SVG --
+
+##  d3's palettes: schemeCategory10 for the links, schemeTableau10 for the
+##  node groups
+const CATEGORY10 = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
+                    "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"]
+const TABLEAU10 = ["#4e79a7", "#f28e2c", "#e15759", "#76b7b2", "#59a14f",
+                   "#edc949", "#af7aa1", "#ff9da7", "#9c755f", "#bab0ab"]
+linkColor(k) = CATEGORY10[mod1(k, 10)]
+nodeColor(k) = k > 0 ? TABLEAU10[mod1(k, 10)] : "steelblue"
+
+##  the node radius, smaller for larger graphs, as on the page
+nodeRadius(n) = n > 2000 ? 3 : n > 300 ? 5 : 8
+
+##  the largest graph that gets a picture (the force layout is quadratic)
+const SVG_LIMIT = 1000
+
+##  the neighbours of each node
+function neighbours(g::D3Graph)
+    adj = [Int[] for _ in g.labels]
+    for (i, j, _, _) in g.links
+        push!(adj[i], j)
+        push!(adj[j], i)
+    end
+    return adj
+end
+
+##  a Hasse diagram: levels by rank, each ordered by the mean place of the
+##  neighbours of its nodes in a few sweeps up and down, as on the page;
+##  places in units of the gap between nodes and between levels
+function layeredLayout(rank, adj)
+    cx = zeros(length(rank))
+    levels = [findall(==(k), rank) for k in sort(unique(rank))]
+    function place!(level)
+        for (k, x) in enumerate(level)
+            cx[x] = k - (length(level) + 1) / 2
+        end
+    end
+    foreach(place!, levels)
+    mean(xs) = sum(xs) / length(xs)
+    for sweep in 1:12
+        for level in (isodd(sweep) ? levels : reverse(levels))
+            other(x) = filter(y -> rank[y] != rank[x], adj[x])
+            bary = Dict(x => isempty(other(x)) ? cx[x] : mean(cx[other(x)])
+                        for x in level)
+            sort!(level; by = x -> bary[x])
+            place!(level)
+        end
+    end
+    return cx, -Float64.(rank)
+end
+
+##  a force layout (Fruchterman-Reingold), from places on a spiral, so that
+##  the result does not depend on chance; places in units of the length of
+##  a link
+function forceLayout(adj; steps = 300)
+    n = length(adj)
+    x = [sqrt(k + 0.5) * cos(2.39996 * k) for k in 1:n]
+    y = [sqrt(k + 0.5) * sin(2.39996 * k) for k in 1:n]
+    edges = [(i, j) for i in 1:n for j in adj[i] if i < j]
+    dx, dy = zeros(n), zeros(n)
+    for step in 1:steps
+        fill!(dx, 0.0)
+        fill!(dy, 0.0)
+        for i in 1:n, j in i+1:n               # repulsion, 1/d
+            ex, ey = x[i] - x[j], y[i] - y[j]
+            f = 1 / max(ex^2 + ey^2, 1e-4)
+            dx[i] += ex * f
+            dy[i] += ey * f
+            dx[j] -= ex * f
+            dy[j] -= ey * f
+        end
+        for (i, j) in edges                     # attraction, d^2
+            ex, ey = x[i] - x[j], y[i] - y[j]
+            f = hypot(ex, ey)
+            dx[i] -= ex * f
+            dy[i] -= ey * f
+            dx[j] += ex * f
+            dy[j] += ey * f
+        end
+        heat = sqrt(n) * (1 - step / steps) / 4 + 0.01
+        for i in 1:n                            # and a little gravity
+            dx[i] -= 0.05 * x[i]
+            dy[i] -= 0.05 * y[i]
+            d = hypot(dx[i], dy[i])
+            d > 0 || continue
+            s = min(d, heat) / d
+            x[i] += dx[i] * s
+            y[i] += dy[i] * s
+        end
+    end
+    return x, y
+end
+
+xmlEscape(s) = replace(s, '&' => "&amp;", '<' => "&lt;", '>' => "&gt;",
+                       '"' => "&quot;")
+
+##  the picture of g as SVG, its layout fitted into width x height
+function svg(io::IO, g::D3Graph)
+    n, W, H = length(g.labels), g.width, g.height
+    r = nodeRadius(n)
+    adj = neighbours(g)
+    if isempty(g.rank)
+        x, y = forceLayout(adj)
+        x, y = x .* 60, y .* 60
+    else
+        x, y = layeredLayout(g.rank, adj)
+        levels = length(unique(g.rank))
+        x, y = x .* (2r + 30), y .* min(80, (H - 60) / max(1, levels - 1))
+    end
+    legend = g.names != [""]
+    top = legend ? 24 : 0
+    if n > 0
+        x0, x1 = extrema(x)
+        y0, y1 = extrema(y)
+        m = 2r + 20
+        k = min(1.5, (W - 2m) / max(x1 - x0, 1),
+                (H - top - 2m) / max(y1 - y0, 1))
+        x = W / 2 .+ k .* (x .- (x0 + x1) / 2)
+        y = (H + top) / 2 .+ k .* (y .- (y0 + y1) / 2)
+    end
+    f(v) = string(round(v; digits = 1))
+    println(io, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$W\" ",
+            "height=\"$H\" viewBox=\"0 0 $W $H\" ",
+            "font-family=\"sans-serif\" font-size=\"12\">")
+    println(io, "<rect width=\"$W\" height=\"$H\" fill=\"white\"/>")
+    # the links: parallel ones bent apart, arrows at the target
+    pairs = Dict{Tuple{Int, Int}, Vector{Int}}()
+    for (l, (i, j, _, _)) in enumerate(g.links)
+        push!(get!(pairs, minmax(i, j), Int[]), l)
+    end
+    for ls in values(pairs), (p, l) in enumerate(ls)
+        i, j, k, both = g.links[l]
+        bend = (p - 1 - (length(ls) - 1) / 2) * 0.3 * (i < j ? 1 : -1)
+        ex, ey = x[j] - x[i], y[j] - y[i]
+        cx, cy = (x[i] + x[j]) / 2 - ey * bend, (y[i] + y[j]) / 2 + ex * bend
+        c = legend ? linkColor(k) : "#999"
+        println(io, "<path d=\"M", f(x[i]), " ", f(y[i]), " Q", f(cx), " ",
+                f(cy), " ", f(x[j]), " ", f(y[j]), "\" fill=\"none\" ",
+                "stroke=\"$c\" stroke-width=\"1\"/>")
+        g.directed && both == 0 || continue
+        ux, uy = x[j] - cx, y[j] - cy
+        len = max(hypot(ux, uy), 1e-9)
+        ux, uy, a = ux / len, uy / len, max(5, 0.9r)
+        px, py = x[j] - ux * r, y[j] - uy * r
+        bx, by = px - ux * a, py - uy * a          # the base of the arrow
+        tri = [(px, py), (bx - uy * a / 2, by + ux * a / 2),
+               (bx + uy * a / 2, by - ux * a / 2)]
+        println(io, "<polygon points=\"",
+                join((f(u) * "," * f(v) for (u, v) in tri), " "),
+                "\" fill=\"$c\"/>")
+    end
+    for v in 1:n
+        println(io, "<circle class=\"node\" cx=\"", f(x[v]), "\" cy=\"",
+                f(y[v]), "\" r=\"$r\" fill=\"", nodeColor(g.groups[v]),
+                "\" stroke=\"white\" stroke-width=\"1.5\"/>")
+    end
+    if n <= 60 || r == 8
+        for v in 1:n
+            println(io, "<text x=\"", f(x[v] + r + 2), "\" y=\"",
+                    f(y[v] - r), "\" fill=\"#222\">",
+                    xmlEscape(g.labels[v]), "</text>")
+        end
+    end
+    if legend               # the names, left to right, above the drawing
+        lx = n > 0 ? max(4, minimum(x) - r) : 4
+        ly = n > 0 ? max(14, minimum(y) - r - 24) : 14
+        for (k, name) in enumerate(g.names)
+            println(io, "<circle cx=\"", f(lx + 4), "\" cy=\"", f(ly),
+                    "\" r=\"4\" fill=\"", linkColor(k), "\"/>")
+            println(io, "<text x=\"", f(lx + 12), "\" y=\"", f(ly + 4),
+                    "\">", xmlEscape(name), "</text>")
+            lx += 24 + 7 * length(name)
+        end
+    end
+    println(io, "</svg>")
+end
+
 ##  -- the page --
 
 const PAGE_HEAD = raw"""
@@ -214,8 +397,8 @@ const graph = """
 const PAGE_TAIL = raw""";
 const W = graph.width, H = graph.height;
 const nodes = graph.nodes, links = graph.links, n = nodes.length;
-const color = d3.scaleOrdinal(d3.schemeCategory10);
-const fill = d3.scaleOrdinal(d3.schemeTableau10);
+const color = k => d3.schemeCategory10[(k - 1) % 10];
+const fill = k => d3.schemeTableau10[(k - 1) % 10];
 const legend = graph.names.length > 1 || graph.names[0] !== "";
 const r = n > 2000 ? 3 : n > 300 ? 5 : 8;
 const shown = graph.names.map(() => true);
@@ -467,13 +650,24 @@ function Base.show(io::IO, ::MIME"text/html", g::D3Graph)
           "</iframe>")
 end
 
+##  a picture, for what cannot show the page, such as a notebook exported
+##  to LaTeX or PDF; up to SVG_LIMIT nodes
+Base.show(io::IO, ::MIME"image/svg+xml", g::D3Graph) = svg(io, g)
+Base.showable(::MIME"image/svg+xml", g::D3Graph) =
+    length(g.labels) <= SVG_LIMIT
+
 """
     write_d3(g::D3Graph, filename = "graph.html")
 
-Write the page that draws `g` to `filename`, to be opened in a browser.
+Write the page that draws `g` to `filename`, to be opened in a browser; or,
+for a `filename` ending in `.svg`, a picture of `g`, with a layout computed
+in Julia (as the picture shown where the page cannot be, such as in a
+notebook exported to PDF).
 """
-write_d3(g::D3Graph, filename::String = "graph.html") =
-    write(filename, page(g))
+function write_d3(g::D3Graph, filename::String = "graph.html")
+    endswith(filename, ".svg") || return write(filename, page(g))
+    return write(filename, sprint(svg, g))
+end
 
 """
     write_d3_edges(edges, filename = "graph.html")

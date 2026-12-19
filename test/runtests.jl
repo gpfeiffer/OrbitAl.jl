@@ -352,7 +352,19 @@ end
     html = sprint(show, MIME"text/html"(), D3Graph([(1, 2)]))
     @test startswith(html, "<iframe srcdoc=\"") && occursin("&quot;", html)
     @test sprint(show, D3Graph([(1, 2)])) == "D3Graph with 2 nodes and 1 links"
+    # the picture: one circle per node, arrows only one way, levels by rank
+    g = D3Graph([(1, 2, 1), (2, 1, 1), (2, 3, 2)]; names = ["s", "t"])
+    pic = sprint(show, MIME"image/svg+xml"(), g)
+    @test startswith(pic, "<svg") && count("class=\"node\"", pic) == 3 &&
+          count("<polygon", pic) == 1 && occursin(">s</text>", pic)
+    x, y = P.layeredLayout([0, 1, 1, 2], [[2, 3], [1, 4], [1, 4], [2, 3]])
+    @test y == [0, -1, -1, -2] && x[2] + x[3] == 0 && x[1] == x[4] == 0
+    @test showable(MIME"image/svg+xml"(), g) &&
+          !showable(MIME"image/svg+xml"(), D3Graph([(k, k + 1) for k in 1:1000]))
+    @test occursin("&lt;", sprint(P.svg, D3Graph([(1, 2)]; labels = ["<", ">"])))
     mktempdir() do dir
+        write_d3(g, joinpath(dir, "g.svg"))
+        @test startswith(read(joinpath(dir, "g.svg"), String), "<svg")
         f = joinpath(dir, "g.html")
         write_d3_edges([(1, 2), (2, 3)], f)
         @test occursin("d3.v7.min.js", read(f, String))
