@@ -23,8 +23,9 @@ No other package is needed.
 Where the page cannot be shown, as in a notebook exported to LaTeX or PDF,
 a graph with at most 1000 nodes is shown as a picture instead: an SVG,
 with a layout computed in Julia (the same layered layout for a Hasse
-diagram, a force layout otherwise).  `write_d3(g, "g.svg")` writes that
-picture to a file.
+diagram, a force layout otherwise).  All pictures share one scale, so
+that a small graph gives a small picture.  `write_d3(g, "g.svg")` writes
+that picture to a file.
 
 ## Orbit graphs
 

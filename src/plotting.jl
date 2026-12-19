@@ -29,9 +29,11 @@ end, or the length of `labels`), and the distinct ends otherwise, in the
 order of their first appearance.  For each node, `labels` gives the text
 next to it (default: the node itself), `tips` the text shown when the
 pointer is over it (default: the label), `groups` a class that sets its
-colour, and `rank` the level of a Hasse diagram: with `rank`, the nodes sit
-on horizontal lines by rank, lowest at the bottom.  Each of these is a
-vector with one entry per node or a function of the node.
+colour (an integer, `0` for the default colour, or any other value, the
+values numbered in the order of their first appearance), and `rank` the
+level of a Hasse diagram: with `rank`, the nodes sit on horizontal lines
+by rank, lowest at the bottom.  Each of these is a vector with one entry
+per node or a function of the node.
 
 The `label`s of the edges (generators, say) colour the links; `names` names
 them in the legend, whose checkboxes show and hide the links of each label.
@@ -47,7 +49,9 @@ whole graph and `PNG` saves a picture.  It loads d3 from d3js.org.
 Where the page cannot be shown, as in a notebook exported to LaTeX or PDF,
 a graph with at most 1000 nodes is shown as a picture (SVG), with a layout
 computed in Julia: the same layered layout for a Hasse diagram, and a
-force layout otherwise.
+force layout otherwise.  All pictures share one scale, so a small graph
+gives a small picture; only a graph too large for `width` x `height` is
+shrunk to fit, with smaller nodes.
 
 # Examples
 ```jldoctest
@@ -101,8 +105,15 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
     end
     labs = string.(isnothing(labels) ? nodes : perNode(labels, "labels"))
     tps = isnothing(tips) ? labs : string.(perNode(tips, "tips"))
-    grp = isnothing(groups) ? zeros(Int, n) :
-        classIndices(perNode(groups, "groups"))
+    # the groups: integers as they are (0: no group), others numbered
+    grp = isnothing(groups) ? Any[] : perNode(groups, "groups")
+    if all(x -> x isa Integer && !(x isa Bool), grp)
+        errGrp() = ArgumentError("integer groups must not be negative")
+        all(>=(0), grp) || throw(errGrp())
+        grp = isempty(grp) ? zeros(Int, n) : Int.(grp)
+    else
+        grp = classIndices(grp)
+    end
     rnk = isnothing(rank) ? Int[] : Int.(perNode(rank, "rank"))
     # the edge labels, as 1, 2, ...: integers as they are, others numbered
     ks = [length(e) > 2 ? e[3] : 1 for e in edges]
@@ -288,30 +299,36 @@ end
 xmlEscape(s) = replace(s, '&' => "&amp;", '<' => "&lt;", '>' => "&gt;",
                        '"' => "&quot;")
 
-##  the picture of g as SVG, its layout fitted into width x height
+##  the gap between nodes on a level (levels 3/4 of it apart), and the
+##  length of a link, in the picture
+const SVG_GAP = 40
+
+##  the picture of g as SVG: the layout at a fixed scale, shrunk only to fit
+##  into width x height, with smaller nodes then; the picture as large as
+##  the drawing
 function svg(io::IO, g::D3Graph)
-    n, W, H = length(g.labels), g.width, g.height
-    r = nodeRadius(n)
+    n = length(g.labels)
     adj = neighbours(g)
     if isempty(g.rank)
         x, y = forceLayout(adj)
-        x, y = x .* 60, y .* 60
     else
         x, y = layeredLayout(g.rank, adj)
-        levels = length(unique(g.rank))
-        x, y = x .* (2r + 30), y .* min(80, (H - 60) / max(1, levels - 1))
+        y .*= 0.75                              # levels a little closer
     end
     legend = g.names != [""]
     top = legend ? 24 : 0
-    if n > 0
-        x0, x1 = extrema(x)
-        y0, y1 = extrema(y)
-        m = 2r + 20
-        k = min(1.5, (W - 2m) / max(x1 - x0, 1),
-                (H - top - 2m) / max(y1 - y0, 1))
-        x = W / 2 .+ k .* (x .- (x0 + x1) / 2)
-        y = (H + top) / 2 .+ k .* (y .- (y0 + y1) / 2)
-    end
+    wide = legend ? 8 + sum(24 + 7 * length(name) for name in g.names) : 0
+    m = nodeRadius(n) + 30                      # room for the labels
+    x0, x1 = n > 0 ? extrema(x) : (0.0, 0.0)
+    y0, y1 = n > 0 ? extrema(y) : (0.0, 0.0)
+    k = min(1.0, (g.width - 2m) / max(SVG_GAP * (x1 - x0), 1),
+            (g.height - top - 2m) / max(SVG_GAP * (y1 - y0), 1))
+    r = min(nodeRadius(n), max(2, round(Int, k * SVG_GAP / 4)))
+    k *= SVG_GAP
+    W = round(Int, max(k * (x1 - x0) + 2m, wide))
+    H = round(Int, k * (y1 - y0) + 2m + top)
+    x = W / 2 .+ k .* (x .- (x0 + x1) / 2)
+    y = (H + top) / 2 .+ k .* (y .- (y0 + y1) / 2)
     f(v) = string(round(v; digits = 1))
     println(io, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$W\" ",
             "height=\"$H\" viewBox=\"0 0 $W $H\" ",
@@ -348,7 +365,7 @@ function svg(io::IO, g::D3Graph)
                 f(y[v]), "\" r=\"$r\" fill=\"", nodeColor(g.groups[v]),
                 "\" stroke=\"white\" stroke-width=\"1.5\"/>")
     end
-    if n <= 60 || r == 8
+    if n <= 100
         for v in 1:n
             println(io, "<text x=\"", f(x[v] + r + 2), "\" y=\"",
                     f(y[v] - r), "\" fill=\"#222\">",

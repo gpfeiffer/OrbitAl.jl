@@ -333,6 +333,10 @@ end
     g = D3Graph([("b", "a"), ("a", "c")]; tips = uppercase, groups = x -> x == "a")
     @test g.labels == ["b", "a", "c"] && g.tips == ["B", "A", "C"] &&
           g.groups == [1, 2, 1] && g.links == [(1, 2, 1, 0), (2, 3, 1, 0)]
+    # integer groups are the colours, 0 the default; Bools are classes
+    @test D3Graph([(1, 2), (2, 3)]; groups = [0, 2, 0]).groups == [0, 2, 0]
+    @test D3Graph([(1, 2)]; groups = [false, true]).groups == [1, 2]
+    @test_throws ArgumentError D3Graph([(1, 2)]; groups = [0, -1])
     # non-integer edge labels are numbered, and name themselves
     @test D3Graph([(1, 2, :x), (2, 3, :y)]).names == ["x", "y"]
     # a Hasse diagram: levels by rank, undirected unless asked
