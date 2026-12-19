@@ -26,9 +26,12 @@
 ##    powers (`(AB)3`), `^` (conjugate) and `[w1,w2]` (commutator).
 ##    Weights `<w>` are read and ignored.
 ##  - Submodule generators of a cyclic module fix x_1, in the form of the
-##    relations, or annihilate it, in the form `{1}(a), [1,a], [*,a]`.  A
-##    module with several generators, `{s}` with s > 1, is an error, as
-##    `vector_enum` enumerates cyclic modules only.
+##    relations.  Otherwise `{s}` gives the number s of module generators
+##    x_1, ..., x_s, and the submodule generators annihilate: packed,
+##    `(a_1, ..., a_s)` for the sum of the x_j a_j; sparse, `[j, a, k, b]`
+##    for x_j a + x_k b; universal, `[i-j, a]` (and `[*, a]`, all of
+##    them) for each of x_i a, ..., x_j a; or an equation `l = r` of
+##    packed or sparse ones.
 ##
 ##  Every element is read, by recursive descent, as a `Dict` from positive
 ##  words to coefficients, in `Zn{p}` for a prime characteristic p and in
@@ -43,9 +46,9 @@
 ##  where `Rational{Int}` stops with an `OverflowError`), or `include`
 ##  this file for `readPres`, `parsePres` and `enumeratePres`.
 ##
-##  The examples of VE (s3, s3a, mond8, poly with -A, the cyclic parts of
-##  fromgap) give the dimensions that `me` gives, and so does
-##  data/2s7.pres: 98 over GF(3).
+##  The examples of VE (s3, s3a, s3b, mond8, poly with -A, fromgap) give
+##  the dimensions that `me` gives, and so does data/2s7.pres: 98 over
+##  GF(3).
 ##
 module VEPres
 
@@ -56,22 +59,25 @@ export ModulePresentation, parsePres, readPres, enumeratePres
 
 const Term{C} = Tuple{C, Vector{Int}}
 
-##  a cyclic module for an algebra: the characteristic p, the generator
-##  names (the generator k is names[k]), the relators of the algebra and
-##  the modrels, relators at the module generator x_1 only, each a list of
-##  pairs (coefficient, word) that acts as 0, with coefficients of type C,
-##  and invr, the inverse of each generator (0 if not invertible)
+##  a module for an algebra: the characteristic p, the generator names
+##  (the generator k is names[k]), the relators of the algebra, each a
+##  list of pairs (coefficient, word) that acts as 0, with coefficients of
+##  type C, the number ngens of module generators x_1, ..., x_ngens, the
+##  modrels, sums of terms (j, coefficient, word) for x_j.word, and invr,
+##  the inverse of each generator (0 if not invertible)
 struct ModulePresentation{C}
     p::Int
     names::Vector{String}
     relators::Vector{Vector{Term{C}}}
-    modrels::Vector{Vector{Term{C}}}
+    ngens::Int
+    modrels::Vector{Vector{Tuple{Int, C, Vector{Int}}}}
     invr::Vector{Int}
 end
 
 function Base.show(io::IO, P::ModulePresentation)
     print(io, "ModulePresentation(p = $(P.p), ", join(P.names, ","),
-          "; $(length(P.relators)) relators, ",
+          "; $(length(P.relators)) relators, ", P.ngens == 1 ? "" :
+          "$(P.ngens) module generators, ",
           "$(length(P.modrels)) module relators)")
 end
 
@@ -289,35 +295,81 @@ function parseRelations(P::Parser{C}) where C
     return [group; parseList(P)]
 end
 
-##  the submodule generators of a cyclic module, as relators at x_1: in the
-##  simple form they fix x_1 (x - 1), in the form {1} they annihilate it
+##  the number of module generators, and the submodule generators as
+##  vectors of elements, one per module generator: in the simple form they
+##  fix x_1 (x - 1), in the form {s} they annihilate
 function parseSubmodule(P::Parser{C}) where C
-    skip!(P, '{') || return parseRelations(P)
-    s = next!(P)
+    skip!(P, '{') || return 1, [[x] for x in parseRelations(P)]
+    t = next!(P)
     expect!(P, '}')
-    err() = ArgumentError("only cyclic modules: {1}, not {$(s[2])}")
-    s == (:num, 1) || throw(err())
-    return parseList(P; item = parseEntry, minus1 = false)
+    err() = ArgumentError("a number of module generators, not $t")
+    t[1] == :num && t[2] >= 1 || throw(err())
+    n = t[2]
+    out = Vector{Elt{C}}[]
+    while !atEnd(P)
+        skip!(P, ',', ';') && continue
+        xs = parseEntry(P, n)
+        if skip!(P, '=')
+            ys = parseEntry(P, n)
+            errEq() = ArgumentError("an equation of universal generators")
+            length(xs) == length(ys) == 1 || throw(errEq())
+            xs = [add.(only(xs), only(ys), -one(C))]
+        end
+        skipWeight!(P)
+        append!(out, filter(x -> !all(isempty, x), xs))
+    end
+    return n, out
 end
 
-##  an entry of the form {1}: (x), [1, x], [1-1, x] or [*, x]
-function parseEntry(P::Parser)
+##  a module generator number in 1:n
+function moduleGenerator!(P::Parser, n)
+    t = next!(P)
+    err() = ArgumentError("a module generator in 1:$n, not $t")
+    t[1] == :num && 1 <= t[2] <= n || throw(err())
+    return t[2]
+end
+
+##  an entry of the form {n}, a list of vectors: one for (x_1, ..., x_n)
+##  and [j, x, k, y, ...], n for [*, x], and j-i+1 for [i-j, x]
+function parseEntry(P::Parser{C}, n) where C
+    function vector(pairs)
+        v = [Elt{C}() for _ in 1:n]
+        for (j, x) in pairs
+            v[j] = add(v[j], x)
+        end
+        return v
+    end
     if skip!(P, '(')
-        x = parseSum(P)
+        xs = [parseSum(P)]
+        while skip!(P, ',')
+            push!(xs, parseSum(P))
+        end
         expect!(P, ')')
-        return x
+        errLen() = ArgumentError("$(length(xs)) entries for $n generators")
+        length(xs) == n || throw(errLen())
+        return [xs]
     end
     expect!(P, '[')
-    skip!(P, '*') || begin
-        a = next!(P)
-        b = skip!(P, '-') ? next!(P) : a
-        err() = ArgumentError("module generators $a to $b")
-        a == b == (:num, 1) || throw(err())
+    if skip!(P, '*')
+        range = 1:n
+    else
+        a = moduleGenerator!(P, n)
+        range = skip!(P, '-') ? (a:moduleGenerator!(P, n)) : nothing
     end
     expect!(P, ',')
     x = parseSum(P)
+    if !isnothing(range)                   # universal
+        expect!(P, ']')
+        return [vector([(j, x)]) for j in range]
+    end
+    pairs = [(a, x)]
+    while skip!(P, ',')
+        j = moduleGenerator!(P, n)
+        expect!(P, ',')
+        push!(pairs, (j, parseSum(P)))
+    end
     expect!(P, ']')
-    return x
+    return [vector(pairs)]
 end
 
 ##  the terms of x, sorted, for vector_enum
@@ -364,9 +416,11 @@ function parsePres(text::AbstractString; commute = false, big = false)
         end
     end
     parser(s) = Parser{C}(tokens(s, names), 1, inv)
-    sub = parseSubmodule(parser(parts[5]))
+    m, sub = parseSubmodule(parser(parts[5]))
     append!(rels, terms.(parseRelations(parser(parts[6]))))
-    return ModulePresentation{C}(p, names, unique!(rels), terms.(sub), inv)
+    mrels = [[(j, c, w) for j in 1:m for (c, w) in terms(x[j])]
+             for x in sub]
+    return ModulePresentation{C}(p, names, unique!(rels), m, mrels, inv)
 end
 
 ##  the ModulePresentation in the file filename (with .pres added to a
@@ -381,7 +435,7 @@ end
 enumeratePres(P::ModulePresentation{C}; defs = Vector{Int}[]) where C =
     vector_enum((gens = collect(eachindex(P.names)),), one(C), Int[], C[];
                 defs, relators = P.relators, modrels = P.modrels,
-                invr = P.invr)
+                invr = P.invr, ngens = P.ngens)
 
 end # module VEPres
 

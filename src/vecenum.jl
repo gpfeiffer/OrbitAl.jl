@@ -25,30 +25,34 @@ cosets `1, 2, 3, ...` are basis vectors ``e_1, e_2, e_3, \\dots``;
 yet known.  `parent` holds the linear relations between the cosets (see
 [`OrbitAl.unionfind`](@ref Union-Find)), `dead` the rows `(i, s, w)` of
 eliminated cosets, `pending` the relations that have no unit coefficient
-(yet), and `words[x]` is the word that defined coset `x`.  The `relators` act
-as 0 on every coset, the `modrels` only on the first, ``x_1`` (on its image
-under `parent`, should it be eliminated).  The `queue` holds the tasks still
-to be done: a relator at a coset, a module relator, or a dead row; `watch`
-maps an unknown entry `(x, s)` to the tasks that wait for it, and
-`waiting` a waiting task to the number of its entries still to be found.
+(yet), and `words[x]` is the word that defined coset `x` from the module
+generator `start[x]`, one of the first cosets ``x_1, \\dots, x_m``.  The
+`relators` act as 0 on every coset, the `modrels` only on the module
+generators: each is a list of terms `(j, c, word)`, for ``c\\, x_j.w``
+(on the image of ``x_j`` under `parent`, should it be eliminated).  The
+`queue` holds the tasks still to be done: a relator at a coset, a module
+relator, or a dead row; `watch` maps an unknown entry `(x, s)` to the
+tasks that wait for it, and `waiting` a waiting task to the number of its
+entries still to be found.
 """
 mutable struct VectorTable{C}
     one::C                                     # the coefficient 1
     next::Vector{Vector{Row{C}}}               # next[x][s]: x.s, or nothing
     words::Vector{Vector{Int}}                 # the defining words
+    start::Vector{Int}                         # ... from x_start[x]
     parent::Dict{Int, SparseVec{C}}            # linear Union-Find
     dead::Vector{Tuple{Int, Int, SparseVec{C}}}    # rows of dead cosets
     pending::Vector{SparseVec{C}}              # relations without a unit
     relators::Vector{Vector{Tuple{C, Vector{Int}}}}
     ngens::Int
-    modrels::Vector{Vector{Tuple{C, Vector{Int}}}}  # relators at x_1 only
+    modrels::Vector{Vector{Tuple{Int, C, Vector{Int}}}}  # at x_j only
     queue::Vector{NTuple{3, Int}}              # tasks still to be done
     watch::Dict{Tuple{Int, Int}, Vector{NTuple{3, Int}}}  # waiting tasks
     waiting::Dict{NTuple{3, Int}, Int}         # task => wakes still needed
 end
 
 VectorTable(c::C, relators, ngens, modrels = []) where C =
-    VectorTable{C}(c, [], [], Dict(), [], [], relators, ngens, modrels,
+    VectorTable{C}(c, [], [], [], Dict(), [], [], relators, ngens, modrels,
                    [], Dict(), Dict())
 
 basis(T::VectorTable, i) = SparseVec([i], [T.one])
@@ -70,13 +74,14 @@ active_cosets(T::VectorTable) =
     filter(x -> is_active(T, x), eachindex(T.next))
 
 ##  the tasks: (RELATOR, x, r) relator r at coset x, (MODREL, 0, r) module
-##  relator r at x_1, (DEAD, k, 0) the dead row T.dead[k]
+##  relator r at the module generators, (DEAD, k, 0) the dead row T.dead[k]
 const RELATOR, MODREL, DEAD = 1, 2, 3
 
-##  a new coset, with all relators to be applied at it
-function newcoset!(T::VectorTable, word)
+##  a new coset x_j.word, with all relators to be applied at it
+function newcoset!(T::VectorTable, word, j = 1)
     push!(T.next, fill(nothing, T.ngens))
     push!(T.words, word)
+    push!(T.start, j)
     x = length(T.next)
     append!(T.queue, (RELATOR, x, r) for r in eachindex(T.relators))
     return x
@@ -236,7 +241,7 @@ end
 
 ##  define a new coset y = x.s
 function sprout!(T::VectorTable, x, s)
-    y = newcoset!(T, [T.words[x]; s])
+    y = newcoset!(T, [T.words[x]; s], T.start[x])
     setImage!(T, x, s, basis(T, y))
     return y
 end
@@ -289,12 +294,13 @@ function settle!(T::VectorTable, terms, constant)
     return collect(keys(unknown))
 end
 
-##  the relator rel at the vector v: nothing, or the unknown entries to
-##  wait for (only the first, while a prefix is unknown)
-function applyRelator!(T::VectorTable, v::SparseVec, rel)
+##  the relation sum c v.word = 0, for the terms (v, c, word): nothing, or
+##  the unknown entries to wait for (only the first, while a prefix is
+##  unknown)
+function applyTerms!(T::VectorTable, rel)
     terms = Tuple{SparseVec{typeof(T.one)}, Int}[]
-    constant = zero(v)
-    for (c, word) in rel
+    constant = zero(basis(T, 1))
+    for (v, c, word) in rel
         if isempty(word)
             constant += c * v
         else
@@ -306,13 +312,18 @@ function applyRelator!(T::VectorTable, v::SparseVec, rel)
     return settle!(T, terms, constant)
 end
 
+##  the relator rel at the vector v
+applyRelator!(T::VectorTable, v::SparseVec, rel) =
+    applyTerms!(T, ((v, c, word) for (c, word) in rel))
+
 ##  do a task: nothing, or the unknown entries to wait for
 function run!(T::VectorTable, (kind, x, r))
     if kind == RELATOR
         is_active(T, x) || return nothing  # a combination of active ones
         return applyRelator!(T, basis(T, x), T.relators[r])
-    elseif kind == MODREL                  # at x_1, or what it has become
-        return applyRelator!(T, find!(T, basis(T, 1)), T.modrels[r])
+    elseif kind == MODREL                  # at x_j, or what it has become
+        return applyTerms!(T, ((find!(T, basis(T, j)), c, word)
+                               for (j, c, word) in T.modrels[r]))
     else                                   # the dead row e_i.s = w
         (i, s, w) = T.dead[x]
         return settle!(T, [(basis(T, i), s)], -w)
@@ -380,7 +391,8 @@ end
 
 """
     vector_enum(genrel, q, J, Jcoef;
-                defs = [], relators = nothing, modrels = [], invr = nothing)
+                defs = [], relators = nothing, modrels = [], invr = nothing,
+                ngens = 1)
 
 Enumerate a basis of the module ``H \\otimes_{H_J} M`` of the Hecke algebra
 ``H`` with parameter `q` of the presentation `genrel` (with fields `gens` and
@@ -415,6 +427,13 @@ relator ``m = \\sum c\\, T_w`` acts as 0 on ``x_1`` only, so the module is
 the quotient by the right ideal they generate together with the
 ``T_t - h_t``, ``t \\in J``.  (`x_1.t = h_t x_1` is the relator
 `[(1, [t]), (-h_t, [])]`.)
+
+A module with `ngens` generators ``x_1, \\dots, x_m``, ``m > 1``, is the
+quotient of the free module of rank ``m`` by the submodule that the
+`modrels` generate, with terms `(j, c, word)` standing for
+``c\\, x_j.w`` (and `(c, word)` for ``c\\, x_1.w``), as the submodule
+generators of Linton's VE.  The module generators are the first ``m``
+cosets; `J` has to be empty, and the words `defs` start at ``x_1``.
 
 If the generators act invertibly, `invr` names the inverse `invr[s]` of
 each generator `s` (or 0, if it has none), as in the presentations of the
@@ -482,11 +501,41 @@ julia> matrices(V)
  [0;;]
  [0;;]
 ```
+
+Two copies of the permutation module of ``S_3 = \\langle a, b \\rangle`` on
+three points (generators `1 = a`, `2 = b`, `3 =` ``b^{-1}``), the cosets of
+``\\langle a \\rangle``, with their fixed vectors identified, of dimension
+``3 + 3 - 1 = 5``:
+
+```jldoctest
+julia> using OrbitAl.vecenum
+
+julia> rels = [[(1//1, [2, 2, 2]), (-1//1, Int[])],
+               [(1//1, [1, 2, 1, 2]), (-1//1, Int[])]];
+
+julia> fix(j) = [(j, 1//1, [1]), (j, -1//1, Int[])];
+
+julia> sum3(j, c) = [(j, c, w) for w in [Int[], [2], [2, 2]]];
+
+julia> mods = [fix(1), fix(2), [sum3(1, 1//1); sum3(2, -1//1)]];
+
+julia> V = vector_enum((gens = [1, 2, 3],), 1//1, Int[], Rational{Int}[];
+                       relators = rels, modrels = mods, invr = [1, 3, 2],
+                       ngens = 2);
+
+julia> print(V.start, " ", V.words)
+[1, 2, 1, 1, 2] [Int64[], Int64[], [2], [3], [2]]
+```
 """
 function vector_enum(genrel, q, J, Jcoef;
                      defs = Vector{Int}[], relators = nothing, modrels = [],
-                     invr = nothing)
+                     invr = nothing, ngens = 1)
     n = length(genrel.gens)
+    m = ngens
+    errGens() = ArgumentError("ngens must be positive, not $m")
+    m >= 1 || throw(errGens())
+    errJ() = ArgumentError("J and Jcoef need a cyclic module, ngens = 1")
+    m == 1 || isempty(J) || throw(errJ())
     errInvr() = ArgumentError("invr must pair the generators 1:$n, or 0")
     isnothing(invr) || isInvolution(invr, n) || throw(errInvr())
     errQ() = ArgumentError("invr with a Hecke algebra needs q = 1")
@@ -502,15 +551,25 @@ function vector_enum(genrel, q, J, Jcoef;
     rels = isnothing(relators) ? heckeRelators((gens = genrel.gens,
         rels = [(word(l), word(r)) for (l, r) in genrel.rels]), q, c) :
         map(conv, relators)
-    mrels = map(conv, modrels)
+    # a module relator term c x_j.w, as (j, c, w): (c, w) is c x_1.w
+    mterm(t) = length(t) == 2 ? (1, t[1] * c, word(t[2])) :
+        (Int(t[1]), t[2] * c, word(t[3]))
+    mrels = [map(mterm, rel) for rel in modrels]
+    errMod() = ArgumentError("module generators 1:$m in modrels")
+    all(1 <= j <= m for rel in mrels for (j, _, _) in rel) ||
+        throw(errMod())
     defs = map(word, defs)
     errWords() = ArgumentError("words in the generators 1:$n (-t: invr[t])")
-    all(1 <= s <= n for rel in [rels; mrels] for (_, w) in rel for s in w) &&
+    all(1 <= s <= n for rel in rels for (_, w) in rel for s in w) &&
+        all(1 <= s <= n for rel in mrels for (_, _, w) in rel for s in w) &&
         all(w -> !isempty(w) && all(s -> 1 <= s <= n, w), defs) &&
         all(t -> 1 <= t <= n, J) || throw(errWords())
     isnothing(invr) || (rels = variantsRelators(rels, invr, c))
     T = VectorTable(c, rels, n, mrels)
-    x = newcoset!(T, Int[])
+    for j in 1:m                       # the module generators x_1, ..., x_m
+        newcoset!(T, Int[], j)
+    end
+    x = 1
     for (t, h) in zip(J, Jcoef)
         T.next[x][t] = h * basis(T, x)
     end
@@ -568,7 +627,7 @@ function Base.show(io::IO, ::MIME"text/plain", T::VectorTable)
     end
     for x in acti[1:min(end, 8)]
         println(io, "x", num[x], isempty(T.words[x]) ? "" :
-                " = x1." * join(T.words[x], "."))
+                " = x$(T.start[x])." * join(T.words[x], "."))
         for s in 1:T.ngens
             println(io, "    .", s, " = ", vstr(T.next[x][s]))
         end

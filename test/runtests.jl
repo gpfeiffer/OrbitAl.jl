@@ -861,7 +861,7 @@ using OrbitAl.vecenum
 
     # module relators, at x_1 only
     x1(V) = find(V.parent, e(V, 1))
-    holds1(V) = all(iszero(sum(c * knownact(V, x1(V), word) for (c, word) in rel)) for rel in V.modrels)
+    holds1(V) = all(iszero(sum(c * knownact(V, x1(V), word) for (_, c, word) in rel)) for rel in V.modrels)
     # TL_3, x_1 e_1 = 0 and x_1 e_2 e_1 = x_1 e_2: then x_1 e_2 = (x_1 e_2) e_1 = 0 unless delta = 1
     m = [[(1//1, [2, 1]), (-1//1, [2])]]
     V = vector_enum((gens = [1, 2],), 2//1, [1], [0//1]; relators = tl(3, 2//1), modrels = m)
@@ -912,6 +912,29 @@ using OrbitAl.vecenum
     V = vector_enum(presentations.A3, 1//1, Int[], Rational{Int}[]; invr = [1, 2, 3],
                     defs = [[-2]])
     @test V.words[2] == [2] && length(active_cosets(V)) == 24
+    # several module generators (ngens): S3 = <a, b>, b^-1 = 3
+    s3 = [[(1//1, [2, 2, 2]), (-1//1, Int[])],
+          [(1//1, [1, 2, 1, 2]), (-1//1, Int[])]]
+    s3enum(mods, m) = vector_enum((gens = [1, 2, 3],), 1//1, Int[],
+        Rational{Int}[]; relators = s3, modrels = mods, invr = [1, 3, 2],
+        ngens = m)
+    # the free module of rank 2, and two permutation modules on 3 points
+    # with their fixed vectors identified (VE's s3b)
+    @test length(active_cosets(s3enum([], 2))) == 12
+    fix(j) = [(j, 1//1, [1]), (j, -1//1, Int[])]
+    sum3(j, c) = [(j, c, w) for w in [Int[], [2], [2, 2]]]
+    V = s3enum([fix(1), fix(2), [sum3(1, 1//1); sum3(2, -1//1)]], 2)
+    a, b, _ = matrices(V)
+    @test length(active_cosets(V)) == 5 == length(V.next) &&
+          a^2 == b^3 == (a * b)^2 == one(a)
+    # pairs (c, w) are terms at x_1; x_3 = x_1 + x_2 adds nothing
+    V = s3enum([fix(1), fix(2), fix(3),
+                [(1//1, Int[]), (2, 1//1, Int[]), (3, -1//1, Int[])]], 3)
+    @test length(active_cosets(V)) == 6
+    @test_throws ArgumentError s3enum([], 0)
+    @test_throws ArgumentError s3enum([[(3, 1//1, Int[])]], 2)
+    @test_throws ArgumentError vector_enum(presentations.A3, q, [1], [q];
+                                           ngens = 2)
     # a relator a l - a r gives no variants unless a is a unit
     @test OrbitAl.vecenum.variantsRelators([[(0//1, [1]), (0//1, [2])]], [1, 2], 1//1) ==
           [[(0//1, [1]), (0//1, [2])], [(1//1, [1, 1]), (-1//1, Int[])],
