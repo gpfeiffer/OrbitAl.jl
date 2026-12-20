@@ -937,7 +937,7 @@ under conjugation. Fields:
 - `elts`: a sorted list of orbit elements
 
 Supports `in`, `==` (by minimum element), `isless` (by minimum element),
-and `size`.
+and `size`.  An orbit is shown as its minimum element followed by `^G`.
 
 # Examples
 ```jldoctest
@@ -954,6 +954,9 @@ julia> length(cc)
 
 julia> print(cc[1].elts)
 Perm[Perm([1, 2, 3])]
+
+julia> cc[2]
+Perm([1, 3, 2])^G
 ```
 """
 struct Orbit
@@ -967,5 +970,8 @@ in(x, o::Orbit) = x in o.elts
 ==(o::Orbit, other::Orbit) = o.elts[1] == other.elts[1]
 hash(o::Orbit, h::UInt) = hash(o.elts[1], h)
 isless(o::Orbit, other::Orbit) = o.elts[1] < other.elts[1]
+
+## shown as the minimum element ^G, the notation x^G for an orbit
+show(io::IO, o::Orbit) = (show(io, o.elts[1]); print(io, "^G"))
 
 end # module
