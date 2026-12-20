@@ -17,6 +17,8 @@ This module is loaded on demand, with `using OrbitAl.simsgroup`.
 ```@docs
 OrbitAl.simsgroup.Link
 OrbitAl.simsgroup.sift
+OrbitAl.simsgroup.liftBase
+OrbitAl.simsgroup.lexMin
 OrbitAl.simsgroup.add!
 OrbitAl.simsgroup.schreier_sims
 OrbitAl.simsgroup.base

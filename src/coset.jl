@@ -13,7 +13,7 @@ import Base: ==, *, hash
 using ..permutation
 using ..orbits
 using ..permgroup
-import ..simsgroup: Link, schreier_sims, memberOfGroup
+import ..simsgroup: Link, schreier_sims, memberOfGroup, lexMin
 
 export Coset, cosets
 
@@ -59,17 +59,7 @@ end
 
 ##  the lexicographically smallest element of H g, minimizing the image of
 ##  each base point 1, 2, ... in turn along the chain
-function lexMin(c::Coset)
-    g, link = c.element, c.chain
-    while !isnothing(link)
-        y = argmin(y -> y^g, link.orbit)
-        g = link.reps[y] * g
-        link = link.next
-    end
-    return g
-end
-
-hash(c::Coset, h::UInt) = hash(lexMin(c), h)
+hash(c::Coset, h::UInt) = hash(lexMin(c.chain, c.element), h)
 
 """
     cosets(group, subgp)

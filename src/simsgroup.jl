@@ -25,7 +25,7 @@ import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup,
     orbitsOfGroup
 
 export ASimsGp, SimsGp, stabChain
-export Link, sift, add!, schreier_sims, base, strong_gens
+export Link, sift, liftBase, lexMin, add!, schreier_sims, base, strong_gens
 export backtrack, subgp_gens
 export ActionHom, action_hom, image, preimage, kernel
 export centralizer, conjugator, classReps
@@ -82,6 +82,71 @@ function sift(link::Link, g)
     y = link.point^g
     haskey(link.reps, y) || return g
     return sift(link.next, g / link.reps[y])
+end
+
+"""
+    liftBase(chain, imgs, id)
+
+An element `h` of the group with stabilizer chain `chain` that maps its
+first base points ``b_1, \\dots, b_k`` to `imgs`, ``k`` = `length(imgs)`,
+and the rest of the chain after ``k`` links, a chain of the stabilizer of
+``b_1, \\dots, b_k`` (`nothing` if the chain ends there); `nothing` if there
+is no such element.  The elements ``h`` are the coset ``G^{(k+1)} h``.
+`id` is the identity.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> chain = schreier_sims(transpositions(4), Perm(4); base = [1, 2]);
+
+julia> h, rest = liftBase(chain, [3, 1], Perm(4)); (1^h, 2^h)
+(3, 1)
+
+julia> sizeOfGroup(rest), liftBase(chain, [3, 3], Perm(4))
+(2, nothing)
+```
+"""
+function liftBase(chain, imgs, id)
+    h, link = id, chain
+    errBase() = ArgumentError("more images than base points")
+    for y in imgs
+        isnothing(link) && throw(errBase())
+        z = y^(id / h)
+        haskey(link.reps, z) || return nothing
+        h = link.reps[z] * h
+        link = link.next
+    end
+    return h, link
+end
+
+"""
+    lexMin(chain, g)
+
+The element of the coset ``H g`` whose images of the base points of
+`chain`, a stabilizer chain of ``H``, come first in lexicographic order.
+For a chain with base ``1, 2, \\dots, n`` (`schreier_sims(gens, id; base =
+1:n)`) this is the coset element with the lexicographically least list of
+images.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> H = schreier_sims([Perm([2, 3, 1, 4])], Perm(4); base = 1:4);
+
+julia> lexMin(H, Perm([4, 3, 2, 1]))
+Perm([2, 4, 3, 1])
+```
+"""
+function lexMin(chain, g)
+    link = chain
+    while !isnothing(link)
+        y = argmin(y -> y^g, link.orbit)
+        g = link.reps[y] * g
+        link = link.next
+    end
+    return g
 end
 
 """

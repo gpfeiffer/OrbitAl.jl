@@ -311,7 +311,7 @@ using OrbitAl.sparsevec
                   for c in C[1:20] for h in H.gens)
         # the hash is that of the lexicographically smallest element of H g
         hs = elements(H)
-        @test all(OrbitAl.coset.lexMin(c).list ==
+        @test all(OrbitAl.simsgroup.lexMin(c.chain, c.element).list ==
                   minimum((h * c.element).list for h in hs) for c in C[1:20])
     end
     # M12 over a cyclic subgroup with an orbit of length 11 and a fixed point:
@@ -1504,6 +1504,27 @@ OrbitAl.permutation.isidentity(x::OnPairings) = all(i^x == i for i in 1:3)
                           residues)
     @test chain isa Link{OnPairings} && sizeOfGroup(chain) == 6
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
+    h, rest = liftBase(chain, [3, 1], OnPairings(Perm(4)))
+    @test (1^h, 2^h) == (3, 1) && isnothing(rest)
+end
+
+@testset "Schreier-Sims: liftBase, lexMin" begin
+    gens = permgroups.m12
+    chain = schreier_sims(gens, Perm(12); base = 1:12)
+    G = SimsGp(gens, Perm(12))
+    Random.seed!(5)
+    for _ in 1:20
+        g = rand(G)
+        imgs = [i^g for i in 1:3]
+        h, rest = liftBase(chain, imgs, Perm(12))
+        @test [i^h for i in 1:3] == imgs && sizeOfGroup(rest) == 72
+        @test isnothing(liftBase(chain, [imgs[1], imgs[1]], Perm(12)))
+        k = lexMin(rest, h)
+        K = elements(SimsGp(strong_gens(rest), Perm(12)))
+        @test [i^k for i in 1:3] == imgs && length(K) == 72 &&
+              k.list == minimum((x * h).list for x in K)
+    end
+    @test_throws ArgumentError liftBase(nothing, [1], Perm(12))
 end
 
 @testset "Schreier-Sims" begin
