@@ -23,6 +23,9 @@ OrbitAl.simsgroup.add!
 OrbitAl.simsgroup.schreier_sims
 OrbitAl.simsgroup.base
 OrbitAl.simsgroup.strong_gens
+OrbitAl.simsgroup.ChainIndex
+OrbitAl.simsgroup.chainDigits
+OrbitAl.simsgroup.chainElement
 ```
 
 ---

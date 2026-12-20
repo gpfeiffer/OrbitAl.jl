@@ -26,6 +26,7 @@ import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup,
 
 export ASimsGp, SimsGp, stabChain
 export Link, sift, liftBase, lexMin, add!, schreier_sims, base, strong_gens
+export ChainIndex, chainDigits, chainElement
 export backtrack, subgp_gens
 export ActionHom, action_hom, image, preimage, kernel
 export centralizer, conjugator, classReps
@@ -779,20 +780,56 @@ end
 ##  these images in the orbits are the digits of the number of g, in mixed
 ##  radix: no hashing, only k(k+1)/2 point images.
 ##
+"""
+    ChainIndex(chain, n)
+
+The stabilizer chain `chain` of a group of permutations of `1:n` as flat
+tables, which number its elements without hashing.  With base points
+``b_1, …, b_k`` and transversals ``U_1, …, U_k``, each element is
+``g = u_k ⋯ u_1`` for unique ``u_i ∈ U_i``, and the positions
+``d_i`` of the ``u_i`` in the orbits, from 0, are its *digits*
+(see [`chainDigits`](@ref)).  Its number, from 1, is ``g`` in mixed
+radix, with ``d_1`` the most significant digit: `E(g)` for a
+`ChainIndex` `E`, and [`chainElement`](@ref) is the inverse.
+
+The fields are `base`, `orbits` (orbit `i` in the order of the digits),
+`pos` (`pos[i][y]`, the digit of the point `y` in orbit `i`, `-1` if it
+is not in the orbit), `invs` and `reps` (`reps[i][d+1]`, the
+transversal element ``u_i`` with digit `d`, as a `Perm`, and its inverse
+as a list of images), and `strides` (`strides[i]`, the order of the
+stabilizer of ``b_1, …, b_i``).
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> a, b = Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4]);
+
+julia> E = ChainIndex(schreier_sims([a, b], Perm(4); base = 1:3), 4);
+
+julia> E.base, E.strides
+([1, 2, 3], [6, 2, 1])
+
+julia> E(b * a), chainElement(E, E(b * a), Perm(4)) == b * a
+(15, true)
+```
+"""
 struct ChainIndex
     base::Vector{Int}
-    pos::Vector{Vector{Int}}           # pos[i][y]: y's place in orbit i, 0..
-    invs::Vector{Vector{Vector{Int}}}  # invs[i][d+1]: u_i(d)^-1, as images
-    reps::Vector{Vector{Perm}}         # reps[i][d+1]: u_i(d)
+    orbits::Vector{Vector{Int}}
+    pos::Vector{Vector{Int}}
+    invs::Vector{Vector{Vector{Int}}}
+    reps::Vector{Vector{Perm}}
     strides::Vector{Int}
 end
 
 function ChainIndex(chain, n)
-    base, pos = Int[], Vector{Int}[]
+    base, orbits, pos = Int[], Vector{Int}[], Vector{Int}[]
     invs, reps = Vector{Vector{Int}}[], Vector{Perm}[]
     link = chain
     while !isnothing(link)
         push!(base, link.point)
+        push!(orbits, copy(link.orbit))
         p = fill(-1, n)
         for (d, y) in enumerate(link.orbit)
             p[y] = d - 1
@@ -807,7 +844,47 @@ function ChainIndex(chain, n)
     for i in length(base)-1:-1:1
         strides[i] = strides[i+1] * length(reps[i+1])
     end
-    return ChainIndex(base, pos, invs, reps, strides)
+    return ChainIndex(base, orbits, pos, invs, reps, strides)
+end
+
+"""
+    chainDigits(E::ChainIndex, imgs, ds = zeros(Int, length(imgs)))
+
+The digits ``d_1, …, d_m`` of the elements that map the first `m` base
+points of `E` to the points `imgs`, written into `ds`, or `nothing` if
+there are none.  Each digit is found with the earlier ones: ``d_i`` is
+the position of the image of ``b_i`` under ``g u_1^{-1} ⋯
+u_{i-1}^{-1}``.  With all base points, the digits of the one element
+that maps them to `imgs`; [`chainElement`](@ref) builds it.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> a, b = Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4]);
+
+julia> E = ChainIndex(schreier_sims([a, b], Perm(4); base = 1:3), 4);
+
+julia> ds = chainDigits(E, [4, 3]); print(ds)
+[3, 1]
+
+julia> chainElement(E, ds, Perm(4))
+Perm([4, 3, 1, 2])
+```
+"""
+function chainDigits(E::ChainIndex, imgs,
+                     ds = zeros(Int, length(imgs)))
+    errImgs() = ArgumentError("more images than base points")
+    length(imgs) <= length(E.base) || throw(errImgs())
+    for (i, y) in enumerate(imgs)
+        for j in 1:i-1                        # y^(u_1^-1 ... u_(i-1)^-1)
+            y = E.invs[j][ds[j]+1][y]
+        end
+        d = E.pos[i][y]
+        d < 0 && return nothing
+        ds[i] = d
+    end
+    return ds
 end
 
 ##  the number of the element g, from 1
@@ -827,16 +904,28 @@ function (E::ChainIndex)(g::Perm, ds = zeros(Int, length(E.base)))
     return idx
 end
 
-##  the element with number idx: u_k ... u_1 for its digits
-function element(E::ChainIndex, idx, one::Perm)
+"""
+    chainElement(E::ChainIndex, idx::Integer, one)
+    chainElement(E::ChainIndex, ds::AbstractVector, one)
+
+The element with number `idx`, or with digits `ds`, for the
+`ChainIndex` `E`: ``u_k ⋯ u_1``, with ``u_i`` the identity `one`
+beyond the given digits.  See [`ChainIndex`](@ref) and
+[`chainDigits`](@ref).
+"""
+function chainElement(E::ChainIndex, idx::Integer, one::Perm)
     ds = zeros(Int, length(E.base))
     idx -= 1
     for i in eachindex(E.base)                # d_1 most significant
         ds[i], idx = divrem(idx, E.strides[i])
     end
+    return chainElement(E, ds, one)
+end
+
+function chainElement(E::ChainIndex, ds::AbstractVector, one::Perm)
     g = copy(one.list)
     h = similar(g)
-    for i in length(E.base):-1:1                          # g = u_k ... u_i
+    for i in length(ds):-1:1                              # g = u_k ... u_i
         u = E.reps[i][ds[i]+1].list
         @inbounds for k in eachindex(g)
             h[k] = u[g[k]]

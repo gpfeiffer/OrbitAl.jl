@@ -1289,7 +1289,7 @@ using OrbitAl.chartab
 
     # a SimsGp numbers its elements by its stabilizer chain: a bijection,
     # inverse to `element`, and the same classes as without the chain
-    E, element, stabChain = OrbitAl.simsgroup.ChainIndex, OrbitAl.simsgroup.element, OrbitAl.simsgroup.stabChain
+    E, element, stabChain = OrbitAl.simsgroup.ChainIndex, OrbitAl.simsgroup.chainElement, OrbitAl.simsgroup.stabChain
     for G in groups
         Q = OrbitAl.simsgroup.SimsGp(G.gens, G.one)
         if !isnothing(stabChain(Q))
