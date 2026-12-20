@@ -1483,6 +1483,29 @@ end
 
 using OrbitAl.simsgroup, OrbitAl.permgroups
 
+# S4 acting on its three pairings {1 i | rest}, numbered i - 1: a chain of
+# elements of another type than Perm, with a kernel of order 4
+struct OnPairings
+    p::Perm
+end
+Base.:*(x::OnPairings, y::OnPairings) = OnPairings(x.p * y.p)
+Base.:/(x::OnPairings, y::OnPairings) = OnPairings(x.p / y.p)
+function Base.:^(i::Int, x::OnPairings)
+    q = [1^x.p, (i + 1)^x.p]
+    k = 1 in q ? sum(q) - 1 : only(setdiff(2:4, q))
+    return k - 1
+end
+OrbitAl.permutation.isidentity(x::OnPairings) = all(i^x == i for i in 1:3)
+
+@testset "Schreier-Sims: other elements, residues" begin
+    gens = OnPairings.([Perm([2, 1, 3, 4]), Perm([2, 3, 4, 1])])
+    residues = OnPairings[]
+    chain = schreier_sims(gens, OnPairings(Perm(4)); base = [1, 2],
+                          residues)
+    @test chain isa Link{OnPairings} && sizeOfGroup(chain) == 6
+    @test size(PermGp([x.p for x in residues], Perm(4))) == 4
+end
+
 @testset "Schreier-Sims" begin
     G = SimsGp(transpositions(6), Perm(6))
     @test size(G) == 720 && rand(G) in G && size(SimsGp([], Perm(6))) == 1

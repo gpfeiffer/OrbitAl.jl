@@ -43,7 +43,7 @@ false
 struct Coset{G <: APermGp}
     subgp::G
     element::Perm
-    chain::Union{Nothing, Link}     # of subgp, with base 1, 2, ..., n
+    chain::Union{Nothing, Link{Perm}}   # of subgp, with base 1, 2, ..., n
 end
 
 function Coset(subgp::APermGp, element::Perm)

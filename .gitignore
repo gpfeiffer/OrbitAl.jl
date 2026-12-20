@@ -33,3 +33,4 @@ coverage/
 docs/build/
 docs/Manifest.toml
 tmp/
+other/
