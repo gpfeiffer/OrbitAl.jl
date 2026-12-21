@@ -256,6 +256,16 @@ Whether `A` has one generator, so that it is commutative and `ugen`, `uinv`,
 """
 iscyclic(A::PAlg) = A.cyclic
 
+##  the node of the word w in the trie of suffixes, added with its own
+##  suffixes if new: its parent sufnext is w without its first letter
+function sufNode!(node, sufnext, sufletter, w)
+    haskey(node, w) && return node[w]
+    t = sufNode!(node, sufnext, sufletter, w[2:end])
+    push!(sufnext, t)
+    push!(sufletter, w[1])
+    return node[w] = length(sufnext)
+end
+
 """
     PAlg(name, params, words, right, left)
 
@@ -282,15 +292,7 @@ function PAlg(name::AbstractString, params::Vector{Vector{T}},
     node = Dict(Int[] => 1)
     sufnext = [0]
     sufletter = [0]
-    function sufnode(w)
-        get!(node, w) do
-            t = sufnode(w[2:end])
-            push!(sufnext, t)
-            push!(sufletter, w[1])
-            length(sufnext)
-        end
-    end
-    suf = [sufnode(w) for w in words]
+    suf = [sufNode!(node, sufnext, sufletter, w) for w in words]
 
     PAlg{T}(name, d, length(right), params, words, parent,
             [isempty(w) ? 0 : w[end] for w in words], right, left,
@@ -481,6 +483,14 @@ function cyclicmul(A::PAlg{T}, x::PElt{T}, y::PElt{T}) where T
     fromcoeffs(A, p[1:d])
 end
 
+##  T_u y for the suffix u numbered t, from those of its suffixes, kept in
+##  memo
+function leftSuffix!(memo, A::PAlg, t)
+    haskey(memo, t) && return memo[t]
+    return memo[t] = lmulgen(A, A.sufletter[t],
+                             leftSuffix!(memo, A, A.sufnext[t]))
+end
+
 """
     mul(A, x, y)
 
@@ -521,11 +531,8 @@ function mul(A::PAlg{T}, x::PElt{T}, y::PElt{T}) where T
         end
         addall(A, [(y.val[k], memo[y.idx[k]]) for k in eachindex(y.idx)])
     else
-        memo = Dict{Int,PElt{T}}(1 => y)
-        left(t) = get!(memo, t) do
-            lmulgen(A, A.sufletter[t], left(A.sufnext[t]))
-        end
-        addall(A, [(x.val[k], left(A.suf[x.idx[k]]))
+        memoL = Dict{Int,PElt{T}}(1 => y)
+        addall(A, [(x.val[k], leftSuffix!(memoL, A, A.suf[x.idx[k]]))
                    for k in eachindex(x.idx)])
     end
 end
@@ -728,7 +735,7 @@ function squareParams(params::AbstractVector{T}) where T
     for i in eachindex(O), j in eachindex(O)
         p[i+j] -= O[i] * O[j]
     end
-    isodd(d) && (p = -p)
+    isodd(d) && map!(-, p, p)
     p[d+1] == u || error("the square polynomial is not monic: ", p[d+1])
     [-p[k+1] for k in 0:d-1]
 end

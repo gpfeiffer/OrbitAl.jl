@@ -84,17 +84,16 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
                  rank = nothing, names = nothing,
                  directed = isnothing(rank), width = 800, height = 600)
     ends = Any[e[k] for e in edges for k in 1:2]
-    if all(x -> x isa Integer, ends)
-        n = isnothing(labels) || labels isa Function ?
+    nodes, index = if all(x -> x isa Integer, ends)
+        m = isnothing(labels) || labels isa Function ?
             maximum(ends; init = 0) : length(labels)
-        nodes = collect(1:n)
-        index = x -> Int(x)
+        (collect(1:m), x -> Int(x))
     else
-        nodes = unique(ends)
-        n = length(nodes)
-        pos = Dict(x => k for (k, x) in enumerate(nodes))
-        index = x -> pos[x]
+        xs = unique(ends)
+        pos = Dict(x => k for (k, x) in enumerate(xs))
+        (xs, x -> pos[x])
     end
+    n = length(nodes)
     errEnd() = ArgumentError("an edge leaves the nodes 1:$n")
     all(x -> 1 <= index(x) <= n, ends) || throw(errEnd())
     errLen(w) = ArgumentError("$w needs one entry for each of $n nodes")

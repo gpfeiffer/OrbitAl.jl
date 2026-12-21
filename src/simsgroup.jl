@@ -143,7 +143,8 @@ Perm([2, 4, 3, 1])
 function lexMin(chain, g)
     link = chain
     while !isnothing(link)
-        y = argmin(y -> y^g, link.orbit)
+        h = g                       # bound once, for the closure
+        y = argmin(x -> x^h, link.orbit)
         g = link.reps[y] * g
         link = link.next
     end
@@ -304,20 +305,25 @@ elements found, and the number of nodes visited.
 """
 function backtrack(chain, id, accept, prune = (g, i) -> true)
     found = Perm[]
-    nodes = 0
-    function search(link, g, i)     # g fixes the images of b_1, ..., b_{i-1}
-        nodes += 1
-        if isnothing(link)
-            accept(g) && push!(found, g)
-            return
-        end
-        for y in link.orbit
-            h = link.reps[y] * g
-            prune(h, i) && search(link.next, h, i + 1)
-        end
-    end
-    search(chain, id, 1)
+    nodes = backtrack!(found, chain, id, 1, accept, prune)
     return (found = found, nodes = nodes)
+end
+
+# the leaves with `accept` below the node g at depth i - 1 pushed to
+# `found`; returns the number of nodes visited.  g fixes the images of
+# b_1, ..., b_{i-1}.
+function backtrack!(found, link, g, i, accept, prune)
+    if isnothing(link)
+        accept(g) && push!(found, g)
+        return 1
+    end
+    nodes = 1
+    for y in link.orbit
+        h = link.reps[y] * g
+        prune(h, i) || continue
+        nodes += backtrack!(found, link.next, h, i + 1, accept, prune)
+    end
+    return nodes
 end
 
 # the first leaf with `accept` below the node g at depth i - 1, or nothing.
@@ -593,9 +599,9 @@ end
 # Schreier-Sims slow; it is extended as needed.
 function cycleBase(G::ASimsGp, z::Perm)
     cs = sort(filter(c -> length(c) > 1, cycles(z)), by = length, rev = true)
-    bs = reduce(vcat, cs; init = Int[])
-    bs = bs[1:min(end, length(base(stabChain(G))))]
-    chain = schreier_sims(G.gens, G.one; base = bs)
+    pts = reduce(vcat, cs; init = Int[])
+    pts = pts[1:min(end, length(base(stabChain(G))))]
+    chain = schreier_sims(G.gens, G.one; base = pts)
     bs = base(chain)
     pos = Dict(b => i for (i, b) in enumerate(bs))
     pairs = [(j, pos[bs[j]^z])
@@ -673,7 +679,7 @@ julia> c = classReps(S5); print(sort(c.lens))
 function classReps(G::ASimsGp)
     N = size(G)
     reps, shapes, bases, cents = Perm[], Vector{Int}[], [], SimsGp[]
-    total = big(0)
+    total = Ref(big(0))
     function consider(g)        # a new class?
         s = shape(g)
         for i in eachindex(reps)
@@ -683,15 +689,15 @@ function classReps(G::ASimsGp)
         cb = cycleBase(G, g)
         C = centralizer(G, g, cb)
         push!(reps, g); push!(shapes, s); push!(bases, cb); push!(cents, C)
-        total += N ÷ size(C)
+        total[] += N ÷ size(C)
         return true
     end
     consider(G.one)
-    while total < N
+    while total[] < N
         g = randomGroupElement(G)
         consider(g) || continue
         for k in 2:order(g)-1
-            total < N && consider(g^k)
+            total[] < N && consider(g^k)
         end
     end
     p = sortperm(eachindex(reps), by = i -> (order(reps[i]), i))
@@ -835,7 +841,8 @@ function ChainIndex(chain, n)
             p[y] = d - 1
         end
         push!(pos, p)
-        us = [link.reps[y] for y in link.orbit]
+        rs = link.reps
+        us = [rs[y] for y in link.orbit]
         push!(reps, us)
         push!(invs, [invperm(u.list) for u in us])
         link = link.next
@@ -944,18 +951,22 @@ function elements(E::ChainIndex, one::Perm)
     elts = Perm[]
     sizehint!(elts, prod(length, E.reps))
     bufs = [similar(one.list) for _ in 1:k-1]
-    function descend(i, a)                    # a = u_(i-1) ... u_1
-        for u in E.reps[i]
-            us = u.list
-            b = i == k ? similar(a) : bufs[i]
-            @inbounds for j in eachindex(b)
-                b[j] = a[us[j]]
-            end
-            i == k ? push!(elts, Perm(b)) : descend(i + 1, b)
-        end
-    end
-    descend(1, one.list)
+    descend!(elts, bufs, E, 1, one.list)
     return elts
+end
+
+##  the elements with the first i - 1 digits fixed, a = u_(i-1) ... u_1,
+##  pushed to elts
+function descend!(elts, bufs, E::ChainIndex, i, a)
+    k = length(E.base)
+    for u in E.reps[i]
+        us = u.list
+        b = i == k ? similar(a) : bufs[i]
+        @inbounds for j in eachindex(b)
+            b[j] = a[us[j]]
+        end
+        i == k ? push!(elts, Perm(b)) : descend!(elts, bufs, E, i + 1, b)
+    end
 end
 
 ##  the class numbers of the elements, looked up by their numbers

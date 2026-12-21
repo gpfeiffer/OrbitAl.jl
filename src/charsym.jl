@@ -151,24 +151,28 @@ function wreathColumns(phi::AbstractMatrix{T}, n, classes) where T
     cols = Dict{Vector{Vector{Int}}, Vector{T}}()
     cols[[Int[] for _ in 1:r]] = [one(T)]
     acc = Vector{T}(undef, r)
-    function column(pi)
-        haskey(cols, pi) && return cols[pi]
-        t = findlast(!isempty, pi)
-        rho = copy(pi)
-        rho[t] = pi[t][2:end]
-        tc = column(rho)
-        col = map(kHooks(sum(sum, pi), pi[t][1])) do hks
-            fill!(acc, zero(T))
-            for (s, sign, j) in hks
-                acc[s] = sign == 1 ? acc[s] + tc[j] : acc[s] - tc[j]
-            end
-            sum(phi[s, t] * acc[s] for s in 1:r if !iszero(acc[s]);
-                init = zero(T))
-        end
-        return cols[pi] = col
-    end
-
+    column(pi) = wreathColumn!(cols, acc, kHooks, phi, pi)
     return reduce(hcat, [column(pi) for pi in classes])
+end
+
+##  the column of the class pi, from that of pi without the first part of
+##  its last nonempty component, kept in cols; acc is a buffer of length r
+function wreathColumn!(cols, acc::Vector{T}, kHooks, phi, pi) where T
+    haskey(cols, pi) && return cols[pi]
+    r = length(acc)
+    t = findlast(!isempty, pi)
+    rho = copy(pi)
+    rho[t] = pi[t][2:end]
+    tc = wreathColumn!(cols, acc, kHooks, phi, rho)
+    col = map(kHooks(sum(sum, pi), pi[t][1])) do hks
+        fill!(acc, zero(T))
+        for (s, sign, j) in hks
+            acc[s] = sign == 1 ? acc[s] + tc[j] : acc[s] - tc[j]
+        end
+        sum(phi[s, t] * acc[s] for s in 1:r if !iszero(acc[s]);
+            init = zero(T))
+    end
+    return cols[pi] = col
 end
 
 ##  the columns of the table of S_n for the given classes (partitions of n),
@@ -197,16 +201,19 @@ function symmetricColumns(n, classes)
         end
     end
 
-    # the column of the class pi, from that of pi without its largest part
+    # the columns, from the empty class up
     cols = Dict{Vector{Int}, Vector{Int}}(Int[] => [1])
-    function column(pi)
-        haskey(cols, pi) && return cols[pi]
-        t = column(pi[2:end])
-        return cols[pi] = [sum((s * t[j] for (s, j) in hks); init = 0)
-                           for hks in kHooks(sum(pi), pi[1])]
-    end
-
+    column(pi) = symmetricColumn!(cols, kHooks, pi)
     return reduce(hcat, [column(pi) for pi in classes])
+end
+
+##  the column of the class pi, from that of pi without its largest part,
+##  kept in cols
+function symmetricColumn!(cols, kHooks, pi)
+    haskey(cols, pi) && return cols[pi]
+    t = symmetricColumn!(cols, kHooks, pi[2:end])
+    return cols[pi] = [sum((s * t[j] for (s, j) in hks); init = 0)
+                       for hks in kHooks(sum(pi), pi[1])]
 end
 
 """

@@ -702,13 +702,15 @@ function intersect(G::APermGp, H::APermGp)
     for y in list
         for b in H.gens
             z = y * b
-            get!(index, z) do
-                z ∈ K && return 0
-                push!(list, z)
-                inG = z ∈ G
-                inG && (K = closure(K, z))
-                inG ? 1 : 2
+            haskey(index, z) && continue
+            if z ∈ K
+                index[z] = 0
+                continue
             end
+            push!(list, z)
+            inG = z ∈ G
+            inG && (K = closure(K, z))
+            index[z] = inG ? 1 : 2
         end
     end
     return K

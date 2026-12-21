@@ -144,6 +144,27 @@ function conj_set(opp, L, M, J, n)
     return K
 end
 
+##  the streets: the street number of each alley, numbered by their
+##  roots, and the smallest alley of each street, by Union-Find along the
+##  edges a -> a.r of the action graph
+function streetClasses(n, opp, off, total)
+    parent = collect(Int32, 1:total)
+    img = zeros(Int, n)
+    foreach_alley(n, off) do id, L, l, seq
+        oL = opp[L + 1]
+        for r in 1:n
+            L & bit(r) != 0 && continue
+            oM = opp[(L | bit(r)) + 1]
+            for i in 1:l
+                img[i] = oM[oL[seq[i]]]
+            end
+            jd = alley_id(off, conj_set(opp, L, L | bit(r), L, n), img, l)
+            unite!(parent, id, jd)
+        end
+    end
+    return classNumbers(parent), findall(id -> parent[id] == id, 1:total)
+end
+
 """
     StreetSystem(W::ACoxeterGp)
 
@@ -176,24 +197,7 @@ function StreetSystem(W::ACoxeterGp)
     end
     total < typemax(Int32) || throw(ArgumentError("too many alleys: $total"))
 
-    # the streets: Union-Find along the edges a -> a.r of the action graph
-    parent = collect(Int32, 1:total)
-    img = zeros(Int, n)
-    foreach_alley(n, off) do id, L, l, seq
-        oL = opp[L + 1]
-        for r in 1:n
-            L & bit(r) != 0 && continue
-            oM = opp[(L | bit(r)) + 1]
-            for i in 1:l
-                img[i] = oM[oL[seq[i]]]
-            end
-            jd = alley_id(off, conj_set(opp, L, L | bit(r), L, n), img, l)
-            unite!(parent, id, jd)
-        end
-    end
-    street = classNumbers(parent)   # numbered by their roots,
-    rep = findall(id -> parent[id] == id, 1:total)   # the smallest alleys
-    parent = nothing
+    street, rep = streetClasses(n, opp, off, total)
 
     # the shapes, numbered in order of their smallest subset
     shapeOf = zeros(Int32, 1 << n);  shapeRep = Int[]
@@ -511,6 +515,19 @@ end
 ##  the positions J of a vector over the subsets, as N - J, in reverse
 reversed(v::SparseVec, N) = SparseVec(reverse(N .- v.poss), reverse(v.vals))
 
+##  the paths of arrows starting at lam, each extending path, with
+##  their images under act, from v, the image of path
+function arrowPaths!(paths, images, act, quiver, out, lam, path, v)
+    mu = quiver[path[end]][3]
+    push!(get!(() -> Vector{Int}[], paths, (lam, mu)), copy(path))
+    push!(get!(() -> Dict{Int,Q}[], images, (lam, mu)), v)
+    for j in get(out, mu, Int[])
+        push!(path, j)
+        arrowPaths!(paths, images, act, quiver, out, lam, path, act(v, j))
+        pop!(path)
+    end
+end
+
 """
     descentPresentation(X; arrows = :orthogonal)
 
@@ -632,16 +649,8 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
     end
     paths = Dict{Tuple{Int32,Int32}, Vector{Vector{Int}}}()
     images = Dict{Tuple{Int32,Int32}, Vector{Dict{Int,Q}}}()
-    function dfs(lam, path, v)
-        mu_ = quiver[path[end]][3]
-        push!(get!(() -> Vector{Int}[], paths, (lam, mu_)), copy(path))
-        push!(get!(() -> Dict{Int,Q}[], images, (lam, mu_)), v)
-        for j in get(out, mu_, Int[])
-            push!(path, j);  dfs(lam, path, act(v, j));  pop!(path)
-        end
-    end
     for (i, a) in enumerate(quiver)
-        dfs(a[2], [i], avec[i])
+        arrowPaths!(paths, images, act, quiver, out, a[2], [i], avec[i])
     end
 
     # the relations in each block, and the minimal ones

@@ -405,7 +405,8 @@ julia> coxeterWord(W, w0), coxeterWord(W, w13)
 function longestElt(W, J)
     wJ = W.one;  N = W.data[:N]
     while true
-        i = findfirst(s -> s^wJ <= N, J)
+        w = wJ                      # bound once, for the closure
+        i = findfirst(s -> s^w <= N, J)
         isnothing(i) && return wJ
         wJ = W.gens[J[i]] * wJ
     end

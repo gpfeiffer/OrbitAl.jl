@@ -391,8 +391,13 @@ const Path = Vector{Box}
 # (pos, row, col) named tuples for each node).
 function youngLattice(lambda)
 
-    ## how to add to the list
-    function grow(list, y, r, c)
+    ## orbit-with-edges
+    list = Vector{Int}[lambda]
+    index = Dict(lambda => 1)
+    next = [Edge[]]
+
+    ## how to add to the list: y, with an edge from the i-th partition
+    function grow(i, y, r, c)
         pos = get!(index, y) do
             push!(list, y)
             push!(next, Edge[])
@@ -401,10 +406,6 @@ function youngLattice(lambda)
         push!(next[i], (pos = pos, row = r, col = c))
     end
 
-    ## orbit-with-edges
-    list = Vector{Int}[lambda]
-    index = Dict(lambda => 1)
-    next = [Edge[]]
     i = 0
     while i < length(list)
         i += 1
@@ -412,9 +413,9 @@ function youngLattice(lambda)
         l = length(x)
         if l > 0
             dif = newtonDifR(x)        # dif[k] > 0: row k has a corner
-            grow(list, removeBox1(x, l), l, x[l])     # the last row has one
+            grow(i, removeBox1(x, l), l, x[l])     # the last row has one
             for k in reverse(1:l-1)
-                dif[k] > 0 && grow(list, removeBox2(x, k), k, x[k])
+                dif[k] > 0 && grow(i, removeBox2(x, k), k, x[k])
             end
         end
     end

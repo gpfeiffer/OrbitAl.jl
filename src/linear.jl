@@ -72,6 +72,7 @@ coordinates, as in extended Gaussian elimination.
 function spinning_with_images(aaa, x, under)
     T = fieldOf(eltype(x))
     E = Eliminator{T}()            # the span of list
+    list = typeof(x)[]
 
     # the coordinates of z in terms of list, after adding z if it is new
     function coords!(z)
@@ -80,7 +81,6 @@ function spinning_with_images(aaa, x, under)
         return c
     end
 
-    list = typeof(x)[]
     coords!(x)
     images = [SparseVec{T}[] for _ in aaa]
     for y in list, (k, a) in enumerate(aaa)

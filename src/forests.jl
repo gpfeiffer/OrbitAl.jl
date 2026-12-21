@@ -36,16 +36,18 @@ const Word = Vector{Int8}
 ##  the distinct rearrangements of the parts of p
 function rearrangements(p)
     out = Word[]
-    function rec(w, rest)
-        isempty(rest) && return push!(out, copy(w))
-        for x in unique(rest)
-            push!(w, x)
-            rec(w, deleteat!(copy(rest), findfirst(==(x), rest)))
-            pop!(w)
-        end
-    end
-    rec(Int8[], Int8.(p))
+    rearrange!(out, Int8[], Int8.(p))
     return out
+end
+
+##  the word w followed by each rearrangement of rest, pushed to out
+function rearrange!(out, w, rest)
+    isempty(rest) && return push!(out, copy(w))
+    for x in unique(rest)
+        push!(w, x)
+        rearrange!(out, w, deleteat!(copy(rest), findfirst(==(x), rest)))
+        pop!(w)
+    end
 end
 
 ##  D_{a b}: each letter a + b of each word replaced by ab - ba
@@ -70,6 +72,19 @@ end
 
 ##  the splits (a, b), a < b, of the parts of f
 splits(f) = [(a, s - a) for s in sort(unique(f)) for a in 1:(s - 1) ÷ 2]
+
+##  depth first along the arrows from mu, with the arrows path so far and
+##  the image v of the words: visit(mu', path', v') for each longer path
+function pathsFrom!(visit, vertices, arrows, arrowOf, mu, path, v)
+    isempty(path) || visit(mu, path, v)
+    for (a, b) in splits(vertices[mu])
+        i = arrowOf[(mu, a, b)]
+        push!(path, i)
+        pathsFrom!(visit, vertices, arrows, arrowOf, arrows[i][3], path,
+                   splitWords(v, a, b))
+        pop!(path)
+    end
+end
 
 """
     symmetricPresentation(n)
@@ -143,22 +158,15 @@ function symmetricPresentation(n::Int)
     words = Dict{Int, Dict{Word,Int}}()   # positions of the words, by vertex
     for (lam, p) in enumerate(vertices)
         images = Dict{Int, Vector{Dict{Int,Int}}}()
-        function dfs(mu, path, v)
-            isempty(path) || begin
-                push!(get!(() -> Vector{Int}[], paths, (lam, mu)),
-                      copy(path))
-                pos = get!(() -> Dict{Word,Int}(), words, mu)
-                im = Dict(get!(pos, w, length(pos) + 1) => x for (w, x) in v)
-                push!(get!(() -> Dict{Int,Int}[], images, mu), im)
-            end
-            for (a, b) in splits(vertices[mu])
-                i = arrowOf[(mu, a, b)]
-                push!(path, i)
-                dfs(arrows[i][3], path, splitWords(v, a, b))
-                pop!(path)
-            end
+        # the paths from lam to mu, each with the image v of its words
+        function visit(mu, path, v)
+            push!(get!(() -> Vector{Int}[], paths, (lam, mu)), copy(path))
+            pos = get!(() -> Dict{Word,Int}(), words, mu)
+            im = Dict(get!(pos, w, length(pos) + 1) => x for (w, x) in v)
+            push!(get!(() -> Dict{Int,Int}[], images, mu), im)
         end
-        dfs(lam, Int[], Dict(w => 1 for w in rearrangements(p)))
+        pathsFrom!(visit, vertices, arrows, arrowOf, lam, Int[],
+                   Dict(w => 1 for w in rearrangements(p)))
         for (mu, ims) in images
             kernel[(lam, mu)] = pathKernel(ims)
         end
