@@ -1,5 +1,16 @@
 # `OrbitAl.jl`
 
+[![CI][ci-img]][ci-url]
+[![Docs][docs-img]][docs-url]
+[![Coverage][cov-img]][cov-url]
+
+[ci-img]: https://github.com/gpfeiffer/OrbitAl.jl/actions/workflows/CI.yml/badge.svg
+[ci-url]: https://github.com/gpfeiffer/OrbitAl.jl/actions/workflows/CI.yml
+[docs-img]: https://img.shields.io/badge/docs-dev-blue.svg
+[docs-url]: https://gpfeiffer.github.io/OrbitAl.jl/dev/
+[cov-img]: https://codecov.io/gh/gpfeiffer/OrbitAl.jl/graph/badge.svg
+[cov-url]: https://codecov.io/gh/gpfeiffer/OrbitAl.jl
+
 A Julia package for working with permutations and orbits in a simple and composable way, and for the algorithms built on them: permutation groups and stabilizer chains, Coxeter groups and Hecke algebras, cyclotomic numbers and character tables, coset and vector enumeration.
 
 This package is developed, documented and tested with Claude Code.
