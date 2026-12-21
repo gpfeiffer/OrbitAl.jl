@@ -1,13 +1,16 @@
 # `OrbitAl.jl`
 
 [![CI][ci-img]][ci-url]
-[![Docs][docs-img]][docs-url]
+[![Stable][stable-img]][stable-url]
+[![Dev][dev-img]][dev-url]
 [![Coverage][cov-img]][cov-url]
 
 [ci-img]: https://github.com/gpfeiffer/OrbitAl.jl/actions/workflows/CI.yml/badge.svg
 [ci-url]: https://github.com/gpfeiffer/OrbitAl.jl/actions/workflows/CI.yml
-[docs-img]: https://img.shields.io/badge/docs-dev-blue.svg
-[docs-url]: https://gpfeiffer.github.io/OrbitAl.jl/dev/
+[stable-img]: https://img.shields.io/badge/docs-stable-blue.svg
+[stable-url]: https://gpfeiffer.github.io/OrbitAl.jl/stable/
+[dev-img]: https://img.shields.io/badge/docs-dev-blue.svg
+[dev-url]: https://gpfeiffer.github.io/OrbitAl.jl/dev/
 [cov-img]: https://codecov.io/gh/gpfeiffer/OrbitAl.jl/graph/badge.svg
 [cov-url]: https://codecov.io/gh/gpfeiffer/OrbitAl.jl
 
