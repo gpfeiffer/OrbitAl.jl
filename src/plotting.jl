@@ -30,7 +30,8 @@ order of their first appearance.  For each node, `labels` gives the text
 next to it (default: the node itself), `tips` the text shown when the
 pointer is over it (default: the label), `groups` a class that sets its
 colour (an integer, `0` for the default colour, or any other value, the
-values numbered in the order of their first appearance), and `rank` the
+values numbered in the order of their first appearance; ten colours from
+d3's Tableau 10, then hues spread round the colour wheel), and `rank` the
 level of a Hasse diagram: with `rank`, the nodes sit on horizontal lines
 by rank, lowest at the bottom.  Each of these is a vector with one entry
 per node or a function of the node.
@@ -204,13 +205,16 @@ end
 ##  -- a picture: a layout computed here, drawn as SVG --
 
 ##  d3's palettes: schemeCategory10 for the links, schemeTableau10 for the
-##  node groups
+##  node groups; beyond ten, hues 137.508 degrees (the golden angle) apart,
+##  as on the page
 const CATEGORY10 = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
                     "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"]
 const TABLEAU10 = ["#4e79a7", "#f28e2c", "#e15759", "#76b7b2", "#59a14f",
                    "#edc949", "#af7aa1", "#ff9da7", "#9c755f", "#bab0ab"]
-linkColor(k) = CATEGORY10[mod1(k, 10)]
-nodeColor(k) = k > 0 ? TABLEAU10[mod1(k, 10)] : "steelblue"
+wheelColor(k) = "hsl($(round(mod((k - 11) * 137.508 + 20, 360),
+                                digits = 1)), 55%, 50%)"
+linkColor(k) = k <= 10 ? CATEGORY10[k] : wheelColor(k)
+nodeColor(k) = k <= 0 ? "steelblue" : k <= 10 ? TABLEAU10[k] : wheelColor(k)
 
 ##  the node radius, smaller for larger graphs, as on the page
 nodeRadius(n) = n > 2000 ? 3 : n > 300 ? 5 : 8
@@ -415,8 +419,11 @@ const graph = """
 const PAGE_TAIL = raw""";
 const W = graph.width, H = graph.height;
 const nodes = graph.nodes, links = graph.links, n = nodes.length;
-const color = k => d3.schemeCategory10[(k - 1) % 10];
-const fill = k => d3.schemeTableau10[(k - 1) % 10];
+// ten colours from d3's palettes, then hues the golden angle apart
+const wheel = k =>
+  `hsl(${(((k - 11) * 137.508 + 20) % 360).toFixed(1)}, 55%, 50%)`;
+const color = k => k <= 10 ? d3.schemeCategory10[k - 1] : wheel(k);
+const fill = k => k <= 10 ? d3.schemeTableau10[k - 1] : wheel(k);
 const legend = graph.names.length > 1 || graph.names[0] !== "";
 const r = n > 2000 ? 3 : n > 300 ? 5 : 8;
 const shown = graph.names.map(() => true);
@@ -572,7 +579,10 @@ function fit() {
 }
 
 function nodeAt(event) {
-  const [x, y] = transform.invert(d3.pointer(event, canvas));
+  return nodeAtPoint(d3.pointer(event, canvas));
+}
+function nodeAtPoint(p) {
+  const [x, y] = transform.invert(p);
   return sim.find(x, y, r + 4 / transform.k);
 }
 
@@ -584,20 +594,25 @@ const zoom = d3.zoom().scaleExtent([0.02, 40])
     draw();
   });
 
+// the drag works in canvas coordinates, from the event's x and y, which
+// d3 also finds for a touch (a touch event has no clientX for d3.pointer)
 const drag = d3.drag()
-  .subject(e => nodeAt(e.sourceEvent))
+  .container(canvas)
+  .subject(e => {
+    const d = nodeAtPoint([e.x, e.y]);
+    return d && {d, x: transform.applyX(d.x), y: transform.applyY(d.y)};
+  })
   .on("start", e => {
     if (!e.active) sim.alphaTarget(0.3).restart();
   })
   .on("drag", e => {
-    const [x, y] = transform.invert(d3.pointer(e.sourceEvent, canvas));
-    e.subject.fx = x;
-    if (!graph.layered) e.subject.fy = y;
+    e.subject.d.fx = transform.invertX(e.x);
+    if (!graph.layered) e.subject.d.fy = transform.invertY(e.y);
   })
   .on("end", e => {
     if (!e.active) sim.alphaTarget(0);
-    e.subject.fx = null;
-    if (!graph.layered) e.subject.fy = null;
+    e.subject.d.fx = null;
+    if (!graph.layered) e.subject.d.fy = null;
   });
 
 d3.select(canvas).call(drag).call(zoom)
