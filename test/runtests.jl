@@ -366,6 +366,22 @@ end
     @test showable(MIME"image/svg+xml"(), g) &&
           !showable(MIME"image/svg+xml"(), D3Graph([(k, k + 1) for k in 1:1000]))
     @test occursin("&lt;", sprint(P.svg, D3Graph([(1, 2)]; labels = ["<", ">"])))
+    # the stress layout: links of nearly one length on a 3 x 3 grid (a
+    # little over 1, as the diagonals are 2 apart in the graph), the same
+    # places each time, and finite places for nodes out of reach
+    grid = [(i, i + 1) for i in 1:8 if i % 3 != 0]
+    append!(grid, [(i, i + 3) for i in 1:6])
+    adj = P.neighbours(D3Graph(grid))
+    x, y = P.stressLayout(adj)
+    lens = [hypot(x[i] - x[j], y[i] - y[j]) for (i, j) in grid]
+    @test 1.1 < minimum(lens) && maximum(lens) < 1.15
+    @test (x, y) == P.stressLayout(adj)
+    x, y = P.stressLayout(P.neighbours(D3Graph([(1, 2), (3, 4)])))
+    @test all(isfinite, [x; y]) && abs(hypot(x[1] - x[2], y[1] - y[2]) - 1) < 0.1
+    s = D3Graph(grid; layout = :stress)
+    @test s.layout == :stress && D3Graph(grid).layout == :force
+    @test count("class=\"node\"", sprint(show, MIME"image/svg+xml"(), s)) == 9
+    @test_throws ArgumentError D3Graph(grid; layout = :spring)
     mktempdir() do dir
         write_d3(g, joinpath(dir, "g.svg"))
         @test startswith(read(joinpath(dir, "g.svg"), String), "<svg")

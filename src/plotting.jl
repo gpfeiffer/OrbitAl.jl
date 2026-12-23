@@ -16,7 +16,7 @@ export D3Graph, write_d3, write_d3_edges, write_d3_col_edges
 
 """
     D3Graph(edges; labels, tips, groups, rank, names, directed,
-            width = 800, height = 600)
+            width = 800, height = 600, layout = :force)
 
 A graph to be drawn by d3, with the `edges` `(i, j)` or `(i, j, label)`,
 such as the `edges` of [`orbit_with_edges`](@ref
@@ -49,8 +49,11 @@ whole graph and `PNG` saves a picture.  It loads d3 from d3js.org.
 
 Where the page cannot be shown, as in a notebook exported to LaTeX or PDF,
 a graph with at most 1000 nodes is shown as a picture (SVG), with a layout
-computed in Julia: the same layered layout for a Hasse diagram, and a
-force layout otherwise.  All pictures share one scale, so a small graph
+computed in Julia: the same layered layout for a Hasse diagram, and
+otherwise a force layout, or with `layout = :stress` a layout whose
+distances follow the distances in the graph (stress majorization), often
+with fewer crossings in large regular graphs.  The page always uses its own
+forces.  All pictures share one scale, so a small graph
 gives a small picture; only a graph too large for `width` x `height` is
 shrunk to fit, with smaller nodes.
 
@@ -79,11 +82,15 @@ struct D3Graph
     directed::Bool
     width::Int
     height::Int
+    layout::Symbol                    # the picture: :force or :stress
 end
 
 function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
                  rank = nothing, names = nothing,
-                 directed = isnothing(rank), width = 800, height = 600)
+                 directed = isnothing(rank), width = 800, height = 600,
+                 layout = :force)
+    errLayout() = ArgumentError("layout must be :force or :stress")
+    layout in (:force, :stress) || throw(errLayout())
     ends = Any[e[k] for e in edges for k in 1:2]
     nodes, index = if all(x -> x isa Integer, ends)
         m = isnothing(labels) || labels isa Function ?
@@ -140,7 +147,7 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
         push!(links, (i, j, k, Int(back)))
     end
     return D3Graph(labs, tps, grp, rnk, links, string.(nms), directed,
-                   width, height)
+                   width, height, layout)
 end
 
 ##  the values xs numbered 1, 2, ... in the order of first appearance
@@ -299,6 +306,58 @@ function forceLayout(adj; steps = 300)
     return x, y
 end
 
+##  the distances from node s in the graph with neighbours adj, by BFS;
+##  -1 for nodes out of reach
+function graphDistances(adj, s)
+    d = fill(-1, length(adj))
+    d[s] = 0
+    queue = [s]
+    k = 1
+    while k <= length(queue)
+        x = queue[k]
+        k += 1
+        for y in adj[x]
+            d[y] < 0 || continue
+            d[y] = d[x] + 1
+            push!(queue, y)
+        end
+    end
+    return d
+end
+
+##  a stress layout (localized stress majorization, after Gansner, Koren
+##  and North): each node in turn moves to the mean, weighted by d^-2, of
+##  the places at distance d from the others in its direction, d the
+##  distance in the graph (nodes out of reach one more than the largest
+##  distance); from places on a spiral, as forceLayout, in units of the
+##  length of a link
+function stressLayout(adj; sweeps = 200)
+    n = length(adj)
+    x = [sqrt(k + 0.5) * cos(2.39996 * k) for k in 1:n]
+    y = [sqrt(k + 0.5) * sin(2.39996 * k) for k in 1:n]
+    dist = [graphDistances(adj, s) for s in 1:n]
+    far = maximum(maximum, dist; init = 0) + 1
+    for d in dist
+        replace!(d, -1 => far)
+    end
+    for sweep in 1:sweeps, i in 1:n
+        sx, sy, sw = 0.0, 0.0, 0.0
+        for j in 1:n
+            j == i && continue
+            d = dist[i][j]
+            w = 1 / d^2
+            ex, ey = x[i] - x[j], y[i] - y[j]
+            r = max(hypot(ex, ey), 1e-9)
+            sx += w * (x[j] + d * ex / r)
+            sy += w * (y[j] + d * ey / r)
+            sw += w
+        end
+        sw > 0 || continue
+        x[i], y[i] = sx / sw, sy / sw
+    end
+    return x, y
+end
+
 xmlEscape(s) = replace(s, '&' => "&amp;", '<' => "&lt;", '>' => "&gt;",
                        '"' => "&quot;")
 
@@ -313,7 +372,7 @@ function svg(io::IO, g::D3Graph)
     n = length(g.labels)
     adj = neighbours(g)
     if isempty(g.rank)
-        x, y = forceLayout(adj)
+        x, y = g.layout == :stress ? stressLayout(adj) : forceLayout(adj)
     else
         x, y = layeredLayout(g.rank, adj)
         y .*= 0.75                              # levels a little closer
