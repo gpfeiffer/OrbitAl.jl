@@ -69,6 +69,12 @@ end
 Link(point, id::T, next = nothing) where T =
     Link{T}(point, T[], [point], Dict(point => id), next)
 
+# the transversal element of `link` that takes its base point to `y`
+transversal(link::Link, y) = link.reps[y]
+
+# is `y` in the orbit of the base point of `link`?
+inOrbit(link::Link, y) = haskey(link.reps, y)
+
 """
     sift(chain, g)
 
@@ -81,8 +87,8 @@ sift(::Nothing, g) = g
 
 function sift(link::Link, g)
     y = link.point^g
-    haskey(link.reps, y) || return g
-    return sift(link.next, g / link.reps[y])
+    inOrbit(link, y) || return g
+    return sift(link.next, g / transversal(link, y))
 end
 
 """
@@ -114,8 +120,8 @@ function liftBase(chain, imgs, id)
     for y in imgs
         isnothing(link) && throw(errBase())
         z = y^(id / h)
-        haskey(link.reps, z) || return nothing
-        h = link.reps[z] * h
+        inOrbit(link, z) || return nothing
+        h = transversal(link, z) * h
         link = link.next
     end
     return h, link
@@ -145,7 +151,7 @@ function lexMin(chain, g)
     while !isnothing(link)
         h = g                       # bound once, for the closure
         y = argmin(x -> x^h, link.orbit)
-        g = link.reps[y] * g
+        g = transversal(link, y) * g
         link = link.next
     end
     return g
@@ -165,7 +171,8 @@ function add!(link::Link, h; residues = nothing)
     push!(link.gens, h)                     # h fixes the earlier base points
     extend!(link)
     for y in link.orbit, a in link.gens
-        r = sift(link.next, link.reps[y] * a / link.reps[y^a])
+        r = sift(link.next, transversal(link, y) * a /
+                            transversal(link, y^a))
         if isidentity(r)
             isnothing(residues) || push!(residues, r)
             continue
@@ -232,7 +239,7 @@ of the chain.
 """
 randomGroupElement(::Nothing, id) = id
 randomGroupElement(link::Link, id) =
-    randomGroupElement(link.next, id) * link.reps[rand(link.orbit)]
+    randomGroupElement(link.next, id) * transversal(link, rand(link.orbit))
 
 """
     base(chain)
@@ -319,7 +326,7 @@ function backtrack!(found, link, g, i, accept, prune)
     end
     nodes = 1
     for y in link.orbit
-        h = link.reps[y] * g
+        h = transversal(link, y) * g
         prune(h, i) || continue
         nodes += backtrack!(found, link.next, h, i + 1, accept, prune)
     end
@@ -337,10 +344,10 @@ function first_leaf(link, g, i, accept, prune, forced = (g, i) -> 0)
         ys = link.orbit
     else
         y = findfirst(==(t), g.list)                  # t^(g^-1)
-        ys = haskey(link.reps, y) ? (y,) : ()
+        ys = inOrbit(link, y) ? (y,) : ()
     end
     for y in ys
-        h = link.reps[y] * g
+        h = transversal(link, y) * g
         prune(h, i) || continue
         f = first_leaf(link.next, h, i + 1, accept, prune, forced)
         isnothing(f) || return f
@@ -365,7 +372,7 @@ function subgp_gens(link, accept, prune = (g, i) -> true, i = 1,
     gens = subgp_gens(link.next, accept, prune, i + 1, forced)
 
     # the orbits of the generators found so far, by Union-Find
-    parent = collect(domain(link.reps[link.point]))
+    parent = collect(domain(transversal(link, link.point)))
     function adjoin!(g)
         for p in eachindex(parent)
             unite!(parent, p, p^g)
@@ -375,7 +382,7 @@ function subgp_gens(link, accept, prune = (g, i) -> true, i = 1,
 
     for y in link.orbit
         find(parent, y) == find(parent, link.point) && continue
-        t = link.reps[y]
+        t = transversal(link, y)
         prune(t, i) || continue
         g = first_leaf(link.next, t, i + 1, accept, prune, forced)
         isnothing(g) || begin
@@ -390,8 +397,8 @@ end
 function sifts(link, g, i)
     i == 0 && return true
     y = link.point^g
-    haskey(link.reps, y) || return false
-    return sifts(link.next, g / link.reps[y], i - 1)
+    inOrbit(link, y) || return false
+    return sifts(link.next, g / transversal(link, y), i - 1)
 end
 
 """
@@ -841,8 +848,7 @@ function ChainIndex(chain, n)
             p[y] = d - 1
         end
         push!(pos, p)
-        rs = link.reps
-        us = [rs[y] for y in link.orbit]
+        us = [transversal(link, y) for y in link.orbit]
         push!(reps, us)
         push!(invs, [invperm(u.list) for u in us])
         link = link.next
