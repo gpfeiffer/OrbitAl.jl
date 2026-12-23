@@ -657,6 +657,33 @@ end
     @test_throws ArgumentError coxeterMat([2 -1; -4 2])     # affine A1: s_1 s_2 of infinite order
 end
 
+@testset "Parabolic complements" begin
+    using OrbitAl.coxeter, OrbitAl.permgroup
+    # N_W(W_J) = W_J ⋊ N_J, for one J in each shape: the generators
+    # stabilize J, the ears are involutions, and the orders multiply,
+    # against `normalizer`
+    for (series, n) in [("A", 3), ("B", 3), ("D", 4), ("F", 4)]
+        W = CoxeterGp(series, n)
+        for J in first.(shapes(W))
+            c = parabolicComplement(W, J)
+            gens = collect(union(c.ears, c.eyes))
+            @test all(g -> sort([j^g for j in J]) == J, gens)
+            @test all(x -> isidentity(x * x), c.ears)
+            WJ = PermGp(W.gens[J], W.one)
+            @test size(WJ) * size(PermGp(gens, W.one)) ==
+                  size(normalizer(W, WJ))
+        end
+    end
+    # eyes: in D4 only for the shape of type A2, one eye and no ears
+    W = CoxeterGp("D", 4)
+    eyed(W) = [J for J in first.(shapes(W))
+               if !isempty(parabolicComplement(W, J).eyes)]
+    @test eyed(W) == [[1, 3]]
+    c = parabolicComplement(W, [1, 3])
+    @test isempty(c.ears) && order(only(c.eyes)) == 2
+    @test length(eyed(CoxeterGp("E", 6))) == 1
+end
+
 @testset "Coxeter Series and Ranks" begin
     using OrbitAl.coxeter
     for (series, n) in [("E", 9), ("G", 2), ("H", 5), ("C", 1), ("D", 1), ("Z", 4), ("a", 3), ("F", 5)]
