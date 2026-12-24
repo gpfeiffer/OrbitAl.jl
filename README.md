@@ -48,8 +48,18 @@ This package is developed, documented and tested with Claude Code.
 
 ## Installation
 
+OrbitAl is registered in Julia's General registry and needs Julia
+1.10 or later:
+
 ```julia
 using Pkg
+Pkg.add("OrbitAl")
+```
+
+or `] add OrbitAl` at the REPL.  The development version, from the
+`main` branch on GitHub:
+
+```julia
 Pkg.add(url="https://github.com/gpfeiffer/OrbitAl.jl")
 ```
 
