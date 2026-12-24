@@ -1622,6 +1622,19 @@ end
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
 end
 
+@testset "Schreier-Sims: random elements" begin
+    PR = OrbitAl.simsgroup.productReplacement
+    next! = OrbitAl.simsgroup.randomElement!
+    gens = permgroups.m24
+    chain = schreier_sims(gens, Perm(24))
+    pr = PR(gens, Perm(24), Random.Xoshiro(24))
+    elts = [next!(pr) for _ in 1:200]
+    @test all(g -> memberOfGroup(chain, g), elts)
+    @test length(unique(elts)) == 200
+    @test sizeOfGroup(schreier_sims(elts, Perm(24))) == sizeOfGroup(chain)
+    @test_throws ArgumentError PR(Perm[], Perm(24), Random.Xoshiro(1))
+end
+
 @testset "Schreier-Sims" begin
     G = SimsGp(transpositions(6), Perm(6))
     @test size(G) == 720 && rand(G) in G && size(SimsGp([], Perm(6))) == 1
