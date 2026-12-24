@@ -288,21 +288,21 @@ function siftLink(link, g)
     return g, nothing
 end
 
-# add the residue `r`, which stopped at `link`, to the generators there,
-# without Schreier generators; if it fixes the whole base of `chain`, to
-# a new link at the end
-function addResidue!(chain, r, link)
-    if isnothing(link)
-        link = chain
-        while !isnothing(link.next)
-            link = link.next
+# add the residue `r`, which stopped at the link `stop`, to the generators
+# of all links up to that one, without Schreier generators: it lies in the
+# group of each of them, whose orbits must be closed under it.  If it fixes
+# the whole base (`stop` is `nothing`), a new link at the end is the last.
+function addResidue!(chain, r, stop)
+    link = chain
+    while true
+        push!(link.gens, r)
+        extend!(link)
+        link === stop && return chain
+        if isnothing(link.next)
+            stop = link.next = Link(last_moved(r), one(r); link.tree)
         end
-        link.next = Link(last_moved(r), one(r); link.tree)
         link = link.next
     end
-    push!(link.gens, r)
-    extend!(link)
-    return chain
 end
 
 # randomized Schreier-Sims: sift the generators, then random elements,
@@ -344,12 +344,13 @@ element used.  The chain is the same, with the same strong generators.
 
 With `random = k > 0` the algorithm is randomized: it sifts the
 generators, then random elements (by product replacement, from `rng`),
-and adds each residue that is not the identity to the link where it
-stopped, without Schreier generators.  It stops when `k` random elements
-in a row sift through, or as soon as the order of the chain reaches
-`order`, if given.  The order of the chain (`sizeOfGroup`) is a lower
-bound for the group order; it is the group order if it reaches `order`,
-and otherwise with an error probability of about ``2^{-k}`` at most.
+and adds each residue that is not the identity to the links up to the
+one where it stopped, without Schreier generators.  It stops when `k`
+random elements in a row sift through, or as soon as the order of the
+chain reaches `order`, if given.  The order of the chain (`sizeOfGroup`)
+is a lower bound for the group order; it is the group order if it reaches
+`order`, and otherwise with an error probability of about ``2^{-k}`` at
+most.
 `residues` is not available then.
 
 # Examples
@@ -983,7 +984,10 @@ tables, which number its elements without hashing.  With base points
 ``d_i`` of the ``u_i`` in the orbits, from 0, are its *digits*
 (see [`chainDigits`](@ref)).  Its number, from 1, is ``g`` in mixed
 radix, with ``d_1`` the most significant digit: `E(g)` for a
-`ChainIndex` `E`, and [`chainElement`](@ref) is the inverse.
+`ChainIndex` `E`, and [`chainElement`](@ref) is the inverse.  The group
+order must fit into an `Int`.  `E(g)` is meant for elements ``g`` of the
+group: it looks only at the images of the base points, and is a `KeyError`
+if no element of the group has these images.
 
 The fields are `base`, `orbits` (orbit `i` in the order of the digits),
 `pos` (`pos[i][y]`, the digit of the point `y` in orbit `i`, `-1` if it
@@ -1017,6 +1021,8 @@ struct ChainIndex
 end
 
 function ChainIndex(chain, n)
+    errOrder() = ArgumentError("the group order exceeds typemax(Int)")
+    sizeOfGroup(chain) <= typemax(Int) || throw(errOrder())
     base, orbits, pos = Int[], Vector{Int}[], Vector{Int}[]
     invs, reps = Vector{Vector{Int}}[], Vector{Perm}[]
     link = chain
@@ -1080,21 +1086,11 @@ function chainDigits(E::ChainIndex, imgs,
     return ds
 end
 
-##  the number of the element g, from 1
-##  (each digit d_i is found with the earlier ones, so they are kept in a
-##  small buffer)
+##  the number of the element g, from 1, with its digits written into ds
 function (E::ChainIndex)(g::Perm, ds = zeros(Int, length(E.base)))
-    x = g.list
-    idx = 1
-    @inbounds for i in eachindex(E.base)
-        y = x[E.base[i]]
-        for j in 1:i-1                        # y^(u_1^-1 ... u_(i-1)^-1)
-            y = E.invs[j][ds[j]+1][y]
-        end
-        ds[i] = E.pos[i][y]
-        idx += ds[i] * E.strides[i]
-    end
-    return idx
+    found = chainDigits(E, (b^g for b in E.base), ds)
+    isnothing(found) && throw(KeyError(g))
+    return sum(prod, zip(ds, E.strides); init = 1)
 end
 
 """

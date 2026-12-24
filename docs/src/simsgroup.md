@@ -26,9 +26,11 @@ every element sifts through.  A residue that is not the identity always
 makes the chain larger: its base image is new at the link where it
 stopped, or it fixes the whole base and starts a new link.  So a chain
 that reaches a known group order `n` is complete; without one, `k` random
-elements in a row that sift through make a wrong answer unlikely, as a
-proper subgroup holds at most half of the elements.  For ``Fi_{23}`` on
-31671 points, with `tree = true`, this takes 0.2 s instead of 16 minutes.
+elements in a row that sift through make a wrong answer unlikely: a residue
+is added to every link up to the one where it stopped, so the orbits are
+closed under the generators, and then at most half of the elements sift
+through an incomplete chain.  For ``Fi_{23}`` on 31671 points, with
+`tree = true`, this takes 0.3 s instead of 16 minutes.
 
 This module is loaded on demand, with `using OrbitAl.simsgroup`.
 

@@ -99,6 +99,27 @@ end
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
 end
 
+@testset "Numbering Elements by the Chain" begin
+    gens = [Perm([2, 3, 1, 4, 5]), Perm([1, 2, 3, 5, 4])]
+    G = SimsGp(gens, Perm(5))
+    E = ChainIndex(schreier_sims(gens, Perm(5); base = [1, 4]), 5)
+    @test sort([E(g) for g in elements(G)]) == 1:6
+    @test all(E(chainElement(E, i, Perm(5))) == i for i in 1:6)
+    # not in G, which has the orbits 1:3 and 4:5
+    g = Perm([1, 2, 4, 3, 5])
+    @test_throws KeyError E(g)
+    _, class = OrbitAl.simsgroup.elementClasses(G)
+    @test_throws KeyError class[g]
+    # the numbers of the elements must fit into an Int
+    chain(n) = schreier_sims(transpositions(n), Perm(n))
+    E = ChainIndex(chain(20), 20)
+    @test all(1:20) do _
+        g = rand(Perm, 20)
+        chainElement(E, E(g), Perm(20)) == g
+    end
+    @test_throws ArgumentError ChainIndex(chain(21), 21)
+end
+
 @testset "Schreier-Sims: random elements" begin
     PR = OrbitAl.simsgroup.productReplacement
     next! = OrbitAl.simsgroup.randomElement!
@@ -132,6 +153,15 @@ end
         n = length(id.list)
         @test all(memberOfGroup(b, randomGroupElement(a, id)) &&
                   !memberOfGroup(b, rand(Perm, n)) for _ in 1:20)
+    end
+    # without `order`: an (n-1)-cycle and a transposition, whose chains
+    # are incomplete if a residue is added only where it stopped
+    n = 20
+    gens = [Perm([2:n-1; 1; n]), Perm([n; 2:n-1; 1])]
+    @test all(1:100) do seed
+        chain = schreier_sims(gens, Perm(n); random = 20,
+                              rng = Random.Xoshiro(seed))
+        sizeOfGroup(chain) == factorial(n)
     end
     @test isnothing(schreier_sims([Perm(4)], Perm(4); random = 5))
     @test_throws ArgumentError schreier_sims(permgroups.m24, Perm(24);
