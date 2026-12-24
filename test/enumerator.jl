@@ -1,0 +1,61 @@
+##  Tests for src/enumerator.jl
+using Test
+import Random
+using OrbitAl
+using OrbitAl.presentations
+using OrbitAl.enumerator
+
+Random.seed!(20261205)          # the random tests below are reproducible
+
+@testset "Coset Enumeration" begin
+    for (name, index, order) in [(:A2, 3, 6), (:A3, 4, 24), (:G4, 8, 24),
+            (:G5, 24, 72), (:G6, 16, 48), (:G7, 48, 144), (:G8, 24, 96),
+            (:G9, 48, 192), (:G10, 72, 288), (:G11, 144, 576),
+            (:G12, 24, 48), (:G13, 48, 96), (:G17, 240, 1200),
+            (:G24, 42, 336), (:G29, 160, 7680), (:G333, 9, 54)]
+        G = getfield(presentations, name)
+        T = coset_table(G, G.sbgp)
+        @test T.active == index == length(active_cosets(T))
+        @test length(perms(T)) == length(G.gens)
+        @test sizeOfGroup(PermGp(coset_table(G, Vector{Int}[]))) == order
+    end
+    # the Fibonacci group F(2,7), cyclic of order 29, after many more cosets
+    T = coset_table(presentations.F27, presentations.F27.sbgp)
+    @test T.active == 29 && length(T.parent) == 123415
+
+    # the tables are complete, and the relators (signed letters in G24) and
+    # the subgroup generators close
+    for name in (:G4, :G12, :G333, :G24, :M12)
+        G = getfield(presentations, name)
+        P = perms(coset_table(G, G.sbgp))
+        g(s) = s < 0 ? G.invr[-s] : s
+        act(x, w) = foldl((y, s) -> y^P[g(s)], w; init = x)
+        n = length(P[1].list)
+        @test all(act(x, [l; -reverse(r)]) == x for x in 1:n for (l, r) in G.rels)   # l r^-1 = 1
+        @test all(act(1, w) == 1 for w in G.sbgp)
+    end
+    @test coset_table(presentations.A2, [Int[]]).active == 6      # the empty word
+    let G = presentations.G24                                    # a signed letter in a subgroup word
+        @test coset_table(G, [[-1]]).active == coset_table(G, [[G.invr[1]]]).active
+    end
+end
+
+@testset "Reidemeister-Schreier" begin
+    for (name, counts) in [(:A3, (4, 6, 18)), (:G333, (9, 16, 57)), (:G24, (42, 34, 192))]   # G24: signed letters
+        G = getfield(presentations, name)
+        rs = reidemeister_schreier(G, G.sbgp)
+        @test (rs.index, length(rs.edges), length(rs.rels)) == counts
+        # the relators hold for the Schreier generators, in the regular representation
+        Q = perms(coset_table(G, Vector{Int}[]))
+        t(x) = prod(Q[rs.word[x]]; init = one(Q[1]))
+        val = [t(x) * Q[s] / t(x^rs.perms[s]) for (x, s) in rs.edges]
+        ev(w) = prod((k > 0 ? val[k] : inv(val[-k]) for k in w); init = one(Q[1]))
+        @test all(isidentity(ev(w)) for w in rs.rels)
+    end
+    # Nielsen-Schreier: a subgroup of index n in F_2 is free of rank n + 1
+    F2 = (gens = [1, 2, 3, 4], invr = [3, 4, 1, 2], rels = Vector{Vector{Int}}[])
+    for H in [[[1, 1], [2], [1, 2, 3]], [[1, 1, 1], [2], [1, 2, 3], [1, 1, 2, 3, 3]]]
+        rs = reidemeister_schreier(F2, H)
+        @test length(rs.edges) == rs.index + 1 && isempty(rs.rels)
+    end
+end

@@ -8,8 +8,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run all tests
 julia --project -e 'using Pkg; Pkg.test("OrbitAl")'
 
-# Run a single test file interactively
-julia --project test/runtests.jl
+# Run the tests of some modules only (one file per module in test/)
+julia --project -e 'using Pkg; Pkg.test("OrbitAl"; test_args = ["simsgroup", "coset"])'
+
+# Run one module's test file on its own
+julia --project test/simsgroup.jl
 
 # Build documentation locally
 julia --project=docs docs/make.jl
@@ -66,6 +69,7 @@ OrbitAl.jl is a Julia package for computational group theory and orbit algorithm
 - The caret `^` operator is heavily overloaded: `x ^ g` applies permutation `g` to point/set/word `x`, and `g ^ h` conjugates `g` by `h`.
 - `orbit` and `orbitl` return the orbit as a `Vector` in the same order (`orbit` scans the list, `orbitl` uses a `Dict`).  `Orbit` is something else: the type of a class `x^G`, made by `^` and `conjClasses`, equal and hashed by its first element.
 - Code style: no line beyond column 77 (count characters, not bytes); a negated guard is `cond || begin ... end` rather than `if !cond`, one statement per line inside, and a single statement without `begin` (`cond || stmt`); several statements in one parenthesis, `cond || (a; b)`, become such a block, while a plain line `a; b` is fine.  An error check that does not fit on one line is written as a named error on one line, `err() = ArgumentError("...")` (`ErrorException` for `error(...)`), then `cond || throw(err())`: the `throw(...)` is never split across lines, and the message is built only when thrown.  Local functions are hoisted, so with several checks in one function each gets its own name (`errInvr()`, `errQ()`, ...).  Comments say what the code does.
+- Tests: `test/<module>.jl` for each module, with its own `using` lines (every module it uses, not only the one under test) and its own `Random.seed!`, so it runs alone; `test/runtests.jl` includes the files listed in `FILES` (dependency order; a new module adds its file there), each in a module of its own, so no names leak between files.
 - The coset enumeration files (`presentations.jl`, `enumerator.jl`, `coset.jl`) are experimental and not yet part of the exported API.
 
 ## Documentation
