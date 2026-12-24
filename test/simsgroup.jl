@@ -21,6 +21,15 @@ function Base.:^(i::Int, x::OnPairings)
 end
 OrbitAl.permutation.isidentity(x::OnPairings) = all(i^x == i for i in 1:3)
 
+# permutations of 1:6 acting on the blocks 1:2, 3:4, 5:6
+struct OnBlocks
+    p::Perm
+end
+Base.:*(x::OnBlocks, y::OnBlocks) = OnBlocks(x.p * y.p)
+Base.:/(x::OnBlocks, y::OnBlocks) = OnBlocks(x.p / y.p)
+Base.:^(i::Int, x::OnBlocks) = cld((2i)^x.p, 2)
+OrbitAl.permutation.isidentity(x::OnBlocks) = all(i^x == i for i in 1:3)
+
 @testset "Schreier-Sims: other elements, residues" begin
     gens = OnPairings.([Perm([2, 1, 3, 4]), Perm([2, 3, 4, 1])])
     residues = OnPairings[]
@@ -97,6 +106,19 @@ end
                           residues, tree = true)
     @test chain.tree && sizeOfGroup(chain) == 6
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
+end
+
+@testset "Schreier-Sims: residues and their conjugates" begin
+    # a subgroup of C2 wr S3 on its blocks 1:2, 3:4, 5:6: the residues
+    # generate the kernel, of order 8, only with their conjugates
+    gens = [Perm([4, 3, 1, 2, 5, 6]), Perm([5, 6, 3, 4, 1, 2])]
+    residues = OnBlocks[]
+    chain = schreier_sims(OnBlocks.(gens), OnBlocks(Perm(6)); base = 1:3,
+                          residues)
+    K = [x.p for x in residues]
+    @test size(PermGp(gens, Perm(6))) == 48 && sizeOfGroup(chain) == 6
+    @test size(PermGp(K, Perm(6))) == 4
+    @test size(PermGp(orbitx(gens, K, ^), Perm(6))) == 8
 end
 
 @testset "Numbering Elements by the Chain" begin

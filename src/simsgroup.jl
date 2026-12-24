@@ -222,8 +222,9 @@ Add the permutation `h`, which fixes the earlier base points, to the
 generators of `link`, and extend the rest of the chain by the Schreier
 generators of `link` that do not sift through it.  The residues that do,
 identities, are pushed to the vector `residues`, if given: for elements
-that are identities only in their action on the points, they generate the
-kernel of that action.
+that are identities only in their action on the points, they and their
+conjugates in the group generate the kernel of that action (the residues
+alone may generate a smaller group).
 """
 function add!(link::Link, h; residues = nothing)
     push!(link.gens, h)                     # h fixes the earlier base points
