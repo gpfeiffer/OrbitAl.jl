@@ -27,6 +27,9 @@ e1
 
 julia> SparseVec(Rational{Int}[0 1 0 4])
 e2 + (4)e4
+
+julia> print(dense(v, 4))
+Rational{Int64}[1, 0, 2, 0]
 ```
 
 ---
@@ -37,4 +40,5 @@ e2 + (4)e4
 OrbitAl.sparsevec.SparseVec
 OrbitAl.sparsevec.unitVec
 OrbitAl.sparsevec.drop
+OrbitAl.sparsevec.dense
 ```

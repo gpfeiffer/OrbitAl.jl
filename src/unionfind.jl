@@ -435,12 +435,16 @@ inspan!(E::Eliminator{T}, v::SparseVec{T}) where T =
 
 """
     coordinates!(E::Eliminator, z, m)
+    coordinates!(E::Eliminator, list, x, z)
 
 The coordinates of the vector `z` in terms of the inputs ``b_1, \\dots,
 b_{m-1}`` of `E`, where each ``b_l`` was added with the combination
 ``e_l``, as by `coordinates!` itself.  If `z` is not in their span, it is
 added as the new input ``b_m`` and its coordinates are ``e_m``.  Returns
 the coordinates and whether `z` was added.
+
+The second form keeps the inputs in `list`: it adds `x`, whose sparse vector
+is `z`, to `list` if `z` is new, and returns only the coordinates.
 
 # Examples
 ```jldoctest
@@ -462,6 +466,12 @@ function coordinates!(E::Eliminator{T}, z::SparseVec{T}, m::Int) where T
     r = eliminate!(E, z, em)         # r = e_m - the coordinates of z
     isnothing(r) && return em, true
     return em - r, false
+end
+
+function coordinates!(E::Eliminator, list::AbstractVector, x, z::SparseVec)
+    c, new = coordinates!(E, z, length(list) + 1)
+    new && push!(list, x)
+    return c
 end
 
 """

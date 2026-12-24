@@ -28,7 +28,7 @@ using ..permutation
 using ..permgroup: PermGp
 using ..cyclotomics: Cyc, conductor, coefficients, galoisOrbit
 using ..modn: mobius, totient
-using ..sparsevec: SparseVec
+using ..sparsevec: SparseVec, dense
 using ..unionfind: Eliminator, coordinates!
 using ..chartab: CharTable
 using ..syt: partitions
@@ -260,27 +260,16 @@ end
 
 ##  a Z-basis of the lattice spanned by cands: an independent subset B and
 ##  the coordinates of all candidates in B, by linear Union-Find with
-##  witnesses (`coordinates!` on an `Eliminator`, as in
-##  `linear.spinning_with_images`: a candidate that does not reduce to 0 is
-##  new, and joins B), cleared of
-##  denominators and brought to echelon form over Z.  Returns B, the basis as
-##  coordinates in B, and the Gram matrix of B.
+##  witnesses (`coordinates!`, as in `linear.spinning_with_images`), cleared
+##  of denominators and brought to echelon form over Z.  Returns B, the basis
+##  as coordinates in B, and the Gram matrix of B.
 function zBasis(h, cands)
     B = eltype(cands)[]
     E = Eliminator{Q}()                            # the span of B
-    function coords!(z, rz)               # rz: z as a rational vector
-        c, new = coordinates!(E, rz, length(B) + 1)
-        new && push!(B, z)
-        return c
-    end
-    cs = [coords!(v, rv) for (v, rv) in zip(cands, rationalVecs(cands))]
+    cs = [coordinates!(E, B, v, rv)
+          for (v, rv) in zip(cands, rationalVecs(cands))]
     d = length(B)
-    function todense(c)
-        x = zeros(Q, d)
-        x[c.poss] = c.vals
-        return x
-    end
-    coords = todense.(cs)
+    coords = [dense(c, d) for c in cs]
     Gm = Q[scalarProduct(h, u, v) for u in B, v in B]
     D = lcm([denominator(c) for v in coords for c in v])
     rows = [BigInt.(D .* v) for v in coords]

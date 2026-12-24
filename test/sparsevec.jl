@@ -15,6 +15,8 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test SparseVec(Rational{Int}[0 0 0]) == zero(v)
     @test v[3] == 3 && v[2] == 0 && v[7] == 0
     @test length(v) == 2
+    @test dense(v, 4) == [1, 0, 3, 0] && SparseVec(dense(v, 3)) == v
+    @test_throws BoundsError dense(v, 2)
     @test drop(v, 3) == e(1) && drop(v, 2) == v && iszero(drop(e(1), 1))
     @test drop(v, 1) + v[1] * e(1) == v
     for _ in 1:20    # addition agrees with dense addition, cancellations included

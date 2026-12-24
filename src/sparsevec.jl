@@ -8,7 +8,7 @@
 ##
 module sparsevec
 
-export SparseVec, unitVec, drop
+export SparseVec, unitVec, drop, dense
 
 """
     SparseVec{T}
@@ -88,6 +88,18 @@ The vector `v` without its coefficient at position `i`.
 function drop(v::SparseVec, i::Int)
     keep = v.poss .!= i
     return SparseVec(v.poss[keep], v.vals[keep])
+end
+
+"""
+    dense(v::SparseVec, n)
+
+The vector `v` as a plain `Vector` of length `n`, which is at least the last
+position of `v`.
+"""
+function dense(v::SparseVec, n::Int)
+    x = zeros(eltype(v), n)
+    x[v.poss] = v.vals
+    return x
 end
 
 ##  merge the two sorted lists of positions, adding where they meet

@@ -16,7 +16,7 @@
 module palg
 
 export PAlg, PElt
-export basis, element, basisInverse, tau, coefficient, mul, scale, inverse
+export basis, element, basisInverse, tau, coefficient, mul, scale
 export coeffs, fromcoeffs, multMatrix, zeroc, onec
 export cyclicAlg, iscyclic, ugen, uinv, upow, squareParams
 export withAcc, addall, sumall
