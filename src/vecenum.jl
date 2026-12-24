@@ -10,6 +10,7 @@
 module vecenum
 
 using ..sparsevec
+import ..sparsevec: nonzero
 import ..unionfind: unite!, isunit, commutes, echelon!, lastInactive
 import ..enumerator: cyclicReduce, isInvolution, is_active, active_cosets
 
@@ -31,10 +32,7 @@ generator `start[x]`, one of the first cosets ``x_1, \\dots, x_m``.  The
 `relators` act as 0 on every coset, the `modrels` only on the module
 generators: each is a list of terms `(j, c, word)`, for ``c\\, x_j.w``
 (on the image of ``x_j`` under `parent`, should it be eliminated).  The
-`queue` holds the tasks still to be done: a relator at a coset, a module
-relator, or a dead row; `watch` maps an unknown entry `(x, s)` to the
-tasks that wait for it, and `waiting` a waiting task to the number of its
-entries still to be found.
+letters of the words are `1:nletters`, the generators of the algebra.
 """
 mutable struct VectorTable{C}
     one::C                                     # the coefficient 1
@@ -45,16 +43,18 @@ mutable struct VectorTable{C}
     dead::Vector{Tuple{Int, Int, SparseVec{C}}}    # rows of dead cosets
     pending::Vector{SparseVec{C}}              # relations without a unit
     relators::Vector{Vector{Tuple{C, Vector{Int}}}}
-    ngens::Int
+    nletters::Int                              # generators of the algebra
     modrels::Vector{Vector{Tuple{Int, C, Vector{Int}}}}  # at x_j only
-    queue::Vector{NTuple{3, Int}}              # tasks still to be done
-    watch::Dict{Tuple{Int, Int}, Vector{NTuple{3, Int}}}  # waiting tasks
-    waiting::Dict{NTuple{3, Int}, Int}         # task => wakes still needed
+    # the tasks still to be done, those that wait for an unknown entry
+    # (x, s), and for each of these the number of wakes it still needs
+    queue::Vector{NTuple{3, Int}}
+    watch::Dict{Tuple{Int, Int}, Vector{NTuple{3, Int}}}
+    waiting::Dict{NTuple{3, Int}, Int}
 end
 
-VectorTable(c::C, relators, ngens, modrels = []) where C =
-    VectorTable{C}(c, [], [], [], Dict(), [], [], relators, ngens, modrels,
-                   [], Dict(), Dict())
+VectorTable(c::C, relators, nletters, modrels = []) where C =
+    VectorTable{C}(c, [], [], [], Dict(), [], [], relators, nletters,
+                   modrels, [], Dict(), Dict())
 
 basis(T::VectorTable, i) = SparseVec([i], [T.one])
 
@@ -80,7 +80,7 @@ const RELATOR, MODREL, DEAD = 1, 2, 3
 
 ##  a new coset x_j.word, with all relators to be applied at it
 function newcoset!(T::VectorTable, word, j = 1)
-    push!(T.next, fill(nothing, T.ngens))
+    push!(T.next, fill(nothing, T.nletters))
     push!(T.words, word)
     push!(T.start, j)
     x = length(T.next)
@@ -109,8 +109,7 @@ end
 
 function addUp(poss, vals)
     if all(k -> poss[k] < poss[k+1], 1:length(poss)-1)   # already in order
-        nz = .!iszero.(vals)
-        return SparseVec(poss[nz], vals[nz])
+        return nonzero(poss, vals)
     end
     ps, vs = Int[], similar(vals, 0)
     for k in sortperm(poss)
@@ -120,15 +119,15 @@ function addUp(poss, vals)
             vs[end] += vals[k]
         end
     end
-    nz = .!iszero.(vs)
-    return SparseVec(ps[nz], vs[nz])
+    return nonzero(ps, vs)
 end
 
 ##  find, with path compression: parent[i] is reduced to active cosets
 ##  when it is used, and stored, so that later finds do not walk the same
 ##  chain again; then every eliminated coset of v is replaced in one pass.
 ##  (Not in unionfind.find, which an Eliminator uses with coefficients
-##  that would have to follow.)
+##  that would have to follow.)  The recursion goes as deep as the chain is
+##  long: a chain of tens of thousands of cosets overflows the stack
 function find!(T::VectorTable, v::SparseVec)
     lastInactive(T.parent, v) > 0 || return v
     poss, vals = Int[], similar(v.vals, 0)
@@ -235,7 +234,7 @@ function unite!(T::VectorTable, v)
     i = unite!(T.parent, find!(T, v))
     i == -1 && push!(T.pending, v)
     i > 0 || return
-    for s in 1:T.ngens
+    for s in 1:T.nletters
         w = T.next[i][s]
         isnothing(w) || begin
             push!(T.dead, (i, s, w))
@@ -336,13 +335,12 @@ end
 ##  queued again only when all but one of them are known (or their cosets
 ##  died): a deduction needs one unknown entry, a relation none.
 ##  Registrations left from an earlier wait of the same task only count
-##  down early: a task queued too soon waits again
+##  down early: a task queued too soon waits again.  Unknown entries that
+##  merge or cancel are still counted: such a task is queued later than
+##  possible, but at the latest when all of its entries are known
 function drain!(T::VectorTable)
     while true
-        k = 0
-        while k < length(T.queue)          # the queue grows while we loop
-            k += 1
-            task = T.queue[k]
+        for task in T.queue                # the queue grows while we loop
             bs = run!(T, task)
             isnothing(bs) && continue
             T.waiting[task] = max(length(bs) - 1, 1)
@@ -386,24 +384,29 @@ as the coset enumerator allows, is an `ArgumentError`, unless `invr`, below,
 gives the inverse).  The generators `J` act on the first coset ``x_1`` as the
 coefficients `Jcoef`: scalars, such as `q`, or elements of the Hecke algebra
 ``H_J``, such as [`HElt`](@ref OrbitAl.hecke.HElt)s, acting from the left.
-Scalar coefficients come from a field, such as `Rational{Int}`: integers are
-an `ArgumentError`.
+The generators in `J` are distinct, with one coefficient each, all of one
+type.  Scalar coefficients come from a field, such as `Rational{Int}`, and
+are exact: integers and floating-point numbers are an `ArgumentError`.
 
 New cosets are defined in breadth-first order, or first along the words
 `defs`, in turn: from ``x_1`` along the word, at the first unknown entry,
 until the word is known.  Returns a [`VectorTable`](@ref
 OrbitAl.vecenum.VectorTable).  A relation without a unit coefficient
-waits; if any are left at the end, the active cosets span the module but need
-not be a basis.
+waits; if any are left at the end, there is a warning, and the active cosets
+span the module but need not be a basis.  This cannot happen over a field,
+but for example over `Zn{6}`, where even a module that is 0 can keep active
+cosets.
 
-For an algebra that is not a Hecke algebra, pass its relations as
-`relators`: a list of relators, each a list of pairs `(coefficient, word)`
-standing for the element ``\\sum c\\, T_w``, which acts as 0.  They replace
-the quadratic relations and the relations of `genrel`, which then only
-supplies the generators `genrel.gens`, and `q` is not used.  The words have
-to be positive.  The enumeration closes only if the relators determine the
-action, typically through a relation for each generator whose leading
-coefficient is a unit (for instance ``e^2 = \\delta e``, or ``T^2 = 0``).
+For an algebra that is not a Hecke algebra, pass its relations as `relators`:
+a list of relators, each a list of pairs `(coefficient, word)` standing for
+the element ``\\sum c\\, T_w``, which acts as 0.  They replace the quadratic
+relations and the relations of `genrel`, which then only supplies the
+generators `genrel.gens`.  The value of `q` is not used then, but its type
+is: without `Jcoef`, the coefficients have the common type of `q` and those
+of the relators.  The words have to be positive.  The enumeration closes only
+if the relators determine the action, typically through a relation for each
+generator whose leading coefficient is a unit (for instance
+``e^2 = \\delta e``, or ``T^2 = 0``).
 
 Further relations of the module go in `modrels`, in the same form: each
 relator ``m = \\sum c\\, T_w`` acts as 0 on ``x_1`` only, so the module is
@@ -418,18 +421,18 @@ quotient of the free module of rank ``m`` by the submodule that the
 generators of Linton's VE.  The module generators are the first ``m``
 cosets; `J` has to be empty, and the words `defs` start at ``x_1``.
 
-If the generators act invertibly, `invr` names the inverse `invr[s]` of
-each generator `s` (or 0, if it has none), as in the presentations of the
-[coset enumerator](@ref Coset-Enumeration), and a letter `-t` then stands
-for `invr[t]`.  (For a Hecke algebra, from `genrel`, the ``T_s`` are
-invertible, but not inverses of generators unless ``q = 1``: other `q`
-with a nonzero `invr` are an `ArgumentError`.)  The relators
+If the generators act invertibly, `invr` names the inverse `invr[s]` of each
+generator `s` (or 0, if it has none), as in the presentations of the [coset
+enumerator](@ref Coset-Enumeration), and a letter `-t` then stands for
+`invr[t]`.  (For a Hecke algebra, from `genrel`, the ``T_s`` are invertible,
+but not inverses of generators unless ``q = 1``, where each is its own
+inverse: any other nonzero `invr[s]` is an `ArgumentError`.)  The relators
 ``s \\, s^{-1} - 1`` are added, and the relation variants: for each relator
 ``a l - a r`` (``a`` a unit scalar, ``l`` and ``r`` words in invertible
 letters), all rotations of ``l r^{-1}`` and of its inverse ``r l^{-1}``, as
-relators ``w - 1``.  They are consequences of the
-others, but each gives deductions at every position of its cycle, where
-the relator itself gives them only at its end: fewer cosets are defined.
+relators ``w - 1``.  They are consequences of the others, but each gives
+deductions at every position of its cycle, where the relator itself gives
+them only at its end: fewer cosets are defined.
 
 # Examples
 
@@ -475,9 +478,8 @@ julia> rels = [[(1//1, [1, 1]), (-d, [1])], [(1//1, [2, 2]), (-d, [2])],
 julia> V = vector_enum((gens = [1, 2],), d, [1], [0//1]; relators = rels,
                        modrels = [[(1//1, [2, 1]), (-1//1, [2])]]);
 
-julia> active_cosets(V)
-1-element Vector{Int64}:
- 1
+julia> print(active_cosets(V))
+[1]
 
 julia> matrices(V)
 2-element Vector{Matrix{Rational{Int64}}}:
@@ -519,14 +521,23 @@ function vector_enum(genrel, q, J, Jcoef;
     m >= 1 || throw(errGens())
     errJ() = ArgumentError("J and Jcoef need a cyclic module, ngens = 1")
     m == 1 || isempty(J) || throw(errJ())
+    errJcoef() = ArgumentError("J needs distinct generators, and Jcoef " *
+        "one coefficient for each, of one type")
+    allunique(J) && length(J) == length(Jcoef) &&
+        all(h -> h isa typeof(first(Jcoef)), Jcoef) || throw(errJcoef())
     errInvr() = ArgumentError("invr must pair the generators 1:$n, or 0")
     isnothing(invr) || isInvolution(invr, n) || throw(errInvr())
-    errQ() = ArgumentError("invr with a Hecke algebra needs q = 1")
-    isnothing(invr) || relators !== nothing || isone(q) ||
-        all(iszero, invr) || throw(errQ())
-    c = isempty(Jcoef) ? one(q) : one(first(Jcoef))
+    errQ() = ArgumentError("invr with a Hecke algebra needs q = 1 and " *
+        "invr[s] = s, or 0")
+    isnothing(invr) || relators !== nothing || all(iszero, invr) ||
+        isone(q) && all(s -> invr[s] in (0, s), 1:n) || throw(errQ())
+    # the coefficient 1, of the type of Jcoef, or of q and the relators
+    c = !isempty(Jcoef) ? one(first(Jcoef)) : isnothing(relators) ? one(q) :
+        one(sum(one(a) for rel in relators for (a, _) in rel; init = one(q)))
     errField() = ArgumentError("coefficients need a field, not $(typeof(c))")
-    c isa Integer && throw(errField())
+    inv(c) isa typeof(c) || throw(errField())
+    errExact() = ArgumentError("coefficients have to be exact")
+    any(a -> a isa AbstractFloat, (q, c)) && throw(errExact())
     # with invr, a letter -t stands for invr[t] (0, an error, if none)
     letter(s) = s < 0 && !isnothing(invr) && -s <= n ? invr[-s] : s
     word(w) = Int[letter(s) for s in w]
@@ -552,20 +563,16 @@ function vector_enum(genrel, q, J, Jcoef;
     for j in 1:m                       # the module generators x_1, ..., x_m
         newcoset!(T, Int[], j)
     end
-    x = 1
     for (t, h) in zip(J, Jcoef)
-        T.next[x][t] = h * basis(T, x)
+        T.next[1][t] = h * basis(T, 1)
     end
     append!(T.queue, (MODREL, 0, r) for r in eachindex(T.modrels))
-    for word in defs                   # prescribed definitions first
-        underWordSprout!(T, word)
+    drain!(T)                          # finalize! needs a letter to do so
+    for w in defs                      # prescribed definitions first
+        underWordSprout!(T, w)
     end
-    x = 0
-    while x < length(T.next)           # the table grows while we loop
-        x += 1
-        for s in 1:T.ngens
-            finalize!(T, x, s)
-        end
+    for (x, _) in enumerate(T.next), s in 1:n  # grows while we loop
+        finalize!(T, x, s)
     end
     left = length(T.pending)
     left == 0 || @warn "$left relations without a unit coefficient left"
@@ -576,14 +583,16 @@ end
     matrices(T::VectorTable)
 
 The matrices of the generators on the active cosets, renumbered `1, ..., n`:
-row `k` of the matrix of `s` holds the coefficients of ``x_k.s``.  The table
+row `k` of the matrix of `s` holds the coefficients of the image under `s`
+of the `k`-th active coset.  The table
 has to be complete: an `ArgumentError` otherwise.
 """
 function matrices(T::VectorTable)
     acti = active_cosets(T)
     idx = Dict(x => k for (k, x) in enumerate(acti))
-    mats = [fill(zero(T.one), length(acti), length(acti)) for _ in 1:T.ngens]
-    for (k, x) in enumerate(acti), s in 1:T.ngens
+    n = length(acti)
+    mats = [fill(zero(T.one), n, n) for _ in 1:T.nletters]
+    for (k, x) in enumerate(acti), s in 1:T.nletters
         err() = ArgumentError("the table is not complete: x$x.$s unknown")
         isnothing(T.next[x][s]) && throw(err())
         v = find!(T, T.next[x][s])
@@ -594,28 +603,27 @@ function matrices(T::VectorTable)
     return mats
 end
 
+##  the cosets with their original numbers, as in active_cosets
 function Base.show(io::IO, ::MIME"text/plain", T::VectorTable)
     acti = active_cosets(T)
-    num = Dict(x => k for (k, x) in enumerate(acti))
-    println(io, "VectorTable: ", length(acti), " active of ",
-            length(T.next), " cosets")
+    print(io, "VectorTable: ", length(acti), " active of ", length(T.next),
+          " cosets")
     cf(h) = isone(h) ? "" :
         "(" * sprint(show, h; context = :typeinfo => typeof(h)) * ")"
     function vstr(v)
         isnothing(v) && return "?"
         v = find!(T, v)
         iszero(v) && return "0"
-        join([cf(h) * "x" * string(num[j])
-              for (j, h) in zip(v.poss, v.vals)], " + ")
+        join([cf(h) * "x$j" for (j, h) in zip(v.poss, v.vals)], " + ")
     end
-    for x in acti[1:min(end, 8)]
-        println(io, "x", num[x], isempty(T.words[x]) ? "" :
-                " = x$(T.start[x])." * join(T.words[x], "."))
-        for s in 1:T.ngens
-            println(io, "    .", s, " = ", vstr(T.next[x][s]))
+    for x in first(acti, 8)
+        print(io, "\nx", x, isempty(T.words[x]) ? "" :
+              " = x$(T.start[x])." * join(T.words[x], "."))
+        for s in 1:T.nletters
+            print(io, "\n    .", s, " = ", vstr(T.next[x][s]))
         end
     end
-    length(acti) > 8 && print(io, "  ...")
+    length(acti) > 8 && print(io, "\n  ...")
 end
 
 end # module

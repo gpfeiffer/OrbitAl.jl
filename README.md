@@ -41,7 +41,7 @@ This package is developed, documented and tested with Claude Code.
 - **Linear algebra** (`linear`, `sparsevec`, `modn`) — spinning (the linear orbit algorithm) and the MeatAxe with Norton's irreducibility test; sparse vectors `SparseVec`; the residues `Zn{n}` modulo `n`, a field if `n` is prime.
 - **Coset enumeration** (`enumerator`) — a Todd-Coxeter coset enumerator, `coset_table`, from the orbit algorithm, Union-Find and relation variants, and the Reidemeister-Schreier method for presentations of subgroups.
 - **Cosets** (`coset`) — `Coset` and `cosets`: the right cosets of a subgroup, as an orbit.
-- **Vector enumeration** (`vecenum`) — a vector enumerator after Linton for modules of Hecke algebras induced from parabolic subalgebras.
+- **Vector enumeration** (`vecenum`) — a vector enumerator after Linton for modules of Hecke algebras, such as those induced from parabolic subalgebras, and of other algebras given by generators and relations.
 - **Combinatorics** (`syt`, `bfsdfs`) — partitions and partition tuples, compositions and subsets, standard Young tableaux; BFS and DFS on trees.
 - **Example groups** (`permgroups`, `presentations`) — the Mathieu groups, the Rubik's cube group and a few group presentations.
 - **Visualization** — `D3Graph`: orbit graphs, Cayley graphs and Hasse diagrams drawn by D3.js, inline in a notebook or as a web page, with zoom, tooltips, a legend by generator, and canvas drawing for thousands of nodes; `plot_edges` by GraphPlot (with `Graphs` and `GraphPlot` loaded).

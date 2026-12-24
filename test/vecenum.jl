@@ -9,6 +9,7 @@ using OrbitAl.hecke
 using OrbitAl.coxeter
 using OrbitAl.unionfind
 using OrbitAl.enumerator
+using OrbitAl.cyclotomics
 
 Random.seed!(20261205)          # the random tests below are reproducible
 
@@ -184,6 +185,48 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test_throws ArgumentError s3enum([[(3, 1//1, Int[])]], 2)
     @test_throws ArgumentError vector_enum(presentations.A3, q, [1], [q];
                                            ngens = 2)
+    # J: distinct generators, one coefficient for each, of one type
+    A3, none = presentations.A3, Rational{Int}[]
+    for (J, Jcoef) in [([1, 2], [q]), (Int[], [q]), ([1, 1], [q, -1//1]),
+                       ([3, 1], [q, Tw(parabolic("A", 1, [1], q), 1)])]
+        @test_throws ArgumentError vector_enum(A3, q, J, Jcoef)
+    end
+    # inexact coefficients, and cyclotomic integers, which are no field
+    @test_throws ArgumentError vector_enum(A3, 0.1, Int[], Float64[])
+    @test_throws ArgumentError vector_enum(A3, 0.1, [1], [1//10])
+    @test_throws ArgumentError vector_enum(A3, 2 * E(3), Int[], [])
+    V = vector_enum(presentations.A2, 2//1 * E(3), Int[], [])
+    @test length(active_cosets(V)) == 6 && holds(V)
+    # q = 1: each T_s is its own inverse
+    @test_throws ArgumentError vector_enum(A3, 1//1, Int[], none;
+                                           invr = [2, 1, 3])
+    # with relators, q only takes part in the coefficient type
+    cyc(a) = [[(a, [1, 1]), (-a, Int[])]]
+    for (a, o, C) in [(big(1)//1, 1//1, Rational{BigInt}), (1//1, 1, Rational{Int}),
+                      (1, 1//1, Rational{Int})]
+        V = vector_enum((gens = [1],), o, Int[], []; relators = cyc(a))
+        @test V isa VectorTable{C} && length(active_cosets(V)) == 2
+    end
+    # module relators without generators of the algebra
+    point(m, mods) = active_cosets(vector_enum((gens = Int[],), 1//1, Int[],
+        none; relators = [], modrels = mods, ngens = m))
+    @test point(1, [[(1//1, Int[])]]) == []
+    @test point(2, [[(1, 1//1, Int[]), (2, -1//1, Int[])]]) == [1]
+    # the cosets are shown with their original numbers: C_2, x_1 = 0
+    V = vector_enum((gens = [1],), 1//1, Int[], none; relators = cyc(1//1),
+                    modrels = [[(1//1, Int[])]], ngens = 2)
+    x = active_cosets(V)
+    @test x == [2, last(x)] && repr("text/plain", V) == """
+        VectorTable: 2 active of $(length(V.next)) cosets
+        x2
+            .1 = x$(x[2])
+        x$(x[2]) = x2.1
+            .1 = x2"""
+    # over a ring, a relation without a unit coefficient can be left
+    z = OrbitAl.modn.Zn{6}
+    V = @test_logs (:warn,) vector_enum((gens = [1],), z(1), Int[], z[];
+        relators = [[(z(1), [1]), (z(-1), Int[])]], modrels = [[(z(2), Int[])]])
+    @test active_cosets(V) == [1] && length(V.pending) == 1
     # a relator a l - a r gives no variants unless a is a unit
     @test OrbitAl.vecenum.variantsRelators([[(0//1, [1]), (0//1, [2])]], [1, 2], 1//1) ==
           [[(0//1, [1]), (0//1, [2])], [(1//1, [1, 1]), (-1//1, Int[])],

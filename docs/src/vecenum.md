@@ -1,7 +1,7 @@
 # Vector Enumeration
 
 A vector enumerator, after Linton, for modules of Hecke algebras given by a
-presentation: the [coset enumerator](@ref Coset-Enumeration), with cosets as
+presentation, and of other algebras given by generators and relations: the [coset enumerator](@ref Coset-Enumeration), with cosets as
 basis vectors.
 
 - The **Hecke algebra** ``H`` with parameter ``q`` of a presentation `genrel`
@@ -30,10 +30,9 @@ As in the coset enumerator, the rows are filled in order, and an entry is
 defined as a new coset only when nothing can be deduced.  Each relator is
 applied at each new coset; it gives a deduction where only one entry is
 unknown (with a unit coefficient), a relation where none is, and otherwise
-waits for its unknown entries: it is applied again when one of them becomes
-known.  The rows of eliminated cosets are equations, handled in the same
-way.  So no relator is applied twice to the same table.  For Coxeter
-groups, this defines exactly ``|W : W_J|`` cosets (Deodhar), without
+waits for its unknown entries: it is applied again when all but one of them
+are known.  The rows of eliminated cosets are equations, handled in the same
+way.  For Coxeter groups, this defines exactly ``|W : W_J|`` cosets (Deodhar), without
 coincidences.
 
 A relator gives deductions only at the end of its words.  When the
