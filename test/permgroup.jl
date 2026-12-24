@@ -17,6 +17,8 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test minimalBlocks(D8, 1, 3) == [[1, 3], [2, 4]] && length(minimalBlocks(D8, 1, 2)) == 1
     @test blockSystem(D8) == [[2, 4], [1, 3]] && !isPrimitive(D8)
     @test isnothing(blockSystem(PermGp(transpositions(6), Perm(6)))) && isPrimitive(PermGp(transpositions(6), Perm(6)))
+    @test_throws ArgumentError minimalBlocks(D8, 1, 1)
+    @test_throws ArgumentError minimalBlocks(PermGp([Perm(4, [[1, 2], [3, 4]])], Perm(4)), 1, 3)
     @test isPrimitive(SimsGp(permgroups.m24, Perm(24))) && !isPrimitive(W)
     @test !isPrimitive(PermGp([Perm(6, [[1, 2]]), Perm(6, [[4, 5]])], Perm(6)))   # intransitive
     E8 = CoxeterGp(cartanMat("E", 8))          # on 240 roots: the pairs {r, -r} are blocks
@@ -98,4 +100,60 @@ end
     a = randomGroupElement(M24)
     @test evaluate(M24, wordOfElement(M24, a)) == a
     @test isnothing(wordOfElement(M24, Perm(24, [[1, 2]])))
+end
+
+@testset "Trivial Groups and Other Degrees" begin
+    S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4))
+    for T in (PermGp(Perm(4)), PermGp([Perm(4)], Perm(4)))
+        @test last_moved(T) == 0
+        @test normalizer(T, S4) == T && normalizer(S4, T) == S4
+    end
+    @test PermGp(Perm(3)) != PermGp(Perm(4))
+    @test PermGp(Perm(4)) == PermGp([Perm(4)], Perm(4))
+
+    # a permutation of another degree is not an element
+    for G in (S4, SimsGp(S4.gens, S4.one)), n in (3, 5)
+        @test !(Perm(n) in G) && !(Perm(n, [[1, 2]]) in G)
+    end
+    @test isnothing(wordOfElement(S4, Perm(5)))
+
+    @test size(cyclicGroup(1)) == 1
+    @test_throws ArgumentError cyclicGroup(0)
+    @test_throws ArgumentError cyclicGroup(-1)
+end
+
+@testset "Subgroups" begin
+    S4 = PermGp([Perm([2, 3, 4, 1]), Perm([2, 1, 3, 4])], Perm(4))
+    subs = subgroups(S4)
+    @test length(subs) == 30 && allunique(Set.(elements.(subs)))
+    @test all(U -> all(in(S4), U.gens), subs)
+    @test sum(size, subgpClasses(S4)) == 30 && length(subgpClasses(S4)) == 11
+end
+
+@testset "Groups with a Stabilizer Chain" begin
+    gens, C2 = transpositions(4), [Perm([2, 1, 3, 4])]
+    S4, B3 = SimsGp(gens, Perm(4)), CoxeterGp(cartanMat("B", 3))
+    for H in (PermGp(C2, Perm(4)), SimsGp(C2, Perm(4)))
+        @test size(normalizer(S4, H)) == 4
+        @test size(H^S4) == 6
+    end
+    @test size(normalizer(B3, B3)) == 48 && size(B3^B3) == 1
+    a = Perm([4, 3, 1, 2])
+    @test prod(gens[k] for k in abs.(wordOfElement(S4, a))) == a   # involutions
+end
+
+@testset "Generators and Identity" begin
+    for Gp in (PermGp, SimsGp)
+        @test_throws ArgumentError Gp([Perm([2, 3, 1])], Perm(2))
+        @test_throws ArgumentError Gp([Perm([2, 1])], Perm(3))
+
+        # an element can be changed in place without changing the group
+        for gens in ([Perm([2, 1, 3, 4])], Perm[])
+            G = Gp(gens, Perm(4))
+            for a in [elements(G); [rand(G) for _ in 1:5]]
+                a.list .= [2, 3, 4, 1]
+            end
+            @test G.one == Perm(4)
+        end
+    end
 end

@@ -21,9 +21,9 @@ import ..orbits: onPoints, onSets
 import ..modn: isprime, ppart, fitInt
 import ..unionfind: find, unite!, kernel, find_with_labels
 import Random
-import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup,
-    memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support,
-    orbitsOfGroup
+import ..permgroup: APermGp, checkDegrees, elementClasses,
+    conjugacyClasses, sizeOfGroup, memberOfGroup, randomGroupElement,
+    sylowSubgroup, blockSystem, support, orbitsOfGroup
 
 export ASimsGp, SimsGp, stabChain
 export Link, sift, liftBase, lexMin, add!, schreier_sims, base, strong_gens
@@ -441,14 +441,17 @@ has a method for `stabChain(G)`; then `sizeOfGroup`, `memberOfGroup`,
 abstract type ASimsGp <: APermGp end
 
 sizeOfGroup(G::ASimsGp) = sizeOfGroup(stabChain(G))
-memberOfGroup(G::ASimsGp, g::Perm) = memberOfGroup(stabChain(G), g)
-randomGroupElement(G::ASimsGp) = randomGroupElement(stabChain(G), G.one)
+memberOfGroup(G::ASimsGp, g::Perm) =
+    degree(g) == degree(G) && memberOfGroup(stabChain(G), g)
+randomGroupElement(G::ASimsGp) =
+    randomGroupElement(stabChain(G), copy(G.one))
 
 """
     SimsGp(gens, one)
 
 A permutation group, given by generators `gens` and the identity `one`,
-together with its stabilizer chain, computed by `schreier_sims`.
+together with its stabilizer chain, computed by `schreier_sims`.  The
+generators have the same degree as `one`.
 
 # Examples
 ```jldoctest
@@ -464,7 +467,10 @@ struct SimsGp <: ASimsGp
     gens::Vector{Perm}
     one::Perm
     chain::Union{Nothing, Link{Perm}}
-    SimsGp(gens, one) = new(gens, one, schreier_sims(gens, one))
+    function SimsGp(gens, one)
+        checkDegrees(gens, one)
+        return new(gens, one, schreier_sims(gens, one))
+    end
 end
 
 """
