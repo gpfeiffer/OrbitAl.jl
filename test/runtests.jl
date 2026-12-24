@@ -436,6 +436,10 @@ using OrbitAl.unionfind
     @test classes(forest, [10, 7, 2, 9]) == [[2, 7], [9, 10]]
     @test classes(forest, Int[]) == Vector{Int}[]
     @test [findfirst(c -> i in c, classes(forest)) for i in 1:n] == classNumbers(forest)
+    # a labelled forest: 4 -> 3 -> 2 -> 1, with labels 9, 8, 7
+    parent, label = [1, 1, 2, 3, 5], [0, 7, 8, 9, 0]
+    @test find_with_labels(parent, label, 4) == (1, [9, 8, 7])
+    @test find_with_labels(parent, label, 5) == (5, Int[])
 
     # linear: x_4 = x_1 + x_3, x_3 = 2 x_2, x_4 + x_5 = x_1
     e(i) = unitVec(Rational{Int}, i)
@@ -1568,6 +1572,54 @@ end
               k.list == minimum((x * h).list for x in K)
     end
     @test_throws ArgumentError liftBase(nothing, [1], Perm(12))
+end
+
+@testset "Schreier-Sims: Schreier trees" begin
+    transversal = OrbitAl.simsgroup.transversal
+    W = CoxeterGp("E", 6)
+    Random.seed!(11)
+    for (gens, id, bs) in [(permgroups.m12, Perm(12), 1:12),
+                           (permgroups.m24, Perm(24), Int[]),
+                           (W.gens, W.one, Int[])]
+        ra, rb = Perm[], Perm[]
+        a = schreier_sims(gens, id; base = bs, residues = ra)
+        b = schreier_sims(gens, id; base = bs, residues = rb, tree = true)
+        # the same links, with the same transversal elements
+        same, la, lb = true, a, b
+        while !isnothing(la) && !isnothing(lb)
+            same &= la.point == lb.point && la.orbit == lb.orbit &&
+                la.gens == lb.gens && lb.tree && length(lb.reps) == 1 &&
+                all(transversal(la, y) == transversal(lb, y)
+                    for y in la.orbit)
+            la, lb = la.next, lb.next
+        end
+        @test same && isnothing(la) && isnothing(lb)
+        @test all(isidentity, rb) && length(rb) < length(ra)
+        ok, n = true, length(id.list)
+        for _ in 1:20
+            g, h = prod(rand(gens, 10)), rand(Perm, n)
+            imgs = [p^g for p in base(a)[1:2]]
+            ok &= sift(a, g) == sift(b, g) && sift(a, h) == sift(b, h)
+            ok &= lexMin(a, h) == lexMin(b, h)
+            ok &= liftBase(a, imgs, id)[1] == liftBase(b, imgs, id)[1]
+            ok &= isidentity(sift(a, randomGroupElement(b, id)))
+        end
+        @test ok
+    end
+    S6 = transpositions(6)
+    ch = schreier_sims(S6, Perm(6); tree = true)
+    x = Perm(6, [[1, 2], [3, 4]])
+    @test length(backtrack(ch, Perm(6), g -> x^g == x).found) == 16
+    @test size(SimsGp(subgp_gens(ch, g -> x^g == x), Perm(6))) == 16
+    @test ChainIndex(ch, 6).reps ==
+        ChainIndex(schreier_sims(S6, Perm(6)), 6).reps
+    # other elements: the residues still generate the kernel
+    gens = OnPairings.([Perm([2, 1, 3, 4]), Perm([2, 3, 4, 1])])
+    residues = OnPairings[]
+    chain = schreier_sims(gens, OnPairings(Perm(4)); base = [1, 2],
+                          residues, tree = true)
+    @test chain.tree && sizeOfGroup(chain) == 6
+    @test size(PermGp([x.p for x in residues], Perm(4))) == 4
 end
 
 @testset "Schreier-Sims" begin

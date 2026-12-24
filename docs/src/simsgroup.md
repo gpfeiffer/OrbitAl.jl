@@ -8,6 +8,14 @@ base point, as in the recursion of `sizeOfGroup` for a `PermGp`.  A `SimsGp`
 is a permutation group together with its stabilizer chain, for fast size
 computations and membership tests without enumerating its elements.
 
+Each link keeps a transversal, one element for each point of its orbit.
+For long orbits this is most of the memory: about 15 GiB for ``Fi_{23}``
+on 31671 points.  With `schreier_sims(gens, id; tree = true)` a link keeps
+a Schreier tree instead, a labelled forest of the orbit (see
+[Union-Find](@ref)), and multiplies out a transversal element when it is
+needed: there the chain takes 17 MiB, and its computation about twice the
+time.
+
 This module is loaded on demand, with `using OrbitAl.simsgroup`.
 
 ---

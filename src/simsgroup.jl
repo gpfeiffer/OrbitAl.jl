@@ -40,13 +40,18 @@ transversal `reps`, which maps each point `y` of the orbit to an element
 taking `point` to `y`, and the `next` link, for the stabilizer of `point`, or
 `nothing` at the end of the chain.  A new link has no generators yet.
 
-With `tree = true` the link keeps a Schreier tree instead (a Schreier
-vector with its back pointers), as a labelled forest in the sense of
-[`find_with_labels`](@ref OrbitAl.unionfind.find_with_labels) with root
-`point`: for each point `y ≠ point` of the orbit, `parent[y] = z` and
+With `tree = true` the link keeps a Schreier tree instead, classically a
+Schreier vector with its back pointers: a labelled forest in the sense of
+[`find_with_labels`](@ref OrbitAl.unionfind.find_with_labels), with root
+`point`.  For each point `y ≠ point` of the orbit, `parent[y] = z` and
 `label[y] = i` with `y = z^gens[i]`, and `reps` holds only the identity,
-at `point`.  The transversal element for `y` is then the product of the
-labels on the path from `point` to `y`.
+at `point`.  The transversal element for `y` is the product of the labels
+on the path from `point` to `y`.  The forest is built by breadth-first
+search, so each point joins it as a single node below a point already
+there, and its paths stay uncompressed.  A link then stores its generators
+and two integers per point, but each transversal element costs a product
+along its path: long for generators with a long orbit graph, such as
+involutions.
 
 The elements, of the type of `id`, are permutations, or anything that acts
 on the points (integers) by `^` and has `*`, `/` and `isidentity`.
@@ -247,7 +252,17 @@ Schreier generators that sift to an identity are pushed to `residues`, if
 given (see [`add!`](@ref)).  With `tree = true` the links keep Schreier
 trees instead of transversals (see [`Link`](@ref)): far less memory for
 long orbits, at the cost of a product of generators for each transversal
-element used.
+element used.  The chain is the same, with the same strong generators.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> chain = schreier_sims(transpositions(6), Perm(6); tree = true);
+
+julia> sizeOfGroup(chain), base(chain)
+(720, [2, 3, 4, 5, 6])
+```
 """
 function schreier_sims(gens, id; base = Int[], residues = nothing,
                        tree = false)
