@@ -197,6 +197,9 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test_throws ArgumentError vector_enum(A3, 2 * E(3), Int[], [])
     V = vector_enum(presentations.A2, 2//1 * E(3), Int[], [])
     @test length(active_cosets(V)) == 6 && holds(V)
+    w = one(1//1 * E(3)) * E(3)
+    V = vector_enum((gens = [1],), one(w), Int[], []; relators = [[(w, [1, 1]), (-one(w), Int[])]])
+    @test length(active_cosets(V)) == 2 && holds(V) && V isa VectorTable{Cyc{Rational{Int}}}
     # q = 1: each T_s is its own inverse
     @test_throws ArgumentError vector_enum(A3, 1//1, Int[], none;
                                            invr = [2, 1, 3])

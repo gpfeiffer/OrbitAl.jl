@@ -26,9 +26,9 @@ case of linear Union-Find for the relations ``e_i = e_j``.
 Linear Union-Find solves a relation for its last position with a **unit**
 coefficient: over a field, simply its last position.  The coefficients may
 also come from a ring, even a non-commutative one acting from the left, such
-as a Hecke algebra.  Such a coefficient type adds a method to
-[`isunit`](@ref OrbitAl.unionfind.isunit), and `unite!` returns `-1` for a
-relation that has no unit coefficient.
+as a Hecke algebra, or integers, with units 1 and -1.  Such a coefficient
+type adds a method to [`isunit`](@ref OrbitAl.unionfind.isunit), and `unite!`
+returns `-1` for a relation that has no unit coefficient.
 
 This module is loaded on demand, with `using OrbitAl.unionfind`.
 

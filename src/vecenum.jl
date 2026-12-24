@@ -11,7 +11,8 @@ module vecenum
 
 using ..sparsevec
 import ..sparsevec: nonzero
-import ..unionfind: unite!, isunit, commutes, echelon!, lastInactive
+import ..unionfind: unite!, isunit, commutes, echelon!, lastInactive,
+    unitInverse
 import ..enumerator: cyclicReduce, isInvolution, is_active, active_cosets
 
 export VectorTable, vector_enum, knownact, matrices, is_active, active_cosets
@@ -270,7 +271,7 @@ function settle!(T::VectorTable, terms, constant)
         return nothing
     elseif length(unknown) == 1 && isunit(only(values(unknown)))
         ((j, s), h) = only(unknown)
-        setImage!(T, j, s, find!(T, -(inv(h) * v)))
+        setImage!(T, j, s, find!(T, -(unitInverse(h) * v)))
         return nothing
     end
     return collect(keys(unknown))

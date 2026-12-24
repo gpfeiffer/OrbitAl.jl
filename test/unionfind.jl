@@ -5,6 +5,10 @@ using OrbitAl
 using OrbitAl.unionfind
 using OrbitAl.sparsevec          # SparseVec
 using OrbitAl.modn
+import OrbitAl.cyclotomics
+import OrbitAl.cyclotomics: Cyc
+
+const E3 = cyclotomics.E(3)
 
 Random.seed!(20261205)          # the random tests below are reproducible
 
@@ -55,28 +59,14 @@ Random.seed!(20261205)          # the random tests below are reproducible
     end
 end
 
-# integers, whose only units are 1 and -1, as coefficients with non-units
-struct Ints
-    n::Int
-end
-Base.zero(::Type{Ints}) = Ints(0)
-Base.one(::Type{Ints}) = Ints(1)
-Base.iszero(a::Ints) = a.n == 0
-Base.isone(a::Ints) = a.n == 1
-Base.:+(a::Ints, b::Ints) = Ints(a.n + b.n)
-Base.:-(a::Ints) = Ints(-a.n)
-Base.:*(a::Ints, b::Ints) = Ints(a.n * b.n)
-Base.:*(c::Int, a::Ints) = Ints(c * a.n)
-Base.inv(a::Ints) = a                    # for the units 1 and -1
-Base.broadcastable(a::Ints) = Ref(a)
-OrbitAl.unionfind.isunit(a::Ints) = abs(a.n) == 1
-
 @testset "Union-Find with Unit Pivots" begin
     # over a field, every nonzero coefficient is a unit
     @test isunit(2//1) && !isunit(0//1)
 
-    e(i) = unitVec(Ints, i)
-    parent = Dict{Int, SparseVec{Ints}}()
+    # integers: the only units are 1 and -1, and nothing becomes a Float64
+    @test [isunit(c) for c in -2:2] == [false, true, false, true, false]
+    e(i) = unitVec(Int, i)
+    parent = Dict{Int, SparseVec{Int}}()
     # e_1 + 2 e_3 = 0: 2 is not a unit, so solve for e_1
     @test unite!(parent, e(1) + 2 * e(3), zero(e(1))) == 1
     @test parent[1] == -2 * e(3)
@@ -90,6 +80,45 @@ OrbitAl.unionfind.isunit(a::Ints) = abs(a.n) == 1
     # a relation that follows from the earlier ones
     @test unite!(parent, e(1), -2 * e(3)) == 0
     @test find(parent, e(1) + 2 * e(3)) == zero(e(1))
+    parent = Dict()
+    @test unite!(parent, e(1) - e(2)) == 2 && parent[2] isa SparseVec{Int}
+end
+
+@testset "Eliminator" begin
+    # random vectors v_1, ..., v_m: the combinations returned are right, and
+    # the reduced rows are a reduced echelon form
+    for T in (Rational{Int}, Zn{7}, Zn{101}), _ in 1:100
+        m, n = rand(1:7), rand(1:6)
+        vs = [SparseVec([T(rand(Bool) * rand(-3:3)) for _ in 1:n]) for _ in 1:m]
+        comb(c) = sum(c[k] * vs[k] for k in 1:m)
+        E = Eliminator{T}()
+        rels = [eliminate!(E, vs[k], unitVec(T, k)) for k in 1:m]
+        ker, rows = kernel(vs), reducedRows(E)
+        @test ker == filter(!isnothing, rels) && all(iszero ∘ comb, ker)
+        @test spanDim(E) == length(rows) == m - length(ker)
+        @test all(comb(c) == v for (v, c) in rows)
+        pivots = [last(v.poss) for (v, _) in rows]
+        @test issorted(pivots) && allunique(pivots)
+        @test all(v[i] == T(i == last(v.poss)) for (v, _) in rows for i in pivots)
+        @test all(inspan!(E, v) for v in vs) && spanDim(E) == length(rows)
+        # the coordinates in terms of the vectors that were added
+        E, base = Eliminator{T}(), SparseVec{T}[]
+        for v in vs
+            c, new = coordinates!(E, v, length(base) + 1)
+            new && push!(base, v)
+            @test v == sum(c[k] * base[k] for k in eachindex(base); init = zero(v))
+        end
+    end
+    # over a ring, a vector without a unit coefficient
+    @test_throws ArgumentError inspan!(Eliminator{Zn{6}}(), 2 * unitVec(Zn{6}, 1))
+    # an overflow leaves E as it was
+    E, e1 = Eliminator{Rational{Int}}(), unitVec(Rational{Int}, 1)
+    @test_throws OverflowError eliminate!(E, 1//typemax(Int) * e1, 3 * e1)
+    @test spanDim(E) == 0 && !inspan!(E, e1) && inspan!(E, e1)
+    # inverses of cyclotomic numbers keep the coefficient type
+    C = Cyc{Rational{Int}}
+    E, v = Eliminator{C}(), C(E3) * unitVec(C, 1) + 2 * unitVec(C, 2)
+    @test !inspan!(E, v) && inspan!(E, C(E3) * v)
 end
 
 @testset "Linear Union-Find: echelon!" begin
@@ -104,25 +133,47 @@ end
     @test unite!(parent, r2, zero(r2)) == -1
 
     ##  but a combination of them does: 2 r2 - 3 r1 = -5 e2, and -5 = 7 is a
-    ##  unit mod 12.  As the pivot coefficient 2 is not a unit, r2 is kept.
+    ##  unit mod 12.  As the pivot coefficient 2 is not a unit, it is added,
+    ##  and then clears position 2 of r2: 7 r2 - 2 (7 e2) = 9 e1
     rels = [r1, r2]
-    @test echelon!(parent, rels) > 0 && rels[1:2] == [r1, r2]
+    @test echelon!(parent, rels) == 2 && rels[1:2] == [r1, SparseVec([1], [Z(9)])]
     @test SparseVec([2], [Z(7)]) in rels
     @test unite!(parent, rels[3], zero(rels[3])) == 2
     @test find(parent, rels[1]) == SparseVec([1], [Z(2)])
-    @test find(parent, rels[2]) == SparseVec([1], [Z(3)])
+    @test find(parent, r2) == SparseVec([1], [Z(3)])
 
     ##  2 e1 and 3 e1 span all of Z/6 e1: neither may be dropped
     R = Zn{6}
     rels = [SparseVec([1], [R(2)]), SparseVec([1], [R(3)])]
     @test echelon!(Dict(), rels) == 0 && length(rels) == 2
 
-    ##  over a field, a relation is replaced; one that collapses is dropped,
-    ##  and a second pass changes nothing
+    ##  over a field, one that collapses is dropped
     rels = [SparseVec([1, 2], [2//1, 3//1]), SparseVec([1, 2], [4//1, 6//1])]
-    @test echelon!(Dict(), rels) == 1
+    @test echelon!(Dict(), rels) == 0             # nothing new
     @test length(rels) == 1                       # the second was 2 x the first
     @test echelon!(Dict(), rels) == 0
+
+    ##  a unit is preferred as pivot, and replaces: no relation is added
+    Y = Zn{8}
+    rels = [SparseVec([1, 2], [Y(2), Y(1)]), SparseVec([1, 2], [Y(1), Y(1)])]
+    @test echelon!(Dict(), rels) == 1
+    @test rels == [SparseVec([2], [Y(7)]), SparseVec([1, 2], [Y(1), Y(1)])]
+
+    ##  the span stays the same
+    span(rels, T) = Set(sum(T(a) * r for (a, r) in zip(as, rels); init = zero(rels[1]))
+                        for as in Iterators.product(fill(0:modulus(T(1))-1, length(rels))...))
+    for T in (Zn{6}, Zn{8}), _ in 1:50
+        old = [SparseVec(T.(rand(0:7, 2))) for _ in 1:3]
+        rels = copy(old)
+        echelon!(Dict(), rels)
+        length(rels) <= 5 && @test isempty(rels) ? all(iszero, old) : span(rels, T) == span(old, T)
+    end
+
+    ##  repeated passes come to an end
+    for T in (Zn{8}, Zn{12}), _ in 1:50
+        rels = [SparseVec(T.(rand(0:11, 3))) for _ in 1:3]
+        @test any(_ -> echelon!(Dict(), rels) == 0, 1:20)
+    end
 
     ##  the step needs commuting coefficients, and says so
     @test commutes(Z(1)) && commutes(2//1)

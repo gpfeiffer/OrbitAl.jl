@@ -119,10 +119,8 @@ end
     classNumbers(parent::AbstractVector{<:Integer})
 
 The number of the class of each point in the forest `parent`, the classes
-numbered from 1 in the order of their smallest elements, in one pass.  This
-needs `parent[i] <= i` for all `i`, as [`unite!`](@ref) keeps it: then the
-class of `i` is numbered at its root, the first point of the class, and
-`parent[i]` is numbered before `i`, so no `find` is needed.
+numbered from 1 in the order of their smallest elements.  This needs
+`parent[i] <= i` for all `i`, as [`unite!`](@ref) keeps it.
 
 # Examples
 ```jldoctest
@@ -137,6 +135,8 @@ julia> print(classNumbers(parent))
 ```
 """
 function classNumbers(parent::AbstractVector{T}) where T <: Integer
+    # one pass, without find: the root of a class is its first point, and
+    # parent[i] is numbered before i
     number = zeros(T, length(parent))
     c = zero(T)
     for i in eachindex(parent)
@@ -200,17 +200,33 @@ end
     isunit(c)
 
 Whether the coefficient `c` is invertible.  The default, `!iszero(c)`, is
-right for fields; coefficient types with non-units add their own method.
+right for fields; coefficient types with non-units add their own method, as
+the integers here, whose units are 1 and -1.
 
 # Examples
 ```jldoctest
 julia> using OrbitAl.unionfind
 
-julia> isunit(2//3), isunit(0//1)
-(true, false)
+julia> isunit(2//3), isunit(0//1), isunit(2)
+(true, false, false)
 ```
 """
 isunit(c) = !iszero(c)
+isunit(c::Integer) = abs(c) == 1
+
+##  the inverse of the unit c, in its own type: inv(-1) is a Float64, and the
+##  inverse of a cyclotomic number has BigInt coefficients
+unitInverse(c) = oftype(c, inv(c))
+
+##  the relation v = 0, for a reduced v, solved for its last position i with
+##  a unit coefficient c: c e_i + r = 0 means e_i = -c^-1 r.  Returns i, c^-1
+##  and the vector that replaces e_i, or nothing if there is no unit
+function solve(v::SparseVec)
+    k = findlast(isunit, v.vals)
+    isnothing(k) && return nothing
+    i, h = v.poss[k], unitInverse(v.vals[k])
+    return i, h, -(h * drop(v, i))
+end
 
 ##  the index k of the last inactive position v.poss[k] of v, or 0
 lastInactive(parent::AbstractDict, v::SparseVec) =
@@ -226,9 +242,7 @@ each of them.
 
 `find` uses only `haskey(parent, i)` (is position `i` inactive?) and
 `parent[i]`, so `parent` can be any `AbstractDict`, also one that computes
-its entries instead of storing them.  The test suite checks `cyclotomics`
-against such a table for the relations that define the
-[Zumbroich basis](@ref OrbitAl.cyclotomics.zumbroichBase).
+its entries instead of storing them.
 
 # Examples
 ```jldoctest
@@ -250,6 +264,47 @@ function find(parent::AbstractDict, v::SparseVec)
         v = drop(v, i) + c * parent[i]             # replace e_i by parent[i]
     end
     return v
+end
+
+"""
+    unite!(parent::Dict, u::SparseVec, w::SparseVec)
+    unite!(parent::Dict, v::SparseVec)
+
+Add the relation `u = w` (or `v = 0`) to `parent`: reduce `u - w`, and
+solve the result for its last position with a unit coefficient (see
+[`isunit`](@ref)), which then becomes inactive.  Returns that position, or
+`0` if the relation follows from the earlier ones, or `-1` if no coefficient
+is a unit, so that the relation cannot be solved (yet).  Positions have to be
+positive.
+
+Coefficients multiply from the left, so that the coefficients may come from a
+non-commutative ring, acting on the left.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind, OrbitAl.sparsevec
+
+julia> e(i) = unitVec(Rational{Int}, i);
+
+julia> parent = Dict{Int, SparseVec{Rational{Int}}}();
+
+julia> unite!(parent, e(4), e(1) + e(3)), unite!(parent, e(3), 2 * e(2))
+(4, 3)
+
+julia> parent[4], unite!(parent, e(4), e(1) + 2 * e(2))  # follows
+(e1 + e3, 0)
+```
+"""
+unite!(parent::Dict, u::SparseVec, w::SparseVec) = unite!(parent, u - w)
+
+function unite!(parent::Dict, v::SparseVec)
+    v = find(parent, v)                        # the relation v = 0, reduced
+    iszero(v) && return 0
+    sol = solve(v)
+    isnothing(sol) && return -1
+    i, _, w = sol
+    parent[i] = w                              # e_i becomes inactive
+    return i
 end
 
 """
@@ -291,16 +346,21 @@ function find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict,
     return v, c
 end
 
+#############################################################################
+##
+##  Elimination with witnesses: Gaussian elimination by linear Union-Find,
+##  with each relation as a combination of the inputs
+##
 """
     Eliminator{T}()
 
 Linear Union-Find with witnesses, over a field `T`: the vectors added so far
 by [`eliminate!`](@ref OrbitAl.unionfind.eliminate!), each solved for its
 last position as by [`unite!`](@ref OrbitAl.unionfind.unite!) (`parent`), and
-each
-relation ``e_i - `` `parent[i]` as a combination of the inputs (`coeffs`), as
-in extended Gaussian elimination.  The positions that have become inactive,
-the keys of `parent`, are the pivots, so `length(E.parent)` is the rank.
+each relation ``e_i - `` `parent[i]` as a combination of the inputs
+(`coeffs`), as in extended Gaussian elimination.  The positions that have
+become inactive, the keys of `parent`, are the pivots, so `length(E.parent)`
+is the rank.
 
 # Examples
 ```jldoctest
@@ -332,18 +392,21 @@ Reduce the vector `v`, which is the combination `c` of the inputs (for an
 input ``b_m`` of its own, `c` is ``e_m``).  If it reduces to `0`, return the
 relation among the inputs that this gives, a combination of the inputs that
 is `0`, and leave `E` unchanged; otherwise add it to `E`, solved for its last
-position, and return `nothing`.  The coefficients have to be a field, such as
-`Rational` or `Zn{p}`: an `ArgumentError` otherwise.
+position, and return `nothing`.  The coefficients have to come from a field,
+such as `Rational` or `Zn{p}`: over a ring, a `v` that reduces to a vector
+without a unit coefficient is an `ArgumentError`.
 """
 function eliminate!(E::Eliminator{T}, v::SparseVec{T},
                     c::SparseVec{T} = zero(v)) where T
     # find_with_coeffs keeps v + c.b fixed, which is 0 for the input -c
     v, c = find_with_coeffs(E.parent, E.coeffs, v, -c)
     iszero(v) && return -c
-    i = unite!(E.parent, v, zero(v))             # v = -c.b, solved for e_i
+    sol = solve(v)                               # v = -c.b, solved for e_i
     err() = ArgumentError("no unit coefficient in $v: needs a field")
-    i > 0 || throw(err())
-    E.coeffs[i] = inv(v[i]) * (-c)
+    isnothing(sol) && throw(err())
+    i, h, w = sol
+    # both or, if a product overflows, neither
+    E.parent[i], E.coeffs[i] = w, h * (-c)
     return nothing
 end
 
@@ -363,12 +426,8 @@ julia> e(i) = unitVec(Rational{Int}, i);
 
 julia> E = Eliminator{Rational{Int}}();
 
-julia> [inspan!(E, v) for v in [e(1) + e(2), e(2), e(1), e(3)]]
-4-element Vector{Bool}:
- 0
- 0
- 1
- 0
+julia> print([inspan!(E, v) for v in [e(1) + e(2), e(2), e(1), e(3)]])
+Bool[0, 0, 1, 0]
 ```
 """
 inspan!(E::Eliminator{T}, v::SparseVec{T}) where T =
@@ -398,8 +457,7 @@ julia> coordinates!(E, e(1), 3)                  # e_1 = (b_1 + b_2)/2
 ((1//2)e1 + (1//2)e2, false)
 ```
 """
-function coordinates!(E::Eliminator{T}, z::SparseVec{T},
-                      m::Integer) where T
+function coordinates!(E::Eliminator{T}, z::SparseVec{T}, m::Int) where T
     em = unitVec(T, m)
     r = eliminate!(E, z, em)         # r = e_m - the coordinates of z
     isnothing(r) && return em, true
@@ -407,7 +465,7 @@ function coordinates!(E::Eliminator{T}, z::SparseVec{T},
 end
 
 """
-    kernel(vs::AbstractVector{<:SparseVec})
+    kernel(vs::AbstractVector{SparseVec{T}}) where T
 
 A basis of the relations among the vectors `vs`: the vectors `c` with
 ``\\sum_k c_k v_k = 0``, over a field.  There is one for each vector
@@ -490,6 +548,10 @@ julia> [inspan!(E, v) for v in [e(1), e(2), e(1) - e(2)]]; spanDim(E)
 """
 spanDim(E::Eliminator) = length(E.parent)
 
+#############################################################################
+##
+##  Relations without a unit coefficient
+##
 """
     commutes(c)
 
@@ -512,13 +574,14 @@ commutes(::Any) = false
     echelon!(parent::Dict, rels)
 
 One fraction-free pass over `rels`, the relations that [`unite!`](@ref) could
-not solve: for each position in turn a pivot relation is locked and that
-position is cleared from every other one, by
-``r \\mapsto \\alpha r - \\gamma p`` for the pivot ``p`` with coefficient
-``\\alpha``.  The result replaces ``r``
-if ``\\alpha`` is a unit; otherwise it is added, and ``r`` kept, so that the
+not solve, which are first reduced modulo `parent`, and changed in place.
+For each position in turn a pivot relation is locked, one with a unit there
+if possible, and the position is cleared from every relation not yet locked,
+by ``r \\mapsto \\alpha r - \\gamma p`` for the pivot ``p`` with coefficient
+``\\alpha``.  The result replaces ``r`` if ``\\alpha`` is a unit; otherwise
+it is added, unless it is there already, and ``r`` kept, so that the
 relations span the same submodule.  Relations that collapse to zero, and
-duplicates, are dropped.  Returns the number of relations changed or added.
+duplicates, are dropped.  Returns how many of the relations are new.
 
 A unit coefficient that exists only in a *combination* of the relations
 surfaces here as a coefficient of one of them, which `unite!` can then solve.
@@ -549,76 +612,29 @@ function echelon!(parent::Dict, rels::Vector)
     for k in eachindex(rels)
         rels[k] = find(parent, rels[k])
     end
+    old = copy(rels)
     ispivot = falses(length(rels))
-    changed = 0
     for c in sort(unique(i for r in rels for i in r.poss))
-        piv = findfirst(k -> !ispivot[k] && !iszero(rels[k][c]),
+        cands = findall(k -> !ispivot[k] && !iszero(rels[k][c]),
                         eachindex(rels))
-        isnothing(piv) && continue
+        isempty(cands) && continue
+        piv = cands[something(findfirst(k -> isunit(rels[k][c]), cands), 1)]
         ispivot[piv] = true
-        alpha = rels[piv][c]
-        for k in eachindex(rels)
-            ispivot[k] && continue
-            gamma = rels[k][c]
-            iszero(gamma) && continue
-            r = alpha * rels[k] - gamma * rels[piv]
+        p, alpha = rels[piv], rels[piv][c]
+        for k in cands
+            k == piv && continue
+            r = alpha * rels[k] - rels[k][c] * p
             if isunit(alpha)
                 rels[k] = r                 # the same span
-            elseif !iszero(r)
+            elseif !iszero(r) && !(r in rels)
                 push!(rels, r)              # alpha r_k is not r_k: keep r_k
                 push!(ispivot, false)
-            else
-                continue
             end
-            changed += 1
         end
     end
     filter!(!iszero, rels)
     unique!(rels)
-    return changed
-end
-
-"""
-    unite!(parent::Dict, u::SparseVec, w::SparseVec)
-    unite!(parent::Dict, v::SparseVec)
-
-Add the relation `u = w` (or `v = 0`) to `parent`: reduce `u - w`, and
-solve the result for its last position with a unit coefficient (see
-[`isunit`](@ref)), which then becomes inactive.  Returns that position, or
-`0` if the relation follows
-from the earlier ones, or `-1` if no coefficient is a unit, so that the
-relation cannot be solved (yet).
-
-Coefficients multiply from the left, so that the coefficients may come from a
-non-commutative ring, acting on the left.
-
-# Examples
-```jldoctest
-julia> using OrbitAl.unionfind, OrbitAl.sparsevec
-
-julia> e(i) = unitVec(Rational{Int}, i);
-
-julia> parent = Dict{Int, SparseVec{Rational{Int}}}();
-
-julia> unite!(parent, e(4), e(1) + e(3)), unite!(parent, e(3), 2 * e(2))
-(4, 3)
-
-julia> parent[4], unite!(parent, e(4), e(1) + 2 * e(2))  # follows
-(e1 + e3, 0)
-```
-"""
-unite!(parent::Dict, u::SparseVec, w::SparseVec) = unite!(parent, u - w)
-
-function unite!(parent::Dict, v::SparseVec)
-    v = find(parent, v)                        # the relation v = 0, reduced
-    iszero(v) && return 0
-    # the last position with a unit coefficient is replaced by the others:
-    # c e_i + r = 0 means e_i = -c⁻¹ r
-    k = findlast(isunit, v.vals)
-    isnothing(k) && return -1
-    i, c = v.poss[k], v.vals[k]
-    parent[i] = -(inv(c) * drop(v, i))
-    return i
+    return count(!in(old), rels)
 end
 
 end # module
