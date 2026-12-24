@@ -21,7 +21,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     end
     # the Fibonacci group F(2,7), cyclic of order 29, after many more cosets
     T = coset_table(presentations.F27, presentations.F27.sbgp)
-    @test T.active == 29 && length(T.parent) == 123415
+    @test T.active == 29 && length(T.parent) == 123505
 
     # the tables are complete, and the relators (signed letters in G24) and
     # the subgroup generators close
@@ -37,6 +37,38 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test coset_table(presentations.A2, [Int[]]).active == 6      # the empty word
     let G = presentations.G24                                    # a signed letter in a subgroup word
         @test coset_table(G, [[-1]]).active == coset_table(G, [[G.invr[1]]]).active
+    end
+end
+
+##  do the relators of G hold at every coset, and the words H at coset 1?
+function isCosetTable(T, G, H)
+    P = perms(T)
+    act(x, w) = foldl((y, s) -> y^P[s < 0 ? G.invr[-s] : s], w; init = x)
+    return all(act(x, l) == act(x, r) for x in 1:T.active for (l, r) in G.rels) &&
+        all(act(1, w) == 1 for w in H)
+end
+
+@testset "Collapsing presentations" begin
+    # relations that close only after a coincidence
+    G = (gens = 1:3, invr = [1, 2, 3], rels = [[[3], Int[]], [[1, 3], Int[]],
+         [[2, 1, 2, 1, 2, 1], Int[]]])             # s3 = s1 = 1, s2^3 = 1
+    @test coset_table(G, []).active == 1
+    G = (gens = 1:4, invr = [3, 4, 1, 2], rels = [[repeat([4, 1, 1], 3), Int[]],
+         [[3, 3], Int[]], [fill(4, 5), Int[]], [fill(2, 5), Int[]]])
+    @test coset_table(G, []).active == 2           # did not stop
+    # relators with a letter next to its inverse, and trivial ones
+    G = (gens = 1:2, invr = [1, 2], rels = [[[1, 1, 2, 1, 2, 1, 2], [2]],
+         [[1, 1], Int[]], [[2, 1, 2, 2, 1, 2], Int[]]])
+    @test isCosetTable(coset_table(G, [[1]]), G, [[1]])
+    # quotients of finite groups by random relators
+    for name in (:A2, :A3, :G4, :G8, :G12, :G333, :G24), _ in 1:40
+        G = getfield(presentations, name)
+        rels = [G.rels; [[rand(G.gens, rand(1:9)), Int[]] for _ in 1:rand(1:2)]]
+        Q = (gens = G.gens, invr = G.invr, rels = rels)
+        H = rand(Bool) ? Vector{Int}[] : [[rand(G.gens)]]
+        T = coset_table(Q, H)
+        @test isCosetTable(T, Q, H)
+        @test coset_table(G, H).active % T.active == 0
     end
 end
 

@@ -27,9 +27,25 @@ export schreier_edges, rewrite, reidemeister_schreier
 ##  generator invr[t]
 letter(genrel, s::Int) = s < 0 ? genrel.invr[-s] : s
 
-##  the relators l r^-1 of the relations l = r, in generator numbers
-relators(genrel) = [Int[letter(genrel, s) for s in [l; -reverse(r)]]
-                    for (l, r) in genrel.rels]
+##  w freely and cyclically reduced: no letter next to its inverse, nor at
+##  the end and its inverse at the start
+function cyclicReduce(w, invr)
+    v = Int[]
+    for s in w
+        !isempty(v) && invr[last(v)] == s ? pop!(v) : push!(v, s)
+    end
+    while length(v) > 1 && invr[last(v)] == first(v)
+        pop!(v)
+        popfirst!(v)
+    end
+    return v
+end
+
+##  the relators l r^-1 of the relations l = r, in generator numbers,
+##  cyclically reduced
+relators(genrel) =
+    [cyclicReduce([letter(genrel, s) for s in [l; -reverse(r)]], genrel.invr)
+     for (l, r) in genrel.rels]
 
 """
     variantsRelations(genrel)
@@ -41,9 +57,8 @@ relators and of their inverses, sorted by length, and words of equal length
 lexicographically.  Letters are generator numbers, and `genrel.invr` gives
 the inverse of each; in a relation, a letter `-t` stands for the inverse
 `invr[t]` of `t`.  The relators `l r⁻¹`, for the relations `l = r`, are
-assumed to be cyclically reduced (no letter next to its inverse, also not
-from the last letter to the first); otherwise the variants contain such
-pairs, which is harmless, but wasteful.
+cyclically reduced first (no letter next to its inverse, also not from the
+last letter to the first).
 
 # Examples
 ```jldoctest
@@ -79,13 +94,15 @@ end
 A coset table under construction.  Cosets are numbered `1, 2, 3, ...`;
 `next[x][s]` is the image of coset `x` under generator `s` (`0` if not yet
 known), `parent` is a Union-Find forest on the cosets (`parent[x] == x` if
-`x` is active), `queue` holds the pending coincidences, and `words[x]` is the
-word that defined coset `x`.
+`x` is active), `queue` holds the pending coincidences, `fresh` the edges
+whose relations are still to be checked, and `words[x]` is the word that
+defined coset `x`.
 """
 mutable struct CosetTable
     next::Vector{Vector{Int}}             # next[x][s], 0 = not yet known
     parent::Vector{Int}                   # Union-Find forest on the cosets
     queue::Vector{Tuple{Int,Int}}         # the pending coincidences
+    fresh::Vector{Tuple{Int,Int}}         # the edges (x, s) to be checked
     words::Vector{Vector{Int}}            # the word that defined each coset
     invr::Vector{Int}                     # invr[s] is the inverse of s
     variants::Vector{Vector{Vector{Int}}} # the relation variants
@@ -93,7 +110,7 @@ mutable struct CosetTable
 end
 
 CosetTable(genrel) =
-    CosetTable([], [], [], [], genrel.invr, variantsRelations(genrel), 0)
+    CosetTable([], [], [], [], [], genrel.invr, variantsRelations(genrel), 0)
 
 ##  Union-Find: the active coset that x has been merged into
 find(T::CosetTable, x) = find(T.parent, x)
@@ -157,6 +174,7 @@ end
 function underWordSprout!(T::CosetTable, x, word)
     for s in word
         y = image(T, x, s)
+        y > 0 || push!(T.fresh, (x, s))
         x = y > 0 ? y : sprout!(T, x, s)
     end
     return x
@@ -173,8 +191,9 @@ function setImage!(T::CosetTable, x, s, y)
     end
 end
 
-##  x.s = y and y.s^-1 = x
+##  x.s = y and y.s^-1 = x, an edge to be checked
 function link!(T::CosetTable, x, s, y)
+    push!(T.fresh, (x, s))
     setImage!(T, x, s, y)
     setImage!(T, y, T.invr[s], x)
 end
@@ -191,13 +210,30 @@ function unite!(T::CosetTable, a, b)
     return b
 end
 
-##  set x.s = y, and process the resulting coincidences
-function updateEdge!(T::CosetTable, x, s, y)
-    link!(T, x, s, y)
-    for (a, b) in T.queue                  # the queue grows while we loop
+##  merge the pairs in the queue, which grows while we loop
+function coincidences!(T::CosetTable)
+    for (a, b) in T.queue
         unite!(T, a, b)
     end
-    empty!(T.queue)                            # ready for the next edge
+    empty!(T.queue)
+end
+
+##  check the relations through the fresh edges, more of which can appear
+##  while we loop: if x.s = y, but a variant of s takes x to z, then y = z
+function checkEdges!(T::CosetTable)
+    for (x, s) in T.fresh, variant in T.variants[s]
+        is_active(T, x) || continue          # its edges have been moved
+        y, z = image(T, x, s), underWordPartial(T, x, variant)
+        z == 0 || z == y || (push!(T.queue, (y, z)); coincidences!(T))
+    end
+    empty!(T.fresh)
+end
+
+##  set x.s = y, with all its consequences
+function updateEdge!(T::CosetTable, x, s, y)
+    link!(T, x, s, y)
+    coincidences!(T)
+    checkEdges!(T)
 end
 
 ##  make sure that x.word = x (nothing to do for the empty word)
@@ -207,15 +243,16 @@ function trace!(T::CosetTable, x, word)
     updateEdge!(T, y, word[end], x)
 end
 
-##  find x.s from the relation variants, or define it
+##  if x.s is unknown, find it from the relation variants, or define it.
+##  A new coset y = x.s has no other edge, and the relators are cyclically
+##  reduced, so no relation closes through the new edge: it needs no check
 function finalize!(T::CosetTable, x, s)
+    is_active(T, x) && T.next[x][s] == 0 || return
     for variant in T.variants[s]
-        is_active(T, x) || return
         y = underWordPartial(T, x, variant)
-        y == 0 || updateEdge!(T, x, s, y)
+        y == 0 || return updateEdge!(T, x, s, y)
     end
-    is_active(T, x) || return
-    T.next[x][s] > 0 || sprout!(T, x, s)
+    sprout!(T, x, s)
 end
 
 """

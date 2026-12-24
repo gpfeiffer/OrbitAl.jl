@@ -12,6 +12,10 @@ A simple Todd-Coxeter coset enumerator, put together from three ingredients:
   generator, the relations are rewritten so as to express the generator as a
   word in the others.
 
+Whenever the image of a coset is found, or changed by a merge, the variants
+are checked again there, so in the finished table every relation holds at every
+coset.
+
 A presentation is a named tuple with fields `gens` (the generators `1:k`,
 closed under inverses), `invr` (the inverse of each generator), `rels` (the
 relations, as pairs of words) and, optionally, `sbgp` (words generating a

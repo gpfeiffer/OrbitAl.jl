@@ -11,7 +11,7 @@ module vecenum
 
 using ..sparsevec
 import ..unionfind: unite!, isunit, commutes, echelon!, lastInactive
-import ..enumerator: is_active, active_cosets
+import ..enumerator: cyclicReduce, is_active, active_cosets
 
 export VectorTable, vector_enum, knownact, matrices, is_active, active_cosets
 
@@ -148,20 +148,6 @@ end
 ##  whether invr pairs each of the generators 1:n with its inverse, or 0
 isInvolution(invr, n) = length(invr) == n &&
     all(s -> invr[s] == 0 || 1 <= invr[s] <= n && invr[invr[s]] == s, 1:n)
-
-##  w freely and cyclically reduced: no letter next to its inverse, nor at
-##  the end and its inverse at the start
-function cyclicReduce(w, invr)
-    v = Int[]
-    for s in w
-        !isempty(v) && invr[last(v)] == s ? pop!(v) : push!(v, s)
-    end
-    while length(v) > 1 && invr[last(v)] == first(v)
-        pop!(v)
-        popfirst!(v)
-    end
-    return v
-end
 
 ##  the relation variants: the relators rels, then for each relator
 ##  a l - a r (a a unit, l and r words in invertible letters) the relators

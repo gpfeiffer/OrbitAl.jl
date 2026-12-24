@@ -21,7 +21,7 @@ one subgroup, as for `coset_table(G, G.sbgp)`:
   and the imprimitive group `G333` = ``G(3,3,3)``;
 - the sporadic simple groups `M12` and `J1`;
 - the Fibonacci group `F27` = ``F(2,7)``, cyclic of order 29, a hard case for
-  coset enumeration: over the trivial subgroup, `coset_table` defines 123415
+  coset enumeration: over the trivial subgroup, `coset_table` defines 123505
   cosets before it finds the 29.
 
 ---
