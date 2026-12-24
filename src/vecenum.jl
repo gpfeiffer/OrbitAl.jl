@@ -11,7 +11,7 @@ module vecenum
 
 using ..sparsevec
 import ..unionfind: unite!, isunit, commutes, echelon!, lastInactive
-import ..enumerator: cyclicReduce, is_active, active_cosets
+import ..enumerator: cyclicReduce, isInvolution, is_active, active_cosets
 
 export VectorTable, vector_enum, knownact, matrices, is_active, active_cosets
 
@@ -144,10 +144,6 @@ function find!(T::VectorTable, v::SparseVec)
     end
     return addUp(poss, vals)
 end
-
-##  whether invr pairs each of the generators 1:n with its inverse, or 0
-isInvolution(invr, n) = length(invr) == n &&
-    all(s -> invr[s] == 0 || 1 <= invr[s] <= n && invr[invr[s]] == s, 1:n)
 
 ##  the relation variants: the relators rels, then for each relator
 ##  a l - a r (a a unit, l and r words in invertible letters) the relators

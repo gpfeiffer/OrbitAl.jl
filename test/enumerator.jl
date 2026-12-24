@@ -72,11 +72,32 @@ end
     end
 end
 
+@testset "Input and display" begin
+    # no generators: the trivial group
+    G = (gens = Int[], invr = Int[], rels = [])
+    @test sizeOfGroup(PermGp(coset_table(G, []))) == 1
+    # invr not an involution, incomplete, or with zeros; gens not 1:k
+    A2 = presentations.A2
+    for bad in ((invr = [1, 1],), (invr = [1],), (invr = [0, 0],), (gens = [2, 1],))
+        @test_throws ArgumentError coset_table(merge(A2, bad), [])
+    end
+    @test_throws ArgumentError coset_table(A2, [1, 2])          # not a list of words
+    # the words are separated by dots, and end without a newline
+    str(T) = repr("text/plain", T)
+    @test str(coset_table(A2, A2.sbgp)) == """
+        CosetTable: 3 active of 3 cosets
+           1:            [2, 1]
+           2: 1          [1, 3]
+           3: 1.2        [3, 2]"""
+    @test endswith(str(coset_table(presentations.G333, [])), "\n   ...")
+end
+
 @testset "Reidemeister-Schreier" begin
-    for (name, counts) in [(:A3, (4, 6, 18)), (:G333, (9, 16, 57)), (:G24, (42, 34, 192))]   # G24: signed letters
+    for (name, counts) in [(:A3, (4, 6, 16)), (:G333, (9, 16, 52)), (:G24, (42, 34, 143))]   # G24: signed letters
         G = getfield(presentations, name)
         rs = reidemeister_schreier(G, G.sbgp)
         @test (rs.index, length(rs.edges), length(rs.rels)) == counts
+        @test allunique(rs.rels)
         # the relators hold for the Schreier generators, in the regular representation
         Q = perms(coset_table(G, Vector{Int}[]))
         t(x) = prod(Q[rs.word[x]]; init = one(Q[1]))

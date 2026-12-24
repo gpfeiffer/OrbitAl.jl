@@ -10,7 +10,7 @@ A simple Todd-Coxeter coset enumerator, put together from three ingredients:
   with consequences;
 - the **variants of the relations**: to find the image of a coset under a
   generator, the relations are rewritten so as to express the generator as a
-  word in the others.
+  word in the generators.
 
 Whenever the image of a coset is found, or changed by a merge, the variants
 are checked again there, so in the finished table every relation holds at every
