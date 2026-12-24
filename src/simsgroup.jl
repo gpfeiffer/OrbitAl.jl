@@ -276,6 +276,58 @@ function randomElement!(pr::ProductReplacement)
     return pr.acc
 end
 
+# sift `g` through the chain from `link`: the residue, and the link where
+# it stopped (`nothing` if it went through the whole chain)
+function siftLink(link, g)
+    while !isnothing(link)
+        y = link.point^g
+        inOrbit(link, y) || return g, link
+        g = g / transversal(link, y)
+        link = link.next
+    end
+    return g, nothing
+end
+
+# add the residue `r`, which stopped at `link`, to the generators there,
+# without Schreier generators; if it fixes the whole base of `chain`, to
+# a new link at the end
+function addResidue!(chain, r, link)
+    if isnothing(link)
+        link = chain
+        while !isnothing(link.next)
+            link = link.next
+        end
+        link.next = Link(last_moved(r), one(r); link.tree)
+        link = link.next
+    end
+    push!(link.gens, r)
+    extend!(link)
+    return chain
+end
+
+# randomized Schreier-Sims: sift the generators, then random elements,
+# adding the residues that are not identities, until `random` elements in
+# a row sift through, or the chain reaches the group order `order`
+function randomSchreierSims!(chain, gens, id, random, order, rng)
+    isempty(gens) && return chain
+    for a in gens
+        r, link = siftLink(chain, a)
+        isidentity(r) || addResidue!(chain, r, link)
+    end
+    pr = productReplacement(gens, id, rng)
+    n = 0
+    while n < random && (isnothing(order) || sizeOfGroup(chain) < order)
+        r, link = siftLink(chain, randomElement!(pr))
+        if isidentity(r)
+            n += 1
+        else
+            addResidue!(chain, r, link)
+            n = 0
+        end
+    end
+    return chain
+end
+
 """
     schreier_sims(gens, id; base = Int[], residues = nothing,
                   tree = false)
@@ -300,7 +352,12 @@ julia> sizeOfGroup(chain), base(chain)
 ```
 """
 function schreier_sims(gens, id; base = Int[], residues = nothing,
-                       tree = false)
+                       tree = false, random = 0, order = nothing,
+                       rng = Random.default_rng())
+    errOrder() = ArgumentError("`order` needs `random = k > 0`")
+    errResidues() = ArgumentError("no `residues` with `random`")
+    isnothing(order) || random > 0 || throw(errOrder())
+    random > 0 && !isnothing(residues) && throw(errResidues())
     isnothing(residues) || append!(residues, filter(isidentity, gens))
     gens = filter(!isidentity, gens)
     isempty(base) && !isempty(gens) && (base = [last_moved(gens[1])])
@@ -308,6 +365,8 @@ function schreier_sims(gens, id; base = Int[], residues = nothing,
     for b in reverse(base)
         chain = Link(b, id, chain; tree)
     end
+    random > 0 &&
+        return randomSchreierSims!(chain, gens, id, random, order, rng)
     for a in gens
         r = sift(chain, a)
         if isidentity(r)

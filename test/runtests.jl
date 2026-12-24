@@ -1633,6 +1633,34 @@ end
     @test length(unique(elts)) == 200
     @test sizeOfGroup(schreier_sims(elts, Perm(24))) == sizeOfGroup(chain)
     @test_throws ArgumentError PR(Perm[], Perm(24), Random.Xoshiro(1))
+    # randomized Schreier-Sims, against the deterministic chains
+    W = CoxeterGp("E", 8)
+    for (gens, id, bs) in [(permgroups.m12, Perm(12), 1:12),
+                           (permgroups.m24, Perm(24), Int[]),
+                           (W.gens, W.one, Int[])]
+        a = schreier_sims(gens, id; base = bs)
+        N = sizeOfGroup(a)
+        b = schreier_sims(gens, id; base = bs, random = 10^6, order = N,
+                          rng = Random.Xoshiro(1))
+        c = schreier_sims(gens, id; base = bs, random = 10^6, order = N,
+                          rng = Random.Xoshiro(1), tree = true)
+        d = schreier_sims(gens, id; base = bs, random = 30,
+                          rng = Random.Xoshiro(2))
+        e = schreier_sims(gens, id; base = bs, random = 30, order = 2N,
+                          rng = Random.Xoshiro(3))
+        @test sizeOfGroup(b) == N && sizeOfGroup(d) == N &&
+            sizeOfGroup(e) == N
+        @test base(b) == base(c) && c.tree && !b.tree
+        @test base(b)[1:length(bs)] == bs
+        n = length(id.list)
+        @test all(memberOfGroup(b, randomGroupElement(a, id)) &&
+                  !memberOfGroup(b, rand(Perm, n)) for _ in 1:20)
+    end
+    @test isnothing(schreier_sims([Perm(4)], Perm(4); random = 5))
+    @test_throws ArgumentError schreier_sims(permgroups.m24, Perm(24);
+                                             order = 10)
+    @test_throws ArgumentError schreier_sims(permgroups.m24, Perm(24);
+                                             random = 5, residues = Perm[])
 end
 
 @testset "Schreier-Sims" begin
