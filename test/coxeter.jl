@@ -32,14 +32,14 @@ end
     for (n, size, N, h, k, degs) in [(3, 120, 15, 10, 10, [2, 6, 10]), (4, 14400, 60, 30, 34, [2, 12, 20, 30])]
         W = CoxeterGp("H", n)
         @test (sizeOfGroup(W), W.data[:N], coxeterNumber(W)) == (size, N, h)
-        @test length(coxeterConjugacyClasses(W; progress = false)) == k
+        @test length(coxeterConjugacyClasses(W)) == k
         @test poincareByChain(W) == reduce(conv, qint.(degs))
     end
     for m in 2:13
         W = CoxeterGp("I", 2, m)
         @test (sizeOfGroup(W), W.data[:N], coxeterNumber(W)) == (2m, m, m)
         @test coxeterMat("I", 2, m) == [1 m; m 1]
-        @test length(coxeterConjugacyClasses(W; progress = false)) == (isodd(m) ? (m + 3) ÷ 2 : (m + 6) ÷ 2)
+        @test length(coxeterConjugacyClasses(W)) == (isodd(m) ? (m + 3) ÷ 2 : (m + 6) ÷ 2)
     end
     @test cartanMat("I", 2, 3) == cartanMat("A", 2) && cartanMat("I", 2, 4) == cartanMat("C", 2)
     @test cartanMat("I", 2, 6) == [2 -1; -3 2]
@@ -74,6 +74,38 @@ end
     c = parabolicComplement(W, [1, 3])
     @test isempty(c.ears) && order(only(c.eyes)) == 2
     @test length(eyed(CoxeterGp("E", 6))) == 1
+end
+
+@testset "Subsets J in any form" begin
+    using OrbitAl.coxeter
+    for (series, n) in [("A", 3), ("B", 4), ("D", 4)]
+        W = CoxeterGp(series, n)
+        @test shape(W, 1:2) == shape(W, [2, 1]) == shape(W, [1, 2])
+        for f in (shape, shape_with_edges, shape_with_transversal, parabolicComplement)
+            @test f(W, [3, 1]) == f(W, [1, 3])
+        end
+        # the transversal of a shape: J^reps[i] == list[i]
+        o = shape_with_transversal(W, [3, 1])
+        @test all(sort([1, 3] .^ Ref(r)) == K for (K, r) in zip(o.list, o.reps))
+    end
+end
+
+@testset "Words, display and input" begin
+    using OrbitAl.coxeter
+    W = CoxeterGp("B", 4)
+    for w in [rand(W) for _ in 1:20]
+        word = coxeterWord(W, w)
+        @test length(word) == coxeterLength(W, w) && permCoxeterWord(W, word) == w
+        @test all(OrbitAl.coxeter.isRightDescent(W, w, s) ==
+                  (coxeterLength(W, w * W.gens[s]) < length(word)) for s in 1:4)
+    end
+    # not in W: of the right degree, but no product of generators
+    A = CoxeterGp("A", 3)
+    @test_throws ArgumentError coxeterWord(A, Perm(12, [[1, 7, 8]]))
+    @test_throws ArgumentError coxeterWord(A, Perm(12, [[1, 2]]))
+    @test repr("text/plain", W) == "CoxeterGp(rank 4, 16 reflections)"
+    @test_throws ArgumentError CoxeterGp([2.0 -1.0; -1.0 2.0])
+    @test_throws ArgumentError coxeterMat([2.0 -1.0; -1.0 2.0])
 end
 
 @testset "Coxeter Series and Ranks" begin
@@ -130,7 +162,7 @@ end
 @testset "Cyclic Shifts" begin
     using OrbitAl.coxeter
     W = CoxeterGp("E", 6)
-    for w in coxeterConjugacyClasses(W; progress = false)    # minimal length
+    for w in coxeterConjugacyClasses(W)    # minimal length
         C = cyclic_shifts(W, w)
         @test Set(C) == Set(OrbitAl.coxeter.minLenCons(W, w))
         @test allequal(coxeterLength(W, x) for x in C)
@@ -156,6 +188,9 @@ end
     @test conv(a, b) == [sum(a[i] * b[k-i+1] for i in eachindex(a)
                              if 1 <= k-i+1 <= length(b)) for k in 1:6]
     @test conv([1//2], [2, 4]) == [1, 2] && conv([1], Int[]) == Int[]
+    @test conv(Int[], Int[]) == Int[] == lengthPoly(CoxeterGp("A", 2), Perm[])
+    P = poincareByChain(CoxeterGp("A", 21))          # |W| = 22! is not an Int
+    @test P == foldl(conv, qint.(2:22); init = [big(1)]) && sum(P) == factorial(big(22))
     for (series, n, degrees) in [("A", 4, [2, 3, 4, 5]), ("B", 4, [2, 4, 6, 8]), ("D", 4, [2, 4, 4, 6]),
                                  ("F", 4, [2, 6, 8, 12]), ("E", 6, [2, 5, 6, 8, 9, 12])]
         W = CoxeterGp(cartanMat(series, n))

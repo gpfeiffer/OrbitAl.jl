@@ -10,6 +10,7 @@ module hecke
 
 using ..permutation
 using ..coxeter
+import ..coxeter: isRightDescent
 import ..unionfind: isunit
 
 export HeckeAlg, HElt, Tw, isunit
@@ -89,10 +90,6 @@ Base.:*(c::Number, h::HElt{C}) where C =
     clean(h.H, Dict{Perm, C}(w => c * a for (w, a) in h.coeffs))
 Base.:-(h::HElt) = (-1) * h
 Base.:-(h::HElt, g::HElt) = h + (-g)
-
-##  whether l(ws) < l(w): whether w^-1 sends the simple root a_s to a
-##  negative root, i.e., the root that w sends to a_s is negative
-isRightDescent(W, w, s) = findfirst(==(s), w.list) > W.data[:N]
 
 ##  h * T_s
 function mulgen(h::HElt, s::Int)

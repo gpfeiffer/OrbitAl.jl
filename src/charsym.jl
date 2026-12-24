@@ -17,6 +17,7 @@ export betaSet, charValue, charTableSymmetric, charTableAlternating
 export charTableWreathSymmetric, charTableCyclic, charTableImprimitive
 
 using ..permutation: Perm, degree
+using ..modn: fitInt
 using ..permgroup: PermGp, cyclicGroup, elements
 using ..cyclotomics: Cyc, E, EB
 using ..chartab: CharTable
@@ -108,9 +109,6 @@ end
 ##  the centralizer order prod_k k^a_k a_k! of a permutation of cycle type pi
 zOrder(pi) = prod(big(k)^a * factorial(big(a))
                   for (k, a) in enumerate(histogram(pi)); init = big(1))
-
-##  the class lengths as Ints if the group order N is one, else as BigInts
-fitInt(N, lens) = N <= typemax(Int) ? Int.(lens) : lens
 
 ##  the columns of the character table of G wr S_n for the given classes
 ##  (r-tuples of partitions of n), from the table phi of G, the rows in the

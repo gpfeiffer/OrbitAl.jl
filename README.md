@@ -96,7 +96,7 @@ using OrbitAl, OrbitAl.coxeter
 
 W = CoxeterGp(cartanMat("A", 3))   # the symmetric group S4 as a Coxeter group
 sizeOfGroup(W)                     # 24
-length(coxeterConjugacyClasses(W; progress = false))   # 5, one for each partition of 4
+length(coxeterConjugacyClasses(W))   # 5, one for each partition of 4
 ```
 
 ### Cyclotomic numbers and character tables

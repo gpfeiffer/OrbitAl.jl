@@ -18,7 +18,7 @@ import Base: intersect, getindex
 import ..permutation: Perm, isidentity, last_moved, degree, domain, order,
     shape, cycles
 import ..orbits: onPoints, onSets
-import ..modn: isprime, ppart
+import ..modn: isprime, ppart, fitInt
 import ..unionfind: find, unite!, kernel, find_with_labels
 import Random
 import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup,
@@ -886,8 +886,7 @@ function classReps(G::ASimsGp)
         end
     end
     p = sortperm(reps, by = order)
-    L = N <= typemax(Int) ? Int : BigInt           # the class lengths
-    lens = [L(N ÷ size(cents[i])) for i in p]
+    lens = fitInt(N, [N ÷ size(cents[i]) for i in p])
     return (reps = reps[p], lens = lens, cents = cents[p])
 end
 

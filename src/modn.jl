@@ -202,4 +202,8 @@ function unitGens(n)
     return gens
 end
 
+##  a list of numbers that are at most N, such as the class lengths of a
+##  group of order N: as Ints if N fits, else unchanged, as BigInts
+fitInt(N, list) = N <= typemax(Int) ? Int.(list) : list
+
 end # module
