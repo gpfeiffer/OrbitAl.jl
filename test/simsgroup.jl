@@ -20,6 +20,10 @@ function Base.:^(i::Int, x::OnPairings)
     return k - 1
 end
 OrbitAl.permutation.isidentity(x::OnPairings) = all(i^x == i for i in 1:3)
+# for a base that grows
+OrbitAl.permutation.last_moved(x::OnPairings) =
+    something(findlast(i -> i^x != i, 1:3), 0)
+Base.one(::OnPairings) = OnPairings(Perm(4))
 
 # permutations of 1:6 acting on the blocks 1:2, 3:4, 5:6
 struct OnBlocks
@@ -106,6 +110,20 @@ end
                           residues, tree = true)
     @test chain.tree && sizeOfGroup(chain) == 6
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
+end
+
+@testset "Schreier-Sims: other elements, growing base" begin
+    gens = OnPairings.([Perm([2, 1, 3, 4]), Perm([2, 3, 4, 1])])
+    id = OnPairings(Perm(4))
+    for (bs, random) in [([1], 0), (Int[], 0), ([1], 20)]
+        chain = schreier_sims(gens, id; base = bs, random,
+                              rng = Random.Xoshiro(1))
+        @test sizeOfGroup(chain) == 6 && length(base(chain)) == 2
+        @test strong_gens(chain) isa Vector{OnPairings}
+        found, _ = backtrack(chain, id, x -> true)
+        @test found isa Vector{OnPairings}
+        @test length(unique([i^x for i in 1:3] for x in found)) == 6
+    end
 end
 
 @testset "Schreier-Sims: residues and their conjugates" begin

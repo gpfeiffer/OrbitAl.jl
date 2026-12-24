@@ -17,7 +17,7 @@ import Base: intersect, getindex
 
 import ..permutation: Perm, isidentity, last_moved, degree, domain, order,
     shape, cycles
-import ..orbits: orbitl, onPoints, onSets
+import ..orbits: onPoints, onSets
 import ..modn: isprime, ppart
 import ..unionfind: find, unite!, kernel, find_with_labels
 import Random
@@ -47,15 +47,15 @@ Schreier vector with its back pointers: a labelled forest in the sense of
 `point`.  For each point `y ≠ point` of the orbit, `parent[y] = z` and
 `label[y] = i` with `y = z^gens[i]`, and `reps` holds only the identity,
 at `point`.  The transversal element for `y` is the product of the labels
-on the path from `point` to `y`.  The forest is built by breadth-first
-search, so each point joins it as a single node below a point already
-there, and its paths stay uncompressed.  A link then stores its generators
-and two integers per point, but each transversal element costs a product
-along its path: long for generators with a long orbit graph, such as
-involutions.
+on the path from `point` to `y`.  A link then stores its generators and
+two integers per point, but each transversal element costs a product along
+its path: long for generators with a long orbit graph, such as involutions.
 
 The elements, of the type of `id`, are permutations, or anything that acts
-on the points (integers) by `^` and has `*`, `/` and `isidentity`.
+on the points (integers) by `^` and has `*`, `/` and `isidentity`.  To
+choose base points beyond those given, [`schreier_sims`](@ref) also needs
+`last_moved` (a point moved by the element) and `one`; a base that only
+identities fix needs neither.
 """
 mutable struct Link{T}
     point::Int
@@ -73,7 +73,8 @@ inOrbit(link::Link, y) =
     link.tree ? haskey(link.parent, y) : haskey(link.reps, y)
 
 # recompute the orbit and the transversal, after a change of `link.gens`;
-# in a Schreier tree, each new point z is a singleton attached below y
+# in a Schreier tree, each new point z is a singleton attached below y, by
+# breadth-first search, so the paths need no compression
 function extend!(link::Link)
     id = link.reps[link.point]
     link.orbit = [link.point]
@@ -102,16 +103,16 @@ function Link(point, id::T, next = nothing; tree = false) where T
                    Dict{Int, Int}(), next)
 end
 
+# a link to follow `link` at the end of its chain, for an element `r` that
+# fixes the whole base
+newLink(link::Link, r) = Link(last_moved(r), one(r); link.tree)
+
 # the product of the generators on the path from the base point to `y`,
 # the labels from `find_with_labels` taken from the root down
 function treeElement(link::Link, y)
     _, labels = find_with_labels(link.parent, link.label, y)
     isempty(labels) && return link.reps[link.point]
-    t = link.gens[labels[1]]
-    for i in @view labels[2:end]
-        t = link.gens[i] * t
-    end
-    return t
+    return prod(link.gens[i] for i in Iterators.reverse(labels))
 end
 
 # the transversal element of `link` that takes its base point to `y`
@@ -126,12 +127,18 @@ residue: `g` divided by transversal elements, link by link, up to the first
 link where the image of the base point is not in the orbit.  `g` lies in the
 group if and only if the residue is the identity.
 """
-sift(::Nothing, g) = g
+sift(chain, g) = first(siftLink(chain, g))
 
-function sift(link::Link, g)
-    y = link.point^g
-    inOrbit(link, y) || return g
-    return sift(link.next, g / transversal(link, y))
+# sift `g` through the chain from `link`: the residue, and the link where
+# it stopped (`nothing` if it went through the whole chain)
+function siftLink(link, g)
+    while !isnothing(link)
+        y = link.point^g
+        inOrbit(link, y) || return g, link
+        y == link.point || (g = g / transversal(link, y))
+        link = link.next
+    end
+    return g, nothing
 end
 
 """
@@ -208,9 +215,7 @@ function addSchreier!(link, s, residues)
         isnothing(residues) || push!(residues, r)
         return
     end
-    if isnothing(link.next)
-        link.next = Link(last_moved(r), one(r); link.tree)
-    end
+    isnothing(link.next) && (link.next = newLink(link, r))
     add!(link.next, r; residues)
     return
 end
@@ -277,18 +282,6 @@ function randomElement!(pr::ProductReplacement)
     return pr.acc
 end
 
-# sift `g` through the chain from `link`: the residue, and the link where
-# it stopped (`nothing` if it went through the whole chain)
-function siftLink(link, g)
-    while !isnothing(link)
-        y = link.point^g
-        inOrbit(link, y) || return g, link
-        g = g / transversal(link, y)
-        link = link.next
-    end
-    return g, nothing
-end
-
 # add the residue `r`, which stopped at the link `stop`, to the generators
 # of all links up to that one, without Schreier generators: it lies in the
 # group of each of them, whose orbits must be closed under it.  If it fixes
@@ -299,9 +292,7 @@ function addResidue!(chain, r, stop)
         push!(link.gens, r)
         extend!(link)
         link === stop && return chain
-        if isnothing(link.next)
-            stop = link.next = Link(last_moved(r), one(r); link.tree)
-        end
+        isnothing(link.next) && (stop = link.next = newLink(link, r))
         link = link.next
     end
 end
@@ -437,7 +428,8 @@ base(link::Link) = [link.point; base(link.next)]
 The strong generating set of the stabilizer chain `chain`.
 """
 strong_gens(::Nothing) = Perm[]
-strong_gens(link::Link) = union(link.gens, strong_gens(link.next))
+strong_gens(link::Link) = isnothing(link.next) ? unique(link.gens) :
+    union(link.gens, strong_gens(link.next))
 
 """
     ASimsGp
@@ -493,7 +485,7 @@ together with the subtree below it, unless `prune(h, i)`.  Returns the
 elements found, and the number of nodes visited.
 """
 function backtrack(chain, id, accept, prune = (g, i) -> true)
-    found = Perm[]
+    found = typeof(id)[]
     nodes = backtrack!(found, chain, id, 1, accept, prune)
     return (found = found, nodes = nodes)
 end
@@ -540,12 +532,13 @@ end
 """
     subgp_gens(chain, accept, prune = (g, i) -> true)
 
-Generators of the subgroup ``K = \\{g ∈ G : accept(g)\\}`` of the group ``G``
-with stabilizer chain `chain`, by backtrack search.  The generators of the
-stabilizer ``K^{(i+1)}`` are found first, at the next link, recursively; then
-a point already in the orbit of the base point under the generators found so
-far needs no search.  `accept` must define a subgroup, and `prune` must not
-skip a node with an element of ``K`` below it.
+Generators of the subgroup ``K = \\{g ∈ G : accept(g)\\}`` of the
+permutation group ``G`` with stabilizer chain `chain`, by backtrack
+search.  The generators of the stabilizer ``K^{(i+1)}`` are found first, at
+the next link, recursively; then a point already in the orbit of the base
+point under the generators found so far needs no search.  `accept` must
+define a subgroup, and `prune` must not skip a node with an element of
+``K`` below it.
 """
 function subgp_gens(link, accept, prune = (g, i) -> true, i = 1,
                     forced = (g, i) -> 0)
@@ -694,13 +687,12 @@ image(φ::ActionHom) = SimsGp(φ.images, Perm(length(φ.points)))
 A preimage of the permutation `y` of `1:m` under `φ`, or `nothing` if `y` is
 not in the image; or the full preimage of a subgroup `Q` of the image, as a
 `SimsGp`, generated by preimages of the generators of `Q` and the kernel.
-
-`(1, y)` sifts through the chain of the diagonal group with a residue `r`.
-If `y` is an image, then `r` is trivial on `n+1:n+m`, and `(1, y) = r t` for
-an element `t = r^-1 (1, y)` of the diagonal group, so that the part of
-`r^-1` on `1:n` maps to `y`.
 """
 function preimage(φ::ActionHom, y::Perm)
+    # (1, y) sifts through the chain of the diagonal group with a residue r.
+    # If y is an image, r is trivial on n+1:n+m, and (1, y) = r t for an
+    # element t = r^-1 (1, y) of the diagonal group, so the part of r^-1 on
+    # 1:n maps to y.
     r = sift(φ.chain, diagonal(Perm(φ.n), y, φ.n))
     all(i -> r.list[i] == i, φ.n+1:length(r.list)) || return nothing
     return restrict(inv(r), φ.n)
@@ -766,11 +758,15 @@ julia> size(C), Perm([3, 4, 1, 2, 5]) in C
 """
 function centralizer(G::ASimsGp, z::Perm,
                      (chain, bs, pairs) = cycleBase(G, z))
-    prune(h, i) =
-        all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^z, pairs)
-    gens = subgp_gens(chain, g -> z^g == z, prune, 1, forcing(bs, pairs, z))
+    gens = subgp_gens(chain, g -> z^g == z, respects(bs, pairs, z), 1,
+                      forcing(bs, pairs, z))
     return SimsGp(gens, G.one)
 end
+
+# does h, with the images of b_1, ..., b_i fixed, agree there with z^h = g?
+# If b_k = b_j^z, that is b_k^h = (b_j^h)^g: `prune` for the searches
+respects(bs, pairs, g) = (h, i) ->
+    all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^g, pairs)
 
 # with b_i = b_j^z, j < i, the image of b_i under h with z^h = g is
 # (b_j^h)^g: `forced` for `first_leaf`
@@ -837,8 +833,8 @@ function conjugator(G::ASimsGp, z::Perm, g::Perm,
                     (chain, bs, pairs) = cycleBase(G, z))
     shape(z) == shape(g) || return nothing
     lz, lg = cycleLengths(z), cycleLengths(g)
-    prune(h, i) = lz[bs[i]] == lg[bs[i]^h] &&
-        all(((j, k),) -> max(j, k) > i || bs[k]^h == (bs[j]^h)^g, pairs)
+    agrees = respects(bs, pairs, g)
+    prune(h, i) = lz[bs[i]] == lg[bs[i]^h] && agrees(h, i)
     accept(h) = z^h == g
     return first_leaf(chain, G.one, 1, accept, prune, forcing(bs, pairs, g))
 end
@@ -889,7 +885,7 @@ function classReps(G::ASimsGp)
             total[] < N && consider(g^k)
         end
     end
-    p = sortperm(eachindex(reps), by = i -> (order(reps[i]), i))
+    p = sortperm(reps, by = order)
     L = N <= typemax(Int) ? Int : BigInt           # the class lengths
     lens = [L(N ÷ size(cents[i])) for i in p]
     return (reps = reps[p], lens = lens, cents = cents[p])
@@ -960,8 +956,7 @@ function sylowSubgroup(G::ASimsGp, p::Int)
         ppart(size(C), p) == ppart(N, p) || continue
         size(C) < N && return sylowSubgroup(C, p)
         # z is central: the kernel on the cycles of z is a p-group
-        cs = unique(Set(orbitl([z], i, onPoints)) for i in eachindex(z.list))
-        φ = action_hom(G, cs, onSets)
+        φ = action_hom(G, Set.(cycles(z)), onSets)
         return preimage(φ, sylowSubgroup(image(φ), p))
     end
 end
@@ -1113,16 +1108,8 @@ function chainElement(E::ChainIndex, idx::Integer, one::Perm)
 end
 
 function chainElement(E::ChainIndex, ds::AbstractVector, one::Perm)
-    g = copy(one.list)
-    h = similar(g)
-    for i in length(ds):-1:1                              # g = u_k ... u_i
-        u = E.reps[i][ds[i]+1].list
-        @inbounds for k in eachindex(g)
-            h[k] = u[g[k]]
-        end
-        g, h = h, g
-    end
-    return Perm(g)
+    us = (E.reps[i][ds[i]+1] for i in length(ds):-1:1)
+    return prod(us; init = one)                           # u_k ... u_1
 end
 
 ##  all elements, in the order of their numbers, built in place: with the
@@ -1152,7 +1139,10 @@ function descend!(elts, bufs, E::ChainIndex, i, a)
     end
 end
 
-##  the class numbers of the elements, looked up by their numbers
+##  the class numbers of the elements, looked up by their numbers.  With
+##  the elements numbered by the stabilizer chain instead of a dictionary,
+##  listing them takes no search, and finding the number of an element, such
+##  as a conjugate, no hashing, only a few point images.
 struct ClassMap
     index::ChainIndex
     number::Vector{Int}
@@ -1164,11 +1154,8 @@ getindex(c::ClassMap, g::Perm) = c.number[c.index(g, c.ds)]
     elementClasses(G::ASimsGp)
 
 The conjugacy classes of `G` and the class number of each element, as for
-any permutation group, but with the elements numbered by the stabilizer
-chain of `G` (`ChainIndex`) instead of a dictionary: listing them takes no
-search, and finding the number of an element, such as a conjugate, takes
-no hashing, only a few point images.  The class map is a `ClassMap`, which
-looks up the class number of an element by its number.
+any permutation group: a pair `(cls, class)`, with `class[g]` the number of
+the class of `g`.
 """
 function elementClasses(G::ASimsGp)
     chain = stabChain(G)
