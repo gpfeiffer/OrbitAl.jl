@@ -10,7 +10,8 @@ module unionfind
 
 using ..sparsevec
 
-export find, find_with_coeffs, unite!, classes, classNumbers
+export find, find_with_coeffs, find_with_labels, unite!, classes,
+    classNumbers
 export isunit, commutes, echelon!
 export Eliminator, eliminate!, inspan!, coordinates!, kernel
 export reducedRows, spanDim
@@ -142,6 +143,44 @@ function classNumbers(parent::AbstractVector{T}) where T <: Integer
         number[i] = parent[i] == i ? (c += 1) : number[parent[i]]
     end
     return number
+end
+
+#############################################################################
+##
+##  Labelled Union-Find: a forest whose edges carry labels, `label[i]` on
+##  the edge from `i` to `parent[i]`, for example generators of a group
+##  acting on the points, as in a Schreier tree.  The labels on the path to
+##  the root determine an element; a forest that stores generators as labels
+##  keeps its paths uncompressed, since a compressed path would need the
+##  product of its labels as its new label.
+##
+"""
+    find_with_labels(parent, label, i)
+
+The root of `i` in the forest `parent`, as [`find`](@ref
+OrbitAl.unionfind.find) returns it, and the labels on the path from `i` up
+to the root, `label[i]` first.  `parent` and `label` may be vectors or
+dictionaries; the roots, with `parent[i] == i`, need no label.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.unionfind
+
+julia> parent = Dict(1 => 1, 2 => 1, 3 => 2, 4 => 1);
+
+julia> label = Dict(2 => 'a', 3 => 'b', 4 => 'a');
+
+julia> find_with_labels(parent, label, 3), find_with_labels(parent, label, 1)
+((1, ['b', 'a']), (1, Char[]))
+```
+"""
+function find_with_labels(parent, label, i)
+    labels = valtype(label)[]
+    while (j = parent[i]) != i
+        push!(labels, label[i])
+        i = j
+    end
+    return i, labels
 end
 
 #############################################################################

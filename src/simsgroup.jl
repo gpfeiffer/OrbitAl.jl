@@ -19,7 +19,7 @@ import ..permutation: Perm, isidentity, last_moved, degree, domain, order,
     shape, cycles
 import ..orbits: orbitl, onPoints, onSets
 import ..modn: isprime, ppart
-import ..unionfind: find, unite!, kernel
+import ..unionfind: find, unite!, kernel, find_with_labels
 import ..permgroup: APermGp, elementClasses, conjugacyClasses, sizeOfGroup,
     memberOfGroup, randomGroupElement, sylowSubgroup, blockSystem, support,
     orbitsOfGroup
@@ -32,7 +32,7 @@ export ActionHom, action_hom, image, preimage, kernel
 export centralizer, conjugator, classReps
 
 """
-    Link(point, id, next = nothing; vectors = false)
+    Link(point, id, next = nothing; tree = false)
 
 A link of a stabilizer chain: the base `point`, the generators `gens` of the
 stabilizer of the earlier base points, the `orbit` of `point` under them, a
@@ -40,10 +40,13 @@ transversal `reps`, which maps each point `y` of the orbit to an element
 taking `point` to `y`, and the `next` link, for the stabilizer of `point`, or
 `nothing` at the end of the chain.  A new link has no generators yet.
 
-With `vectors = true` the link keeps a Schreier vector `tree` instead, which
-maps each point `y` of the orbit to a pair `(z, i)` with `y = z^gens[i]`,
-and `reps` holds only the identity, at `point`: the transversal element for
-`y` is then the product of the generators on the path from `point` to `y`.
+With `tree = true` the link keeps a Schreier tree instead (a Schreier
+vector with its back pointers), as a labelled forest in the sense of
+[`find_with_labels`](@ref OrbitAl.unionfind.find_with_labels) with root
+`point`: for each point `y ≠ point` of the orbit, `parent[y] = z` and
+`label[y] = i` with `y = z^gens[i]`, and `reps` holds only the identity,
+at `point`.  The transversal element for `y` is then the product of the
+labels on the path from `point` to `y`.
 
 The elements, of the type of `id`, are permutations, or anything that acts
 on the points (integers) by `^` and has `*`, `/` and `isidentity`.
@@ -53,27 +56,33 @@ mutable struct Link{T}
     gens::Vector{T}
     orbit::Vector{Int}
     reps::Dict{Int, T}
-    vectors::Bool
-    tree::Dict{Int, Tuple{Int, Int}}
+    tree::Bool
+    parent::Dict{Int, Int}
+    label::Dict{Int, Int}
     next::Union{Nothing, Link{T}}
 end
 
 # is `y` in the orbit of the base point of `link`?
 inOrbit(link::Link, y) =
-    link.vectors ? haskey(link.tree, y) : haskey(link.reps, y)
+    link.tree ? haskey(link.parent, y) : haskey(link.reps, y)
 
-# recompute the orbit and the transversal, after a change of `link.gens`
+# recompute the orbit and the transversal, after a change of `link.gens`;
+# in a Schreier tree, each new point z is a singleton attached below y
 function extend!(link::Link)
     id = link.reps[link.point]
     link.orbit = [link.point]
     link.reps = Dict(link.point => id)
-    link.vectors && (link.tree = Dict(link.point => (link.point, 0)))
+    if link.tree
+        link.parent = Dict(link.point => link.point)
+        link.label = Dict{Int, Int}()
+    end
     for y in link.orbit, (i, a) in enumerate(link.gens)
         z = y^a
         inOrbit(link, z) && continue
         push!(link.orbit, z)
-        if link.vectors
-            link.tree[z] = (y, i)
+        if link.tree
+            link.parent[z] = y
+            link.label[z] = i
         else
             link.reps[z] = link.reps[y] * a
         end
@@ -81,20 +90,19 @@ function extend!(link::Link)
     return link
 end
 
-function Link(point, id::T, next = nothing; vectors = false) where T
-    tree = Dict{Int, Tuple{Int, Int}}()
-    vectors && (tree[point] = (point, 0))
-    return Link{T}(point, T[], [point], Dict(point => id), vectors, tree,
-                   next)
+function Link(point, id::T, next = nothing; tree = false) where T
+    parent = tree ? Dict(point => point) : Dict{Int, Int}()
+    return Link{T}(point, T[], [point], Dict(point => id), tree, parent,
+                   Dict{Int, Int}(), next)
 end
 
-# the product of the generators on the path from the base point to `y`
+# the product of the generators on the path from the base point to `y`,
+# the labels from `find_with_labels` taken from the root down
 function treeElement(link::Link, y)
-    y == link.point && return link.reps[y]
-    z, i = link.tree[y]
-    t = link.gens[i]
-    while z != link.point
-        z, i = link.tree[z]
+    _, labels = find_with_labels(link.parent, link.label, y)
+    isempty(labels) && return link.reps[link.point]
+    t = link.gens[labels[1]]
+    for i in @view labels[2:end]
         t = link.gens[i] * t
     end
     return t
@@ -102,7 +110,7 @@ end
 
 # the transversal element of `link` that takes its base point to `y`
 transversal(link::Link, y) =
-    link.vectors ? treeElement(link, y) : link.reps[y]
+    link.tree ? treeElement(link, y) : link.reps[y]
 
 """
     sift(chain, g)
@@ -195,7 +203,7 @@ function addSchreier!(link, s, residues)
         return
     end
     if isnothing(link.next)
-        link.next = Link(last_moved(r), one(r); link.vectors)
+        link.next = Link(last_moved(r), one(r); link.tree)
     end
     add!(link.next, r; residues)
     return
@@ -218,9 +226,10 @@ function add!(link::Link, h; residues = nothing)
         u = transversal(link, y)
         for (i, a) in enumerate(link.gens)
             z = y^a
-            # with a Schreier vector, skip the edges of the tree, which
-            # give the identity
-            link.vectors && link.tree[z] == (y, i) && continue
+            # with a Schreier tree, skip its edges, which give the
+            # identity (the root has no label)
+            link.tree && get(link.label, z, 0) == i &&
+                link.parent[z] == y && continue
             addSchreier!(link, u * a / transversal(link, z), residues)
         end
     end
@@ -229,25 +238,25 @@ end
 
 """
     schreier_sims(gens, id; base = Int[], residues = nothing,
-                  vectors = false)
+                  tree = false)
 
 A stabilizer chain of the group generated by `gens`, by the Schreier-Sims
 algorithm: its first `Link`, or `nothing` for the trivial group.  The base
 starts with the points in `base`.  The residues of the generators and
 Schreier generators that sift to an identity are pushed to `residues`, if
-given (see [`add!`](@ref)).  With `vectors = true` the links keep Schreier
-vectors instead of transversals (see [`Link`](@ref)): far less memory for
+given (see [`add!`](@ref)).  With `tree = true` the links keep Schreier
+trees instead of transversals (see [`Link`](@ref)): far less memory for
 long orbits, at the cost of a product of generators for each transversal
 element used.
 """
 function schreier_sims(gens, id; base = Int[], residues = nothing,
-                       vectors = false)
+                       tree = false)
     isnothing(residues) || append!(residues, filter(isidentity, gens))
     gens = filter(!isidentity, gens)
     isempty(base) && !isempty(gens) && (base = [last_moved(gens[1])])
     chain = nothing
     for b in reverse(base)
-        chain = Link(b, id, chain; vectors)
+        chain = Link(b, id, chain; tree)
     end
     for a in gens
         r = sift(chain, a)

@@ -16,6 +16,13 @@ In both versions, `unite!` returns the element that has become inactive, or
 `0` if the relation adds nothing.  Union-Find is the special case of linear
 Union-Find for the relations ``e_i = e_j``.
 
+A forest may also carry labels on its edges, `label[i]` on the edge from
+`i` to `parent[i]`: [`find_with_labels`](@ref
+OrbitAl.unionfind.find_with_labels) returns the labels on the path to the
+root along with it.  The Schreier trees of
+[`schreier_sims`](@ref OrbitAl.simsgroup.schreier_sims) with `tree = true`
+are such forests, with generators as labels.
+
 Linear Union-Find solves a relation for its last position with a **unit**
 coefficient: over a field, simply its last position.  The coefficients may
 also come from a ring, even a non-commutative one acting from the left, such
@@ -99,6 +106,7 @@ OrbitAl.unionfind.find
 OrbitAl.unionfind.unite!
 OrbitAl.unionfind.classes
 OrbitAl.unionfind.classNumbers
+OrbitAl.unionfind.find_with_labels
 OrbitAl.unionfind.find_with_coeffs
 OrbitAl.unionfind.Eliminator
 OrbitAl.unionfind.eliminate!
