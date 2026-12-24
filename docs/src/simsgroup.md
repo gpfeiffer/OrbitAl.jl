@@ -16,6 +16,20 @@ a Schreier tree instead, a labelled forest of the orbit (see
 needed: there the chain takes 17 MiB, and its computation about twice the
 time.
 
+The Schreier-Sims algorithm sifts every Schreier generator, most of them
+to the identity.  With `schreier_sims(gens, id; random = k, order = n)` it
+sifts random elements instead, and adds those that do not sift through.
+This is correct for a simple reason: the products of transversal elements
+along a chain are distinct elements of the group, so the product of the
+orbit lengths never exceeds the group order, and it reaches it only if
+every element sifts through.  A residue that is not the identity always
+makes the chain larger: its base image is new at the link where it
+stopped, or it fixes the whole base and starts a new link.  So a chain
+that reaches a known group order `n` is complete; without one, `k` random
+elements in a row that sift through make a wrong answer unlikely, as a
+proper subgroup holds at most half of the elements.  For ``Fi_{23}`` on
+31671 points, with `tree = true`, this takes 0.2 s instead of 16 minutes.
+
 This module is loaded on demand, with `using OrbitAl.simsgroup`.
 
 ---
