@@ -1,6 +1,7 @@
 # Permutations
 
-This module defines the core `Perm` type and basic operations on permutations in `OrbitAl.jl`.
+This module defines the core `Perm` type and basic operations on permutations
+in `OrbitAl.jl`.
 
 ---
 
@@ -27,8 +28,8 @@ OrbitAl.permutation.rand
 ## Attributes and Properties
 
 ```@docs
-OrbitAl.permutation.degree
-OrbitAl.permutation.domain
+OrbitAl.permutation.degree(::OrbitAl.permutation.Perm)
+OrbitAl.permutation.domain(::OrbitAl.permutation.Perm)
 OrbitAl.permutation.shape(::OrbitAl.permutation.Perm)
 OrbitAl.permutation.order
 OrbitAl.permutation.sign
@@ -46,6 +47,7 @@ OrbitAl.permutation.cycles
 inv(::OrbitAl.permutation.Perm)
 *(::OrbitAl.permutation.Perm, ::OrbitAl.permutation.Perm)
 /(::OrbitAl.permutation.Perm, ::OrbitAl.permutation.Perm)
+^(::OrbitAl.permutation.Perm, ::OrbitAl.permutation.Perm)
 ^(::OrbitAl.permutation.Perm, ::Int)
 ```
 

@@ -19,15 +19,23 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test p / q == p * inv(q)
     @test sign(one(p)) == 1
     @test copy(p) == p && copy(p) !== p
-    @test p^Int32(2) == p^2 && p^big(-4) == p^-1          # any Integer exponent
-    @test Int32(1)^p == 1^p && Int8[1, 2]^p == [1, 2]^p   # and any Integer points
+    @test p^Int32(2) == p^2 && p^big(-4) == p^-1      # any Integer exponent
+    @test p^typemin(Int) == p^big(typemin(Int)) && p^Int8(-128) == p^-128
+    # and any Integer points
+    @test Int32(1)^p == 1^p && Int8[1, 2]^p == [1, 2]^p
     @test p^1 == p && p^1 !== p                       # a copy, not p itself
     @test one(Perm, 3) == Perm(3)
-    @test_throws MethodError one(Int, 3)            # no method for other types
+    @test_throws MethodError one(Int, 3)       # no method for other types
+    @test_throws ArgumentError Perm(-1)
+    @test degree(Perm(0)) == 0 && order(Perm(0)) == 1
+    # dotted operations take a permutation as a scalar
+    @test (1:3) .^ p == (1:3)^p
+    @test transpositions(3) .^ p == [t^p for t in transpositions(3)]
+    @test transpositions(3) .* p == [t * p for t in transpositions(3)]
 end
 
 @testset "Cycle Operations" begin
-    n = 10^5                                    # one long cycle, no recursion
+    n = 10^5                                # one long cycle, no recursion
     @test shape(Perm(vcat(2:n, 1))) == [n]
     @test cycles(Perm([2, 1, 3, 5, 4])) == [[1, 2], [3], [4, 5]]
     p = Perm([2, 3, 1, 5, 4])
@@ -49,13 +57,26 @@ end
         @test p^q == inv(q) * p * q
         @test all(p^n == prod(fill(p, n); init = one(p)) for n in 0:7)
     end
-    @test_throws ArgumentError Perm(3, [[1, 2], [2, 3]])
+    # cycles that are not disjoint, also if they give a permutation
+    for cs in ([[1, 2], [2, 3]], [[1, 2], [1, 2]], [[1, 2], [1, 2, 3]],
+               [[1, 2, 3], [1, 3, 2]], [[1, 2], [1], [2]], [[1, 1]])
+        @test_throws ArgumentError Perm(3, cs)
+    end
+    @test_throws BoundsError Perm(3, [[3, 4]])
+    @test Perm(5, [[4, 1, 2], [3], Int[]]) == Perm([2, 4, 3, 1, 5])
+    @test Perm(4, [1:3]) == Perm(4, [[1, 2, 3]]) && Perm(3, []) == Perm(3)
+    @test all(Perm(9, cycles(p)) == p for p in [rand(Perm, 9) for _ in 1:20])
     @test cycles(Perm(4, [[1, 3]])) isa Vector{Vector{Int}}
 end
 
 @testset "Random and Identity Checks" begin
-    @test shuffle! === Random.shuffle!                      # no clash with Random
+    @test shuffle! === Random.shuffle!                 # no clash with Random
     @test sort(shuffle!(Perm(8)).list) == 1:8
+    # with a random number generator: the same seed, the same permutation
+    rng() = Random.Xoshiro(1)
+    @test rand(rng(), Perm, 20) == rand(rng(), Perm, 20)
+    @test shuffle!(rng(), Perm(20)) == rand(rng(), Perm, 20)
+    @test length(unique(rand(Perm, 3) for _ in 1:200)) == 6
     p = rand(Perm, 10)
     @test length(p.list) == 10
     @test isidentity(one(p))

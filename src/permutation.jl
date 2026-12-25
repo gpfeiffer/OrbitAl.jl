@@ -9,9 +9,9 @@
 ##
 module permutation
 
-import Base: copy, length, hash, inv, isless, one, sign, rand, ==, *, /, ^
+import Base: copy, hash, inv, isless, one, sign, rand, ==, *, /, ^
 ##  a method of Random's shuffle!, so that the two do not clash
-import Random: shuffle!
+import Random: shuffle!, AbstractRNG, default_rng
 
 export Perm, degree, domain, cycles, shape, order, isidentity, last_moved
 export permuted, transpositions, shuffle!
@@ -22,6 +22,8 @@ export permuted, transpositions, shuffle!
 
 A permutation represented by a list of integers.
 The entry at index `i` indicates the image of `i` under the permutation.
+`Perm(list)` neither checks that `list` is a permutation of `1:n`, nor
+copies it.
 
 Use `Perm(n)` for the identity permutation of size `n`, or
 `Perm(n, cycles)` to construct from cycle notation.
@@ -61,7 +63,10 @@ julia> Perm(3)
 Perm([1, 2, 3])
 ```
 """
-Perm(n::Int) = Perm(collect(1:n))
+function Perm(n::Int)
+    n >= 0 || throw(ArgumentError("degree $n is negative"))
+    return Perm(collect(1:n))
+end
 
 """
     one(Perm, n::Int)
@@ -89,11 +94,12 @@ Perm([2, 3, 1, 4])
 ```
 """
 function Perm(n::Int, cycles::Array)
+    err() = ArgumentError("cycles are not disjoint")
+    allunique(Iterators.flatten(cycles)) || throw(err())
     perm = Perm(n)
     for c in cycles
-        perm.list[c] = c[(1:end) .% end .+ 1]
+        perm.list[c] = circshift(c, -1)
     end
-    isperm(perm.list) || throw(ArgumentError("cycles are not disjoint"))
     return perm
 end
 
@@ -104,6 +110,9 @@ A new permutation with the same images as `perm`, which can be changed (for
 example by [`shuffle!`](@ref shuffle!(::Perm))) without changing `perm`.
 """
 copy(perm::Perm) = Perm(copy(perm.list))
+
+##  a scalar under broadcasting: transpositions(n) .^ p
+Base.broadcastable(perm::Perm) = Ref(perm)
 
 ##  Basic attributes
 """
@@ -154,9 +163,10 @@ isless(perm::Perm, other::Perm) = perm.list < other.list
 
 """
     x ^ p
+    xs ^ p
 
-Apply the permutation `p` to the integer point `x` or integer vector `xs`,
-returning the image under `p`.
+Apply the permutation `p` to the integer point `x`, or to each point in the
+integer vector `xs`, returning the image under `p`.
 
 # Examples
 ```jldoctest
@@ -261,7 +271,7 @@ true
 function ^(perm::Perm, n::Integer)
     n == 1 && return copy(perm)
     n == 0 && return one(perm)
-    n < 0 && return inv(perm)^(-n)
+    n < 0 && return inv(perm)^(-widen(n))       # -typemin(n) is typemin(n)
     q, r = divrem(n, 2)
     perm_q = perm^q
     return r == 0 ? perm_q * perm_q : perm_q * perm_q * perm
@@ -287,7 +297,9 @@ shape(perm::Perm) = sort(length.(cycles(perm)), rev=true)
     order(perm::Perm)
 
 Returns the order of the permutation (the smallest positive `n` with
-`p^n == one(p)`).
+`p^n == one(p)`), as an `Int`.  For degrees in the thousands, the order can
+be too large and then is an `OverflowError`; `lcm(big.(shape(perm)))` is the
+order as a `BigInt`.
 
 # Examples
 ```jldoctest
@@ -411,32 +423,31 @@ Perm[Perm([2, 1, 3]), Perm([1, 3, 2])]
 """
 transpositions(n::Int) = [Perm(n, [[j-1, j]]) for j in 2:n]
 
-##  Shuffle:  Fisher-Yates
+##  random permutations
 """
-    shuffle!(perm::Perm)
+    shuffle!([rng,] perm::Perm)
 
-Apply the Fisher-Yates shuffle to `perm` in place and return it: a
-uniformly random rearrangement of its images.  `rand(Perm, n)` shuffles the
-identity of degree `n`.
+Shuffle `perm` in place and return it: a uniformly random rearrangement of
+its images, by the random number generator `rng`.  `rand(Perm, n)` shuffles
+the identity of degree `n`.
 """
-function shuffle!(perm::Perm)
-    n = degree(perm)
-    for k in 1:n-1
-        l = rand(k:n)
-        perm.list[k], perm.list[l] = perm.list[l], perm.list[k]
-    end
+shuffle!(perm::Perm) = shuffle!(default_rng(), perm)
+
+function shuffle!(rng::AbstractRNG, perm::Perm)
+    shuffle!(rng, perm.list)
     return perm
 end
 
 """
-    rand(Perm, n)
+    rand([rng,] Perm, n)
 
 A uniformly random permutation of degree `n`, by
 [`shuffle!`](@ref shuffle!(::Perm)).
 """
-rand(::Type{Perm}, n::Int) = shuffle!(one(Perm, n))
+rand(::Type{Perm}, n::Int) = rand(default_rng(), Perm, n)
+rand(rng::AbstractRNG, ::Type{Perm}, n::Int) = shuffle!(rng, Perm(n))
 
-## Polya action
+##  Pólya action
 """
     permuted(list, perm)
 
