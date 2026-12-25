@@ -106,7 +106,7 @@ function coxeterMat(C::AbstractMatrix)
     checkExact(C)
     n = size(C, 1)
     R = [reflection(C, s) for s in 1:n]
-    bound = 6 + 2 * maximum(x -> x isa Cyc ? conductor(x) : 1, C; init = 1)
+    bound = 6 + 2 * maximum(conductor, C; init = 1)
     function order(P)
         X, k = P, 1
         while X != one(X)

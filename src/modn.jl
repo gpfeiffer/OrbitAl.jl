@@ -93,7 +93,7 @@ isunit(x::Zn{n}) where n = gcd(x.val, n) == 1
 Base.:/(x::Zn{n}, y::Zn{n}) where n = x * inv(y)
 
 function Base.:^(x::Zn{n}, k::Integer) where n
-    k < 0 && return inv(x)^(-k)
+    k < 0 && return inv(x)^Base.checked_neg(k)
     Zn{n}(powermod(x.val, k, n))
 end
 

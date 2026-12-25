@@ -222,6 +222,11 @@ OrbitAl.cyclotomics.ER
 OrbitAl.cyclotomics.EI
 OrbitAl.cyclotomics.EB
 OrbitAl.cyclotomics.EC
+OrbitAl.cyclotomics.ED
+OrbitAl.cyclotomics.EE
+OrbitAl.cyclotomics.EF
+OrbitAl.cyclotomics.EG
+OrbitAl.cyclotomics.EH
 OrbitAl.cyclotomics.conductor
 OrbitAl.cyclotomics.isrational
 OrbitAl.cyclotomics.zumbroichBase

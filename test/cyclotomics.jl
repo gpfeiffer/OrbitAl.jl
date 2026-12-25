@@ -140,6 +140,26 @@ end
               for x in [E(5), E(5) / 3, big(2) * E(5), Cyc(0), Cyc(big(3))])
     @test ComplexF64(inv(E(5) + 2)) ≈ 1 / (cispi(2/5) + 2)
 
+    # `quadratic` does not square or factor large coefficients
+    @test quadratic(4_000_000_000 * E(4)).display == "4000000000*Sqrt(-1)"
+    @test quadratic(big(10)^30 * ER(5) + 1).b == big(10)^30
+    @test quadratic(Cyc(big(2)^70)).a == big(2)^70
+    @test all(Iterators.product(-30:30, -3:3, (-2, -1, 1, 3))) do (n, a, b)
+        q = quadratic(a + b * ER(n))
+        (q.a + q.b * ER(q.root)) / q.d == a + b * ER(n)
+    end
+    @test all(quadratic((a + b * ER(n)) / 2) ==
+              (a = a, b = b, root = n, d = 2,
+               quadratic((a + b * ER(n)) / 2)[(:atlas, :display)]...)
+              for n in (-15, -7, -3, 5, 13, 21), a in (-3, 1), b in (-1, 5))
+
+    # `//` with plain numbers, Bools, extreme powers
+    @test E(3) // 2 == E(3) / 2 && 2 // E(3) == 2 * E(3)^2
+    @test [E(3), E(4)] // 2 == [E(3) / 2, E(4) / 2]
+    @test Cyc(true) + Cyc(true) == 2 && true * E(4) == E(4)
+    @test_throws OverflowError E(5)^typemin(Int)
+    @test conductor(3) == conductor(1 // 2) == 1
+
     # n must be a multiple of the conductor
     @test length(galoisOrbit(E(5), 20)) == 4
     @test_throws ArgumentError galoisOrbit(E(5), 4)

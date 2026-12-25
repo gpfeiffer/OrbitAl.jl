@@ -50,6 +50,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
         s, m = M.squarePart(-n)
         @test s^2 * m == -n && M.mobius(abs(m)) != 0
     end
+    @test_throws OverflowError Zn{7}(3)^typemin(Int)
     # those of a BigInt do not overflow
     @test M.primePowers(big(10)^40) == [(2, big(2)^40), (5, big(5)^40)]
     @test M.squarePart(-3 * big(10)^40) == (big(10)^20, -3)

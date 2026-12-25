@@ -16,7 +16,8 @@
 ##  prime by prime.  `lower` keeps each cyclotomic in its smallest field, so
 ##  `==` is structural; `collapse` runs a parent step backwards.  The details
 ##  are in the section "The Zumbroich basis by linear Union-Find" of
-##  docs/src/cyclotomics.md.
+##  docs/src/cyclotomics.md.  The tables PQW and FOUND are filled as needed,
+##  without a lock: for use in one thread only.
 ##
 ##  Reference: M. Zumbroich, Grundlagen der Kreisteilungskörper und deren
 ##  Implementation in CAS, Diplomarbeit, RWTH Aachen, 1989.
@@ -44,9 +45,8 @@ A cyclotomic number with coefficients of type `T`, an `Integer` or a
 ``\\mathbb{Q}(E(n))``, and its coefficients on the Zumbroich basis of that
 field, as the sorted exponents `exps` of the roots ``E(n)^k`` and the nonzero
 coefficients `cofs`.  This form is unique, so `==` compares the fields.
-A rational is the case `n = 1`, and `Cyc(x)` makes one.  All rationals share
-one vector of exponents, and the integers up to 1024 in absolute value are
-made once, so no function may change the vectors of a `Cyc` in place.
+A rational is the case `n = 1`, and `Cyc(x)` makes one.  Different `Cyc`s may
+share their vectors, so these must not be changed in place.
 
 Integer coefficients are checked for overflow; `inv` and `/` compute over
 `Rational{BigInt}`.
@@ -74,8 +74,8 @@ struct Cyc{T <: Rat} <: Number
     cofs::Vector{T}
 end
 
-##  Rationals share their exponent vectors, and the small integers are made
-##  once: no function changes the vectors of a Cyc in place.
+##  The rationals made by Cyc(x) share their exponent vectors, and the small
+##  integers are made once: no function changes these vectors in place.
 const NOEXPS = Int[]
 const EXPS0 = [0]
 const SMALLINTS = 1024
@@ -85,12 +85,13 @@ const SMALLCYCS = [k == 0 ? Cyc(1, NOEXPS, Int[]) : Cyc(1, EXPS0, [k])
 Cyc(x::Rat) = iszero(x) ? Cyc(1, NOEXPS, typeof(x)[]) : Cyc(1, EXPS0, [x])
 Cyc(x::Int) = -SMALLINTS <= x <= SMALLINTS ?
     SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
+Cyc(x::Bool) = Cyc(Int(x))             # the sums of Bools are Ints
 Cyc{T}(x::Rat) where T = Cyc(T(x))
 Cyc{T}(x::Cyc) where T = Cyc(x.n, x.exps, T.(x.cofs))
 Cyc{T}(x::Cyc{T}) where T = x
 
 """
-    conductor(x::Cyc)
+    conductor(x)
 
 The smallest `n` such that `x` lies in ``\\mathbb{Q}(E(n))``; `1` for a
 rational.  It is never `2 mod 4`.
@@ -104,6 +105,7 @@ julia> conductor(E(6)), conductor(E(8) + E(8)^3), conductor(E(4)^2)
 ```
 """
 conductor(x::Cyc) = x.n
+conductor(::Rat) = 1
 
 zero(::Type{Cyc{T}}) where T = Cyc(zero(T))
 one(::Type{Cyc{T}}) where T = Cyc(one(T))
@@ -236,7 +238,8 @@ neg(a) = sub(zero(a), a)
 ##  steps for all its dead primes p_1, ..., p_r at once, E(n)^k is (-1)^r
 ##  times the sum of E(n)^(k + j_1 n/p_1 + ... + j_r n/p_r), 1 <= j_i < p_i.
 ##  The fully compressed path, remembered in a table per n (found(n)), so
-##  that a sum or product looks up its field once.
+##  that a sum or product looks up its field once (a vector: a Dict makes
+##  products slower).
 const FOUND = Dict{Int, Vector{Tuple{Bool, Vector{Int}}}}()
 const NOTYET = (true, Int[])            # no root finds to the empty sum
 found(n) = get!(() -> fill(NOTYET, n), FOUND, n)
@@ -326,7 +329,8 @@ function compact!(ts::Vector{Tuple{Int, T}}) where T
 end
 
 
-##  the sum of two sorted term lists, by a linear merge, without zeros
+##  the sum of two sorted term lists, by a linear merge, without zeros: what
+##  compact! does, but faster, as nothing is sorted
 function merge2(::Type{T}, xe, xc, ye, yc) where T
     es = Vector{Int}(undef, length(xe) + length(ye))
     cs = Vector{T}(undef, length(es))
@@ -532,12 +536,8 @@ those of its entries.
 ```jldoctest
 julia> using OrbitAl.cyclotomics
 
-julia> galoisOrbit(E(5))
-4-element Vector{Cyc{Int64}}:
-   E(5)
- E(5)^2
- E(5)^4
- E(5)^3
+julia> print(galoisOrbit(E(5)))
+Cyc{Int64}[E(5), E(5)^2, E(5)^4, E(5)^3]
 
 julia> galoisOrbit([E(3), Cyc(1)])
 2-element Vector{Vector{Cyc{Int64}}}:
@@ -560,10 +560,9 @@ end
 The inverse of `x`: the product `prd` of the distinct Galois conjugates of
 `x` other than `x` (by [`galoisOrbit`](@ref)), over the rational norm
 `x * prd`.  The norm of a small cyclotomic integer can overflow `Int64`, so
-for an irrational `x` the result has coefficients in `Rational{BigInt}`; it
-is computed over `Rational{Int}` first, and over `Rational{BigInt}` only if
-that overflows.  For a rational `x` it is `1 // x`, with the coefficient
-type of `x`, so that `Cyc(3) / 6` stays a `Rational{Int}`.
+for an irrational `x` the result has coefficients in `Rational{BigInt}`.
+For a rational `x` it is `1 // x`, with the coefficient type of `x`, so that
+`Cyc(3) / 6` stays a `Rational{Int}`.
 
 # Examples
 ```jldoctest
@@ -580,7 +579,7 @@ function inv(x::Cyc)
     iszero(x) && throw(DivideError())
     x.n == 1 && return Cyc(1 // x.cofs[1])
     eltype(x.cofs) <: Union{BigInt, Rational{BigInt}} || begin
-        try
+        try                                 # over Rational{Int}, if it fits
             return Cyc{Rational{BigInt}}(invconj(Cyc{Rational{Int}}(x)))
         catch e
             e isa Union{OverflowError, InexactError} || rethrow()
@@ -599,9 +598,11 @@ end
 
 /(x::Cyc, y::Cyc) = x * inv(y)
 //(x::Cyc, y::Cyc) = x / y
+//(x::Cyc, y::Rat) = x / y
+//(x::Rat, y::Cyc) = x / y
 
 function ^(x::Cyc, k::Integer)
-    k < 0 && return inv(x)^(-k)
+    k < 0 && return inv(x)^Base.checked_neg(k)
     return Base.power_by_squaring(x, k)
 end
 
@@ -691,11 +692,16 @@ ERROR: ArgumentError: EC(4): not a cyclotomic integer
 ```
 """
 EC(n::Integer) = atlas(:EC, n, 3)
-@doc (@doc EC) ED(n::Integer) = atlas(:ED, n, 4)
-@doc (@doc EC) EE(n::Integer) = atlas(:EE, n, 5)
-@doc (@doc EC) EF(n::Integer) = atlas(:EF, n, 6)
-@doc (@doc EC) EG(n::Integer) = atlas(:EG, n, 7)
-@doc (@doc EC) EH(n::Integer) = atlas(:EH, n, 8)
+"`ED(n)`: the case ``k = 4`` of [`EC`](@ref OrbitAl.cyclotomics.EC)."
+ED(n::Integer) = atlas(:ED, n, 4)
+"`EE(n)`: the case ``k = 5`` of [`EC`](@ref OrbitAl.cyclotomics.EC)."
+EE(n::Integer) = atlas(:EE, n, 5)
+"`EF(n)`: the case ``k = 6`` of [`EC`](@ref OrbitAl.cyclotomics.EC)."
+EF(n::Integer) = atlas(:EF, n, 6)
+"`EG(n)`: the case ``k = 7`` of [`EC`](@ref OrbitAl.cyclotomics.EC)."
+EG(n::Integer) = atlas(:EG, n, 7)
+"`EH(n)`: the case ``k = 8`` of [`EC`](@ref OrbitAl.cyclotomics.EC)."
+EH(n::Integer) = atlas(:EH, n, 8)
 
 """
     ER(n)
@@ -815,9 +821,7 @@ irrationalities ``b_n``, ``i_n``, ``r_n`` (the shorter form if there are
 two) and `display` as GAP input.  `nothing` if `x` is not a cyclotomic
 integer in a quadratic field.
 
-Found from the trace ``t = x + x^*`` and ``(x - x^*)^2 = f^2 n``, with `n`
-squarefree: ``x = (t ± f \\sqrt n)/2``.  Unlike GAP's, `atlas` never
-contains `+-`.
+Unlike GAP's, `atlas` never contains `+-`.
 
 # Examples
 ```jldoctest
@@ -829,11 +833,8 @@ julia> quadratic(EB(5))
 julia> quadratic(E(7) + E(7)^2 + E(7)^4).display
 "(-1+Sqrt(-7))/2"
 
-julia> [quadratic(x).atlas for x in (2E(4), 1 + 3ER(5), -2 + 2ER(5))]
-3-element Vector{String}:
- "2i"
- "1+3r5"
- "4b5"
+julia> print([quadratic(x).atlas for x in (2E(4), 1 + 3ER(5), -2 + 2ER(5))])
+["2i", "1+3r5", "4b5"]
 
 julia> quadratic(E(5)) === nothing
 true
@@ -842,19 +843,22 @@ true
 function quadratic(x::Cyc)
     all(isinteger, x.cofs) || return nothing
     if x.n == 1
-        a = Int(Integer(x))
+        a = Integer(x)
         return (a = a, b = 0, root = 1, d = 1, atlas = string(a),
                 display = string(a))
     end
     y = starCyc(x)
     y === nothing && return nothing
-    t = Int(Integer(x + y))
-    s = x - y
-    f, n = squarePart(Int(Integer(s * s)))        # (x - x^*)^2 = f^2 n
-    b = 2 * x == t + f * ER(n) ? f : -f
-    a, d = t, 2
-    if iseven(t) && iseven(b)
-        a, b, d = t ÷ 2, b ÷ 2, 1
+
+    # x = (t + f sqrt(n))/2 with t = x + x^* and f sqrt(n) = x - x^*, where
+    # n is squarefree and the conductor |n| if n = 1 mod 4, else 4|n|
+    n = isodd(x.n) ? x.n : x.n ÷ 4
+    conj(x) == x || (n = -n)
+    t = Integer(x + y)
+    f = Integer((x - y).cofs[1] ÷ ER(n).cofs[1])
+    a, b, d = t, f, 2
+    if iseven(t) && iseven(f)
+        a, b, d = t ÷ 2, f ÷ 2, 1
     end
     sq = string(abs(n))
     if d == 2                                     # n = 1 mod 4: only b_n
@@ -903,7 +907,6 @@ cf(c) = string(c)
 
 function show(io::IO, x::Cyc)
     iszero(x) && return print(io, "0")
-    x.n == 1 && return print(io, cf(x.cofs[1]))
     for (i, (e, c)) in enumerate(zip(x.exps, x.cofs))
         root = e == 0 ? "" : e == 1 ? "E($(x.n))" : "E($(x.n))^$e"
         s = isempty(root) ? cf(c) : isone(c) ? root :
