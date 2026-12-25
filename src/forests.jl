@@ -29,7 +29,7 @@
 module forests
 
 using ..syt: partitions
-using ..streets: Q, pathKernel, minimalRelations
+using ..streets: pathRelations
 
 export symmetricPresentation
 
@@ -74,19 +74,6 @@ end
 
 ##  the splits (a, b), a < b, of the parts of f
 splits(f) = [(a, s - a) for s in sort(unique(f)) for a in 1:(s - 1) ÷ 2]
-
-##  depth first along the arrows from mu, with the arrows path so far and
-##  the image v of the words: visit(mu', path', v') for each longer path
-function pathsFrom!(visit, vertices, arrows, arrowOf, mu, path, v)
-    isempty(path) || visit(mu, path, v)
-    for (a, b) in splits(vertices[mu])
-        i = arrowOf[(mu, a, b)]
-        push!(path, i)
-        pathsFrom!(visit, vertices, arrows, arrowOf, arrows[i][3], path,
-                   splitWords(v, a, b))
-        pop!(path)
-    end
-end
 
 """
     symmetricPresentation(n)
@@ -147,35 +134,15 @@ function symmetricPresentation(n::Int)
     vertices = partitions(n)
     number = Dict(p => i for (i, p) in enumerate(vertices))
     arrows = Tuple{Tuple{Int,Int},Int,Int}[]
-    arrowOf = Dict{Tuple{Int,Int,Int},Int}()
     for (i, p) in enumerate(vertices), (a, b) in splits(p)
         push!(arrows, ((a, b), i, number[splitPart(p, a, b)]))
-        arrowOf[(i, a, b)] = length(arrows)
     end
 
-    # the paths from each vertex, with their images, and the relations among
-    # them; the images from one vertex at a time
-    paths = Dict{Tuple{Int,Int}, Vector{Vector{Int}}}()
-    kernel = Dict{Tuple{Int,Int}, Vector{Dict{Int,Q}}}()
-    words = Dict{Int, Dict{Word,Int}}()   # positions of the words, by vertex
-    for (lam, p) in enumerate(vertices)
-        images = Dict{Int, Vector{Dict{Int,Int}}}()
-        # the paths from lam to mu, each with the image v of its words
-        function visit(mu, path, v)
-            push!(get!(() -> Vector{Int}[], paths, (lam, mu)), copy(path))
-            pos = get!(() -> Dict{Word,Int}(), words, mu)
-            im = Dict(get!(pos, w, length(pos) + 1) => x for (w, x) in v)
-            push!(get!(() -> Dict{Int,Int}[], images, mu), im)
-        end
-        pathsFrom!(visit, vertices, arrows, arrowOf, lam, Int[],
-                   Dict(w => 1 for w in rearrangements(p)))
-        for (mu, ims) in images
-            kernel[(lam, mu)] = pathKernel(ims)
-        end
-    end
-    relations, allrelations = minimalRelations(arrows, paths, kernel)
-    return (vertices = vertices, arrows = arrows, paths = paths,
-            relations = relations, allrelations = allrelations)
+    # the images of the paths: combinations of words
+    starts = [Dict(w => 1 for w in rearrangements(p)) for p in vertices]
+    act(v, i) = splitWords(v, arrows[i][1]...)
+    return (vertices = vertices, arrows = arrows,
+            pathRelations(arrows, act, starts)...)
 end
 
 end # module forests
