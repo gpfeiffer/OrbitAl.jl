@@ -8,8 +8,7 @@
 #C  G wr S_n, and of the complex reflection groups G(r, p, n).
 ##
 ##  After G. Pfeiffer, Character tables of Weyl groups in GAP, Bayreuth.
-##  Math. Schr. 47 (1994) 165-222.  The splitting formula for G(r, p, n) is
-##  proved in notes/imprimitive.tex.
+##  Math. Schr. 47 (1994) 165-222.
 ##
 module charsym
 
@@ -54,7 +53,8 @@ The value of the irreducible character of the symmetric group labelled by
 the partition `alpha` on the class of cycle type `pi`, by the
 Murnaghan-Nakayama formula: remove a rim hook of length `pi[1]` from
 `alpha` in all possible ways, with sign ``(-1)^{leg}``, and recurse on the
-rest of `pi`.
+rest of `pi`.  Both must be partitions of the same `n`; for ``n > 35`` the
+value is a `BigInt`.
 
 # Examples
 ```jldoctest
@@ -66,12 +66,26 @@ julia> print([charValue([3, 1, 1], pi) for pi in classes])
 [6, 1, 0]
 ```
 """
-charValue(alpha, pi) = mn(betaSet(alpha), pi, 1)
+function charValue(alpha, pi)
+    n = sum(alpha)
+    err() = ArgumentError("$alpha and $pi are not of the same size")
+    n == sum(pi) || throw(err())
+    vals = Dict{Tuple{Vector{Int}, Int}, valueType(n)}()
+    return mn!(vals, betaSet(alpha), pi, 1)
+end
 
-function mn(beta, pi, i)
-    i > length(pi) && return 1
-    return sum((sign * mn(gamma, pi, i + 1)
-                for (sign, gamma) in rimHooks(beta, pi[i])); init = 0)
+##  the type for the character values of S_n: all degrees fit in an Int up
+##  to n = 35, but not for n = 36
+valueType(n) = n <= 35 ? Int : BigInt
+
+##  the value for the beta set and the parts pi[i], pi[i+1], ..., kept in
+##  vals, as different hooks removed in turn may leave the same beta set
+function mn!(vals::Dict{K, T}, beta, pi, i) where {K, T}
+    i > length(pi) && return one(T)
+    return get!(vals, (beta, i)) do
+        sum((sign * mn!(vals, gamma, pi, i + 1)
+             for (sign, gamma) in rimHooks(beta, pi[i])); init = zero(T))
+    end
 end
 
 ##  the rim k-hooks of a beta set, as pairs (sign, the beta set without
@@ -88,10 +102,15 @@ function rimHooks(beta, k)
 end
 
 ##  a label: the parts written together, or with commas if one has two digits
-label(p) = isempty(p) ? "0" : all(<(10), p) ? join(p) : join(p, ",")
+label(p) = all(<(10), p) ? join(p) : join(p, ",")
 
-##  a label for a tuple of partitions, as CHEVIE's: e.g. "21..1"
-tupleLabel(tup) = join([isempty(p) ? "" : label(p) for p in tup], ".")
+##  a label for a tuple of partitions, as CHEVIE's: e.g. "21..1", with
+##  brackets around a partition with a part of two digits: "(11).11"
+tupleLabel(tup) =
+    join([all(<(10), p) ? label(p) : "($(label(p)))" for p in tup], ".")
+
+##  the position of each entry of a list
+positions(list) = Dict(x => i for (i, x) in enumerate(list))
 
 ##  a permutation of cycle type pi on 1:n, the cycles on consecutive points
 function cycleTypePerm(n, pi)
@@ -118,22 +137,18 @@ zOrder(pi) = prod(big(k)^a * factorial(big(a))
 ##
 ##      chi^alpha(pi) = sum_s phi[s, t] sum_R (-1)^leg(R) chi^(alpha-R)(rho),
 ##
-##  R the rim k-hooks of alpha^s.  S_n, the case of the trivial group G,
-##  has its own symmetricColumns.
+##  R the rim k-hooks of alpha^s.
 function wreathColumns(phi::AbstractMatrix{T}, n, classes) where T
     r = size(phi, 1)
     tuples = [partitionTuples(m, r) for m in 0:n]
-    index = Dict{Int, Dict{Vector{Vector{Int}}, Int}}()
-    positions(m) = get!(index, m) do
-        Dict(p => i for (i, p) in enumerate(tuples[m+1]))
-    end
+    index = positions.(tuples)
 
     # hooks[(m, k)][a]: (component, sign, position of the rest) for each rim
     # k-hook of the a-th tuple of size m
     hooks = Dict{Tuple{Int,Int}, Vector{Vector{NTuple{3,Int}}}}()
     function kHooks(m, k)
         get!(hooks, (m, k)) do
-            pos = positions(m - k)
+            pos = index[m-k+1]
             map(tuples[m+1]) do alpha
                 hks = NTuple{3,Int}[]
                 for s in 1:r, (sign, gamma) in rimHooks(betaSet(alpha[s]), k)
@@ -174,45 +189,9 @@ function wreathColumn!(cols, acc::Vector{T}, kHooks, phi, pi) where T
 end
 
 ##  the columns of the table of S_n for the given classes (partitions of n),
-##  the rows in the order of partitions(n), by the Murnaghan-Nakayama rule:
-##  the column of pi = (k, rho) from that of rho, by the k-hooks of the
-##  partitions of m = |pi|, each list of hooks computed when first needed.
-##  The case of the trivial group in wreathColumns, kept as its own
-##  function for speed
-function symmetricColumns(n, classes)
-    parts = [partitions(m) for m in 0:n]   # parts[m+1]: partitions of m
-    index = Dict{Int, Dict{Vector{Int}, Int}}()
-    positions(m) = get!(index, m) do
-        Dict(p => i for (i, p) in enumerate(parts[m+1]))
-    end
-
-    # hooks[(m, k)][a]: the (sign, position) of the partitions of m - k left
-    # by removing a rim hook of length k from the a-th partition of m
-    hooks = Dict{Tuple{Int,Int}, Vector{Vector{Tuple{Int,Int}}}}()
-    function kHooks(m, k)
-        get!(hooks, (m, k)) do
-            pos = positions(m - k)
-            map(parts[m+1]) do alpha
-                [(sign, pos[partitionOfBeta(gamma)])
-                 for (sign, gamma) in rimHooks(betaSet(alpha), k)]
-            end
-        end
-    end
-
-    # the columns, from the empty class up
-    cols = Dict{Vector{Int}, Vector{Int}}(Int[] => [1])
-    column(pi) = symmetricColumn!(cols, kHooks, pi)
-    return reduce(hcat, [column(pi) for pi in classes])
-end
-
-##  the column of the class pi, from that of pi without its largest part,
-##  kept in cols
-function symmetricColumn!(cols, kHooks, pi)
-    haskey(cols, pi) && return cols[pi]
-    t = symmetricColumn!(cols, kHooks, pi[2:end])
-    return cols[pi] = [sum((s * t[j] for (s, j) in hks); init = 0)
-                       for hks in kHooks(sum(pi), pi[1])]
-end
+##  the rows in the order of partitions(n): the case of the trivial group
+symmetricColumns(n, classes) =
+    wreathColumns(ones(valueType(n), 1, 1), n, [[pi] for pi in classes])
 
 """
     charTableSymmetric(n)
@@ -256,8 +235,7 @@ function charTableSymmetric(n::Int)
 end
 
 ##  the conjugate partition
-conjugatePartition(alpha) =
-    isempty(alpha) ? Int[] : [count(>=(j), alpha) for j in 1:alpha[1]]
+conjugatePartition(alpha) = [count(>=(j), alpha) for j in 1:alpha[1]]
 
 ##  the diagonal hook lengths of alpha, decreasing
 diagonalHooks(alpha) =
@@ -304,36 +282,34 @@ function charTableAlternating(n::Int)
     n >= 1 || throw(err())
     n == 1 && return charTableSymmetric(1)
     ps = partitions(n)
-    pos = Dict(a => i for (i, a) in enumerate(ps))
 
-    # the classes (pi, s): s = 1, -1 for the halves of a split class, else 0
+    # the classes (pi, j, s): pi has column j of X, and s = 1, -1 for the
+    # halves of a split class, else 0
     even = filter(pi -> iseven(n - length(pi)), ps)
-    cols = Tuple{Vector{Int},Int}[]
-    for pi in even
+    X = symmetricColumns(n, even)
+    cols = Tuple{Vector{Int},Int,Int}[]
+    for (j, pi) in enumerate(even)
         if allunique(pi) && all(isodd, pi)
-            push!(cols, (pi, 1), (pi, -1))
+            push!(cols, (pi, j, 1), (pi, j, -1))
         else
-            push!(cols, (pi, 0))
+            push!(cols, (pi, j, 0))
         end
     end
-    X = symmetricColumns(n, even)
-    col = Dict(pi => j for (j, pi) in enumerate(even))
 
     rows = Vector{Cyc{Int}}[]
     names = String[]
-    for alpha in reverse(ps)
-        i = pos[alpha]
+    for i in length(ps):-1:1
+        alpha = ps[i]
         beta = conjugatePartition(alpha)
-        if beta != alpha
-            pos[beta] < i || continue
-            push!(rows, [Cyc{Int}(X[i, col[pi]]) for (pi, _) in cols])
+        if beta < alpha                     # the larger one is the label
+            push!(rows, [Cyc{Int}(X[i, j]) for (_, j, _) in cols])
             push!(names, label(alpha))
-        else
+        elseif beta == alpha
             h = diagonalHooks(alpha)
             b = EB(prod(h))
             for (r, name) in ((1, "+"), (-1, "-"))
-                row = map(cols) do (pi, s)
-                    x = X[i, col[pi]]
+                row = map(cols) do (pi, j, s)
+                    x = X[i, j]
                     s == 0 || pi != h ? Cyc{Int}(x ÷ 2) :
                         r == s ? -x * b : x * (1 + b)
                 end
@@ -347,14 +323,15 @@ function charTableAlternating(n::Int)
     tau = Perm(n, [[1, 2]])
     cycle = collect(isodd(n) ? (1:n) : (2:n))
     gens = n == 2 ? [one] : [Perm(n, [[1, 2, 3]]), Perm(n, [cycle])]
-    reps = [cycleTypePerm(n, pi)^(s == -1 ? tau : one) for (pi, s) in cols]
+    reps = [cycleTypePerm(n, pi)^(s == -1 ? tau : one)
+            for (pi, _, s) in cols]
     N = factorial(big(n)) ÷ 2
     lens = fitInt(N, [2N ÷ zOrder(pi) ÷ (s == 0 ? 1 : 2)
-                      for (pi, s) in cols])
+                      for (pi, _, s) in cols])
     cnames = [label(pi) * (s == 0 ? "" : s == 1 ? "+" : "-")
-              for (pi, s) in cols]
+              for (pi, _, s) in cols]
     return CharTable(PermGp(gens, one), reps, lens,
-                     [lcm(pi) for (pi, _) in cols],
+                     [lcm(pi) for (pi, _, _) in cols],
                      permutedims(reduce(hcat, rows)), cnames, names)
 end
 
@@ -393,6 +370,8 @@ julia> charTableWreathSymmetric(charTableSymmetric(2), 2)       # W(B2)
 ```
 """
 function charTableWreathSymmetric(t::CharTable, n::Int)
+    err() = ArgumentError("the wreath product with S_n needs n >= 1")
+    n >= 1 || throw(err())
     r = length(t.reps)
     m = degree(t.reps[1])
     classes = partitionTuples(n, r)
@@ -473,10 +452,10 @@ entries, which is the wreath product ``C_r \\wr S_n``: by
 [`charTableCyclic(r)`](@ref charTableCyclic).  Classes, characters, their
 order, names and values are those of CHEVIE's
 `CharTable(ComplexReflectionGroup(r, 1, n))`, except that for ``n = 1``
-CHEVIE names the classes of the cyclic group differently.  The reflection
-character is `[n-1].[1]..`.  The ``i``-th component of a class collects the
-cycles with cycle product ``E(r)^{i-1}``.  The group acts on the ``r n``
-points ``(b-1)r + j + 1``, standing for the vectors ``E(r)^j e_b``.
+CHEVIE names the classes and characters of the cyclic group differently.
+The reflection character is `[n-1].[1]..`.  The ``i``-th component of a class
+collects the cycles with cycle product ``E(r)^{i-1}``.  The group acts on the
+``r n`` points ``(b-1)r + j + 1``, standing for the vectors ``E(r)^j e_b``.
 ``G(2, 1, n)`` is the Weyl group of type ``B_n``.
 
 # Examples
@@ -611,8 +590,7 @@ function charTableImprimitive(r::Int, p::Int, n::Int)
         for (i, c) in enumerate(cs)
             twisted[(e, c)] = e^sum(length, tuples[c]) * X[:, i]
         end
-        position[e] = Dict(lambda => i for (i, lambda)
-                           in enumerate(partitionTuples(n ÷ e, re)))
+        position[e] = positions(partitionTuples(n ÷ e, re))
     end
 
     function value((c, m, j), (c1, a, k))

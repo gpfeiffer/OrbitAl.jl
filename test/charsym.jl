@@ -29,6 +29,16 @@ Random.seed!(20261205)          # the random tests below are reproducible
     end
     @test charValue([3, 1, 1], [5]) == 1 && charValue([3, 1, 1], [3, 1, 1]) == 0
     @test length(charTableSymmetric(12).lens) == 77
+    @test_throws ArgumentError charValue([3, 1], [2])
+    @test_throws ArgumentError charValue([1], [2])
+    # each value is computed once, and the degrees overflow Int from n = 36 on
+    for n in (21, 35, 36, 45)
+        alpha = [k for k in 9:-1:1 if k * (k + 1) ÷ 2 <= n]
+        alpha[1] += n - sum(alpha)
+        @test charValue(alpha, ones(Int, n)) == hookFormula(alpha)
+        @test charValue(alpha, ones(Int, n)) isa (n <= 35 ? Int : BigInt)
+    end
+    @test OrbitAl.charsym.symmetricColumns(36, [ones(Int, 36)])[:, 1] == hookFormula.(partitions(36))
 
     # alternating groups: against Dixon, classes matched by conjugacy in the group
     import OrbitAl.permgroup: elementClasses
@@ -86,6 +96,13 @@ end
     t = charTableImprimitive(3, 2)
     @test t.irrs[2, :] == [2, -E(3)^2, -E(3), 2 * E(3), -1, 2 * E(3)^2, 0, 0, 0]
     @test t.classnames == ["11..", "1.1.", "1..1", ".11.", ".1.1", "..11", "2..", ".2.", "..2"]
+    # brackets around a partition with a part >= 10, as CHEVIE's
+    name = OrbitAl.charsym.tupleLabel
+    @test name([[11], [1, 1]]) == "(11).11" && name([[1, 1], [11]]) == "11.(11)"
+    @test name([[10, 1], Int[], [2]]) == "(10,1)..2"
+    @test allunique(name.(partitionTuples(13, 2)))
+    @test_throws ArgumentError charTableImprimitive(3, 0)
+    @test_throws ArgumentError charTableWreathSymmetric(charTableSymmetric(2), -1)
     # the representatives lie in distinct classes of the right lengths
     t = charTableImprimitive(3, 3)
     cls, class = elementClasses(t.group)

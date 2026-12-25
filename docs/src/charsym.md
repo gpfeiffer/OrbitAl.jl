@@ -5,8 +5,9 @@ products ``G \wr S_n``, and of the complex reflection groups
 ``G(r, p, n)``, all from the Murnaghan-Nakayama formula, after G. Pfeiffer,
 Character tables of Weyl groups in GAP, *Bayreuther Math. Schr.* **47**
 (1994) 165–222.  The results are [`CharTable`](@ref OrbitAl.chartab.CharTable)s,
-with classes and characters labelled by partitions or tuples of partitions,
-in the order and with the names of GAP and CHEVIE.
+with classes and characters labelled by partitions or tuples of partitions.
+The classes are in the order of GAP and CHEVIE; where the order or the names
+of the characters differ from theirs, the descriptions below say so.
 
 This module is loaded on demand, with `using OrbitAl.charsym`.
 
