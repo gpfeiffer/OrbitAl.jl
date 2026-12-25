@@ -80,14 +80,12 @@ julia> print(orbitl([Perm([2,1])], 1, onPoints; progress = true))
 function orbitl(aaa, x, under::Function; progress::Bool = false)
     list = [x]
     index = Dict(x => 1)
-    for y in list
-        for a in aaa
-            z = under(y, a)
-            get!(index, z) do
-                push!(list, z)
-                progress && print(".")
-                length(list)
-            end
+    for y in list, a in aaa
+        z = under(y, a)
+        get!(index, z) do
+            push!(list, z)
+            progress && print(".")
+            length(list)
         end
     end
     return list
@@ -233,14 +231,12 @@ function orbit_with_words(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
     words = [Int[]] # empty word Int[] maps x to x
-    for (i, y) in enumerate(list)
-        for (k, a) in enumerate(aaa)
-            z = under(y, a)
-            get!(index, z) do
-                push!(list, z)
-                push!(words, onWords(words[i], k))
-                length(list)
-            end
+    for (i, y) in enumerate(list), (k, a) in enumerate(aaa)
+        z = under(y, a)
+        get!(index, z) do
+            push!(list, z)
+            push!(words, onWords(words[i], k))
+            length(list)
         end
     end
     return (list = list, words = words)
@@ -310,13 +306,11 @@ julia> o.tree[3]
 function orbit_with_tree(aaa, x, under::Function)
     list = [x]
     tree = Dict(x => (0 => x))    # its keys are the points found
-    for y in list
-        for (k, a) in enumerate(aaa)
-            z = under(y, a)
-            haskey(tree, z) || begin
-                push!(list, z)
-                tree[z] = k => y  # combined label and parent
-            end
+    for y in list, (k, a) in enumerate(aaa)
+        z = under(y, a)
+        haskey(tree, z) || begin
+            push!(list, z)
+            tree[z] = k => y  # combined label and parent
         end
     end
     return (list = list, tree = tree)
@@ -354,14 +348,12 @@ function orbit_with_transversal(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
     reps = [one(aaa[1])] # identity maps x to x
-    for (i, y) in enumerate(list)
-        for a in aaa
-            z = under(y, a)
-            get!(index, z) do
-                push!(list, z)
-                push!(reps, onRight(reps[i], a))
-                length(list)
-            end
+    for (i, y) in enumerate(list), a in aaa
+        z = under(y, a)
+        get!(index, z) do
+            push!(list, z)
+            push!(reps, onRight(reps[i], a))
+            length(list)
         end
     end
     return (list = list, reps = reps)
@@ -405,17 +397,15 @@ function orbit_with_stabilizer(aaa, x, under::Function)
     index = Dict(x => 1)
     reps = [one(aaa[1])]  # identity maps x to x
     stab = typeof(reps[1])[]
-    for (i, y) in enumerate(list)
-        for a in aaa
-            z = under(y, a)
-            t = onRight(reps[i], a)
-            l = get!(index, z) do
-                push!(list, z)
-                push!(reps, t)
-                length(list)
-            end   # x^(reps[i] * a) = x^reps[l]
-            t == reps[l] || push!(stab, t / reps[l])
-        end
+    for (i, y) in enumerate(list), a in aaa
+        z = under(y, a)
+        t = onRight(reps[i], a)
+        l = get!(index, z) do
+            push!(list, z)
+            push!(reps, t)
+            length(list)
+        end   # x^(reps[i] * a) = x^reps[l]
+        t == reps[l] || push!(stab, t / reps[l])
     end
     return (list = list, reps = reps, stab = stab)
 end
@@ -460,17 +450,15 @@ function orbit_with_schreier(aaa, x, under::Function)
     Row = NamedTuple{(:poss, :vals),
                      Tuple{Vector{Int}, Vector{eltype(reps)}}}
     images = [Row[] for a in aaa]
-    for (i, y) in enumerate(list)
-        for (k, a) in enumerate(aaa)
-            z = under(y, a)
-            t = onRight(reps[i], a)
-            l = get!(index, z) do
-                push!(list, z)
-                push!(reps, t)
-                length(list)
-            end   # x^(reps[i] * a) = x^reps[l]
-            push!(images[k], (poss = [l], vals = [t / reps[l]]))
-        end
+    for (i, y) in enumerate(list), (k, a) in enumerate(aaa)
+        z = under(y, a)
+        t = onRight(reps[i], a)
+        l = get!(index, z) do
+            push!(list, z)
+            push!(reps, t)
+            length(list)
+        end   # x^(reps[i] * a) = x^reps[l]
+        push!(images[k], (poss = [l], vals = [t / reps[l]]))
     end
     return (list = list, reps = reps, images = images)
 end
@@ -531,15 +519,13 @@ function orbit_with_images(aaa, x, under::Function)
     list = [x]
     index = Dict(x => 1)
     images = [Int[] for a in aaa]
-    for (i, y) in enumerate(list)
-        for (k, a) in enumerate(aaa)
-            z = under(y, a)
-            l = get!(index, z) do
-                push!(list, z)
-                length(list)
-            end
-            push!(images[k], l)
+    for (i, y) in enumerate(list), (k, a) in enumerate(aaa)
+        z = under(y, a)
+        l = get!(index, z) do
+            push!(list, z)
+            length(list)
         end
+        push!(images[k], l)
     end
     return (list = list, images = images)
 end
@@ -649,11 +635,9 @@ julia> print(orbitx([s, t], [1, 2], onPoints))
 """
 function orbitx(aaa, xxx, under::Function)
     list = points(xxx)
-    for y in list
-        for a in aaa
-            z = under(y, a)
-            z in list || push!(list, z)
-        end
+    for y in list, a in aaa
+        z = under(y, a)
+        z in list || push!(list, z)
     end
     return list
 end
@@ -670,14 +654,12 @@ function orbitx_with_words(aaa, xxx, under::Function)
     list = points(xxx)
     words = [[i] for i in eachindex(list)]
     index = Dict(x => i for (i, x) in enumerate(list))
-    for (i, y) in enumerate(list)
-        for (k, a) in enumerate(aaa)
-            z = under(y, a)
-            get!(index, z) do
-                push!(list, z)
-                push!(words, onWords(words[i], k))
-                length(list)
-            end
+    for (i, y) in enumerate(list), (k, a) in enumerate(aaa)
+        z = under(y, a)
+        get!(index, z) do
+            push!(list, z)
+            push!(words, onWords(words[i], k))
+            length(list)
         end
     end
     return (list = list, words = words)
@@ -694,14 +676,12 @@ function orbitx_with_dist(aaa, xxx, under::Function)
     list = points(xxx)
     index = Dict(x => i for (i, x) in enumerate(list))
     dist = zeros(Int, length(list))
-    for (i, y) in enumerate(list)
-        for a in aaa
-            z = under(y, a)
-            get!(index, z) do
-                push!(list, z)
-                push!(dist, dist[i] + 1)
-                length(list)
-            end
+    for (i, y) in enumerate(list), a in aaa
+        z = under(y, a)
+        get!(index, z) do
+            push!(list, z)
+            push!(dist, dist[i] + 1)
+            length(list)
         end
     end
     return (list = list, dist = dist)
@@ -718,15 +698,13 @@ function orbitx_with_edges(aaa, xxx, under::Function)
     list = points(xxx)
     index = Dict(x => i for (i, x) in enumerate(list))
     edges = Tuple{Int, Int}[]
-    for (i, y) in enumerate(list)
-        for a in aaa
-            z = under(y, a)
-            l = get!(index, z) do
-                push!(list, z)
-                length(list)
-            end
-            i == l || push!(edges, (i, l))
+    for (i, y) in enumerate(list), a in aaa
+        z = under(y, a)
+        l = get!(index, z) do
+            push!(list, z)
+            length(list)
         end
+        i == l || push!(edges, (i, l))
     end
     return (list = list, edges = unique!(edges))
 end
@@ -773,17 +751,15 @@ function orbit_and_more(aaa, x, under::Function)
     words = [Int[]]
     reps = [one(aaa[1])]
     images = [Int[] for a in aaa]
-    for (i, y) in enumerate(list)
-        for (k, a) in enumerate(aaa)
-            z = under(y, a)
-            l = get!(index, z) do
-                push!(list, z)
-                push!(words, onWords(words[i], k))
-                push!(reps, onRight(reps[i], a))
-                length(list)
-            end
-            push!(images[k], l)
+    for (i, y) in enumerate(list), (k, a) in enumerate(aaa)
+        z = under(y, a)
+        l = get!(index, z) do
+            push!(list, z)
+            push!(words, onWords(words[i], k))
+            push!(reps, onRight(reps[i], a))
+            length(list)
         end
+        push!(images[k], l)
     end
     return (list = list, words = words, reps = reps, images = images)
 end
@@ -866,18 +842,16 @@ function orbit_with_data(aaa, item, under::Function)
     item.data[:rep] = one(aaa[1])
     item.data[:word] = Int[]
     empty!(item.next)
-    for x in list
-        for (k, a) in enumerate(aaa)
-            y = Item(under(x.key, a))
-            z = get!(found, y) do
-                push!(list, y)
-                y.data[:idx] = length(list)
-                y.data[:rep] = x.data[:rep] * a
-                y.data[:word] = onWords(x.data[:word], k)
-                y
-            end
-            push!(x.next, z)
+    for x in list, (k, a) in enumerate(aaa)
+        y = Item(under(x.key, a))
+        z = get!(found, y) do
+            push!(list, y)
+            y.data[:idx] = length(list)
+            y.data[:rep] = x.data[:rep] * a
+            y.data[:word] = onWords(x.data[:word], k)
+            y
         end
+        push!(x.next, z)
     end
     return list
 end
