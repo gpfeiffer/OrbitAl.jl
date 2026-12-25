@@ -3,6 +3,7 @@ using Test
 import Random
 using OrbitAl
 using OrbitAl.chartab
+using OrbitAl.cyclotomics
 
 Random.seed!(20261205)          # the random tests below are reproducible
 
@@ -17,6 +18,37 @@ Random.seed!(20261205)          # the random tests below are reproducible
     # induced from cyclic subgroups alone: a sublattice of index 2, no norm 1
     @test isempty(irreducibles(h, inducedCyclic(h)))
     @test irreducibles(h, vcat([[1, 1, 1]], inducedCyclic(h))) == [[1, 1, 1], [1, -1, 1], [2, 0, -1]]
+    # the rows of a matrix; the identity must come first; lengths, integrality
+    @test irreducibles(h, eachrow([1 1 1; 3 1 0])) == [[1, 1, 1], [1, -1, 1], [2, 0, -1]]
+    @test_throws ArgumentError irreducibles(ClassHead(6, [3, 1, 2], [[2, 1], [2], [2, 3, 3]]), [[1, 1, 1]])
+    @test_throws ArgumentError induced(h, [2, 2], [1], [1, -1])
+    @test_throws ErrorException symmetrizations(h, [1, 0, 0])
+    @test_throws OverflowError symmetrizations(h, [2^32, 0, 0])
+    @test_throws BoundsError scalarProduct(h, Cyc{Int}.([1, 1]), Cyc{Int}.([1, 1, 1]))
+    # large groups: the 5-cycles of S20, with centralizer order 5 * 15!
+    N, z = factorial(20), 5 * factorial(15)
+    @test [v[1] for v in inducedCyclic(ClassHead(N, [1, N ÷ z], [[1], [1, 2, 2, 2, 2]]))] == [N, N ÷ 5, N ÷ 5 * 4]
+
+    # exterior powers: the last one is the sign; also for H3 and rank 0
+    for W in (CoxeterGp("B", 3), CoxeterGp("H", 3), CoxeterGp("D", 4))
+        hd, reps, _ = coxeterClassHead(W)
+        ext = exteriorPowers(W, reps)
+        @test ext[end] == [(-1)^coxeterLength(W, w) for w in reps]
+        @test all(scalarProduct(hd, f, g) == (f == g) for f in ext, g in ext)
+    end
+    @test isempty(exteriorPowers(CoxeterGp("A", 0), [CoxeterGp("A", 0).one]))
+
+    # the reduction with irrational values: A5 from three sums of characters
+    A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5))
+    t = charTable(A5)
+    ha = ClassHead(60, t.lens, Vector{Int}[])
+    X = [t.irrs[i, :] for i in 1:5]
+    irr = [X[1]]
+    cands = [X[1] + X[2] + X[4], X[4] + X[5], X[2] + X[4] + X[5]]
+    OrbitAl.charweyl.sweep!(ha, irr, cands)
+    @test length(irr) == 1 && OrbitAl.charweyl.latticeRound!(ha, irr, cands)
+    @test Set(irr) == Set(X) && isempty(cands)
+
     # E6 against Dixon, with the classes matched by coxeterMinRep
     t = charTableE(6)
     W = t.group
