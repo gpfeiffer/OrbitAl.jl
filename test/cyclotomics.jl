@@ -19,10 +19,14 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test gap(E(9)) == "-E(9)^4-E(9)^7"
     @test gap(E(12)) == "-E(12)^7"
     @test gap(E(3) * E(4)) == "E(12)^7"
-    @test gap(E(45) + E(45)^5) == "E(45)+E(45)^2+E(45)^8+E(45)^11+E(45)^17+E(45)^26+E(45)^29+E(45)^38+E(45)^44"
-    @test gap(inv(E(5) + 2)) == "-8/11*E(5)-4/11*E(5)^2-6/11*E(5)^3-5/11*E(5)^4"
-    @test gap((E(3) - E(4)) / (1 + E(5))) == "-E(60)^7-E(60)^11-E(60)^31-E(60)^32-E(60)^47-E(60)^56"
-    @test gap(galois(E(9) + E(9)^2, 3)) == "-2*E(3)+E(3)^2"       # not a field map
+    @test gap(E(45) + E(45)^5) ==
+        "E(45)+E(45)^2+E(45)^8+E(45)^11+E(45)^17+\
+         E(45)^26+E(45)^29+E(45)^38+E(45)^44"
+    @test gap(inv(E(5) + 2)) ==
+        "-8/11*E(5)-4/11*E(5)^2-6/11*E(5)^3-5/11*E(5)^4"
+    @test gap((E(3) - E(4)) / (1 + E(5))) ==
+        "-E(60)^7-E(60)^11-E(60)^31-E(60)^32-E(60)^47-E(60)^56"
+    @test gap(galois(E(9) + E(9)^2, 3)) == "-2*E(3)+E(3)^2"  # no field map
 
     # rationals are the cyclotomics of conductor 1
     @test E(3) + E(3)^2 == -1
@@ -30,13 +34,15 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test (E(8) + E(8)^3)^2 == -2
     @test E(4)^2 == -1 && conductor(E(4)^2) == 1
     @test hash(E(4)^2) == hash(Cyc(-1)) == hash(-1)
-    @test length(Set([Cyc(2), 2, 2//1])) == 1                   # hash agrees with ==
+    @test length(Set([Cyc(2), 2, 2//1])) == 1        # hash agrees with ==
     @test length(Set([E(5), E(5)^6, Cyc{Rational{Int}}(E(5))])) == 1
     @test Cyc(3) / 6 == Cyc(1//2)
 
     # back to plain numbers
-    @test isrational(E(4)^2) && !isrational(E(4)) && isrational(zero(E(3))) && isrational(7)
-    @test Integer(E(4)^2) === -1 && Int(E(3) + E(3)^2) === -1 && Integer(zero(E(5))) === 0
+    @test isrational(E(4)^2) && !isrational(E(4)) &&
+        isrational(zero(E(3))) && isrational(7)
+    @test Integer(E(4)^2) === -1 && Int(E(3) + E(3)^2) === -1 &&
+        Integer(zero(E(5))) === 0
     @test Rational(ER(9) / 2) === 3//2 && Rational(Cyc(2)) === 2//1
     @test BigInt(ER(16)) == 4 && BigInt(ER(16)) isa BigInt
     @test Rational{BigInt}(Cyc(1//3)) isa Rational{BigInt}
@@ -79,14 +85,19 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test gap(ER(5)) == "E(5)-E(5)^2-E(5)^3+E(5)^4"
     @test gap(ER(-3)) == "E(3)-E(3)^2"
     @test gap(ER(12)) == "-2*E(12)^7+2*E(12)^11"
-    @test gap(ER(-5//12)) == "1/6*E(15)+1/6*E(15)^2+1/6*E(15)^4-1/6*E(15)^7+1/6*E(15)^8-1/6*E(15)^11-1/6*E(15)^13-1/6*E(15)^14"
-    @test ER(0) == 0 && ER(9) == 3 && ER(-1) == E(4) && ER(2) == E(8) - E(8)^3
+    @test gap(ER(-5//12)) ==
+        "1/6*E(15)+1/6*E(15)^2+1/6*E(15)^4-1/6*E(15)^7+\
+         1/6*E(15)^8-1/6*E(15)^11-1/6*E(15)^13-1/6*E(15)^14"
+    @test ER(0) == 0 && ER(9) == 3 && ER(-1) == E(4) &&
+        ER(2) == E(8) - E(8)^3
     @test all(ER(n)^2 == n for n in -60:60)
     @test all(ER(r)^2 == r for r in [1//2, 3//4, -5//12, 7//18, -9//50])
-    @test all(EI(n) == E(4) * ER(n) && EI(n)^2 == -n for n in [-30:30; [1//2, -3//4, 5//12]])
+    @test all(EI(n) == E(4) * ER(n) && EI(n)^2 == -n
+              for n in [-30:30; [1//2, -3//4, 5//12]])
     @test all(EI(n) == ER(-n) for n in 1:30)
     @test gap(EB(7)) == "E(7)+E(7)^2+E(7)^4" && EB(9) == 1 && EB(1) == 0
-    @test all(2 * EB(n) + 1 == (mod(n, 4) == 1 ? ER(n) : EI(n)) for n in 1:2:99)
+    @test all(2 * EB(n) + 1 == (mod(n, 4) == 1 ? ER(n) : EI(n))
+              for n in 1:2:99)
     @test_throws ArgumentError EB(4)
     @test_throws ArgumentError EB(-3)
 
@@ -94,19 +105,23 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test gap.([EC(7), ED(13), EE(11), EF(7), EG(29), EH(17)]) ==
         ["E(7)+E(7)^6", "E(13)+E(13)^3+E(13)^9", "E(11)+E(11)^10", "E(7)",
          "E(29)+E(29)^12+E(29)^17+E(29)^28", "E(17)+E(17)^16"]
-    # for a prime p = 1 mod k, the k Galois conjugates of the period sum to -1
-    for (f, k) in [(EB, 2), (EC, 3), (ED, 4), (EE, 5), (EF, 6), (EG, 7), (EH, 8)],
+    # for a prime p = 1 mod k, the k conjugates of the period sum to -1
+    for (f, k) in [(EB, 2), (EC, 3), (ED, 4), (EE, 5), (EF, 6), (EG, 7),
+                   (EH, 8)],
             p in [29, 37, 41, 43, 61, 71, 73, 97, 113, 127]
         mod(p, k) == 1 || continue
-        g = first(a for a in 2:p-1 if all(powermod(a, d, p) != 1 for d in 1:p-2))   # a primitive root
+        # a primitive root
+        g = first(a for a in 2:p-1
+                  if all(powermod(a, d, p) != 1 for d in 1:p-2))
         @test sum(galois(f(p), powermod(g, i, p)) for i in 0:k-1) == -1
         @test length(f(p).exps) == (p - 1) ÷ k
     end
     @test EC(1) == 0 && EH(1) == 0
-    @test_throws ArgumentError EC(4)                       # not a cyclotomic integer
+    @test_throws ArgumentError EC(4)              # not a cyclotomic integer
     @test_throws ArgumentError EH(9)
-    @test_throws ArgumentError ED(7)                       # 7 is not 1 mod 4
-    @test all(conductor(ER(n)) == (mod(n, 4) == 1 ? abs(n) : 4abs(n)) for n in [-7, -3, -2, -1, 2, 3, 5, 6, 13, 21, -15])
+    @test_throws ArgumentError ED(7)              # 7 is not 1 mod 4
+    @test all(conductor(ER(n)) == (mod(n, 4) == 1 ? abs(n) : 4abs(n))
+              for n in [-7, -3, -2, -1, 2, 3, 5, 6, 13, 21, -15])
 
     # Int coefficients do not wrap
     @test_throws OverflowError Cyc(typemax(Int)) * E(3) * E(3)^2 * 2
@@ -167,13 +182,14 @@ end
     @test_throws ArgumentError coefficients(E(4), 0)
 end
 
-##  the parent table of the Zumbroich basis, computed: position k+1 is E(n)^k,
+##  the parent table of the Zumbroich basis, computed: entry k+1 is E(n)^k,
 ##  inactive iff it is dead for some prime, with the parent of the first one
 struct ZumbroichParent <: AbstractDict{Int, SparseVec{Int}}
     n::Int
 end
-deadprime(z::ZumbroichParent, k) = findfirst(((p, q, w),) -> OrbitAl.cyclotomics.isdead(k, p, q, w),
-                                             OrbitAl.cyclotomics.pqw(z.n))
+deadprime(z::ZumbroichParent, k) =
+    findfirst(((p, q, w),) -> OrbitAl.cyclotomics.isdead(k, p, q, w),
+              OrbitAl.cyclotomics.pqw(z.n))
 Base.haskey(z::ZumbroichParent, i::Int) = !isnothing(deadprime(z, i - 1))
 function Base.getindex(z::ZumbroichParent, i::Int)
     p = OrbitAl.cyclotomics.pqw(z.n)[deadprime(z, i - 1)][1]
