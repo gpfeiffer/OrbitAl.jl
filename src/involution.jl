@@ -9,8 +9,10 @@
 ##
 module involution
 
+import ..permutation: isidentity
 using ..orbits
-import ..coxeter: ACoxeterGp, reflections, leftRightMeet
+import ..coxeter: ACoxeterGp, reflections, coxeterWord, permCoxeterWord
+import ..coxeter: longestElt, isLeftDescent
 
 export onInvolutions, involutions, onInvolutionClasses, involutionClasses
 export longestInvolutionPrefix
@@ -149,18 +151,34 @@ function involutionClasses(W::ACoxeterGp)
     return orbit(reflections(W), one, under)
 end
 
-##  The prefixes t of w that are also suffixes of w^-1, i.e., with t^-1 a
-##  prefix of w, form a set closed under inversion that contains all
-##  involution prefixes: so its unique longest element is an involution.
+##  The left 0-Hecke action  s |> u = min(u, su)  makes a word a network of
+##  comparators, applied to w from right to left; a letter fires if it is a
+##  left descent of the current element.  Start with a reduced word for w0,
+##  apply it to w, keep the letters that fire and reverse their order;
+##  repeat, always on w, until every letter fires.
+##
+##  If the letters f fire in a word for a, then  a |> w = f w  with
+##  l(fw) = l(w) - l(f),  so the next word is one for  f^-1 = br(a^-1, w),
+##  the Bruhat-greatest prefix of w below a^-1 (see `bruhatRightMeet`).
+##  These elements decrease in the Bruhat order, and if all letters fire
+##  then f = a, so the next element a^-1 equals a.
+##
+##  In S_n, acting from the right on lists, the letter s_j sorts the entries
+##  in positions j and j+1, and the word for w0 is a sorting network.
+##
+##  The result is also  leftRightMeet(W, w^-1, w):  the prefixes t of w with
+##  t^-1 a prefix of w, too, form a set that is closed under inversion and
+##  contains all involution prefixes, so its longest element, being unique,
+##  is an involution.
 """
     longestInvolutionPrefix(W, w)
 
 The unique longest involution ``u`` with ``u \\leq_R w`` (C. Gaetz and
 Y. Gao, Separable elements and Bruhat orders, arXiv:2610.22857, Corollary
-1.2, a conjecture of Hart and Rowley), by [`leftRightMeet`](@ref
-OrbitAl.coxeter.leftRightMeet) of ``w^{-1}`` and `w`.  It lies above every
-involution prefix of `w` in the Bruhat order.  No elements of `W` are listed,
-so this works in ``E_8``.
+1.2, a conjecture of Hart and Rowley).  It lies above every involution prefix
+of `w` in the Bruhat order.  No elements of `W` are listed, so this works in
+``E_8``.  A reduced word for the longest element of `W` is computed once and
+kept in `W.data[:w0word]`.
 
 # Examples
 ```jldoctest
@@ -174,6 +192,25 @@ julia> print(coxeterWord(W, longestInvolutionPrefix(W, w)))
 [1, 2, 1]
 ```
 """
-longestInvolutionPrefix(W, w) = leftRightMeet(W, w^-1, w)
+function longestInvolutionPrefix(W, w)
+    err() = ArgumentError("not an element of the Coxeter group")
+    w0 = get!(W.data, :w0word) do
+        coxeterWord(W, longestElt(W, 1:W.data[:rank]))
+    end
+    net, fired = Int[], reverse(w0)          # reversed on entry
+    while length(fired) != length(net)
+        # net: the letters in the order applied
+        net, fired, u = reverse(fired), Int[], w
+        for s in net
+            if isLeftDescent(W, u, s)        # it fires
+                u = W.gens[s] * u
+                push!(fired, s)
+            end
+        end
+        # w0 takes each element of W to the identity
+        length(net) < length(w0) || isidentity(u) || throw(err())
+    end
+    return permCoxeterWord(W, net)    # an involution: in either order
+end
 
 end # module
