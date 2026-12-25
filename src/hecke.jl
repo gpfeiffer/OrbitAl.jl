@@ -213,7 +213,7 @@ function Base.inv(h::HElt)
 end
 
 function Base.:^(h::HElt, n::Integer)
-    n < 0 && return inv(h)^Base.checked_neg(n)
+    n < 0 && return inv(h)^-widen(n)
     return Base.power_by_squaring(h, n)
 end
 

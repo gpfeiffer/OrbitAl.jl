@@ -2,14 +2,16 @@
 
 `Zn{n}` holds the residues modulo `n`, with `+`, `-`, `*`, `/`, `^` and
 `inv`.  For a prime `n`, this is the field ``\mathbb{F}_n``.  Otherwise it is
-the ring ``\mathbb{Z}/n\mathbb{Z}``: `inv` (by the extended Euclidean algorithm)
-raises a `DomainError` for a residue that is not a unit, and `isunit` tells
+the ring ``\mathbb{Z}/n\mathbb{Z}``: `inv` (by the extended Euclidean
+algorithm) raises a `DivideError` for 0, and a `DomainError` for any other
+residue that is not a unit, and `isunit` tells
 which residues are units, so that linear Union-Find solves relations for unit
 coefficients only.
 
 The modulus is a type parameter, so a vector or matrix over `Zn{n}` carries
 its modulus in its type, and integers are promoted to `Zn{n}` where needed.
-Products go through `Int128`, so `n` can be as large as ``2^{62}``.
+The modulus can be as large as ``2^{62}``: from ``2^{31}`` on, products go
+through `Int128`, which is slower.
 A residue is `==` to each integer in its class, but not `isequal` to it, so
 a `Dict` or `Set` keeps `Zn{7}(3)` and `3` apart, as their hashes differ.
 

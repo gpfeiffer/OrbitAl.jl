@@ -603,7 +603,7 @@ end
 //(x::Rat, y::Cyc) = x / y
 
 function ^(x::Cyc, k::Integer)
-    k < 0 && return inv(x)^Base.checked_neg(k)
+    k < 0 && return inv(x)^-widen(k)
     return Base.power_by_squaring(x, k)
 end
 

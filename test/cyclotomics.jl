@@ -157,7 +157,7 @@ end
     @test E(3) // 2 == E(3) / 2 && 2 // E(3) == 2 * E(3)^2
     @test [E(3), E(4)] // 2 == [E(3) / 2, E(4) / 2]
     @test Cyc(true) + Cyc(true) == 2 && true * E(4) == E(4)
-    @test_throws OverflowError E(5)^typemin(Int)
+    @test E(5)^typemin(Int) == E(5)^2                # -2^63 = 2 mod 5
     @test conductor(3) == conductor(1 // 2) == 1
 
     # n must be a multiple of the conductor
