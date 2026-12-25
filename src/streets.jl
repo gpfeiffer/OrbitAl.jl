@@ -2,11 +2,11 @@
 ##
 #A  streets.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Alleys, streets, the street algebra Xi and the quiver of the descent
-#C  algebra, after G. Pfeiffer, A quiver presentation for Solomon's descent
-#C  algebra, Adv. Math. 220 (2009) 1428--1465 [Pf09].
+#C  algebra.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  Everything here is combinatorial: the only input taken from the Coxeter
 ##  group W is the opposition involution  s -> w_J s w_J  of each parabolic
@@ -18,6 +18,9 @@
 ##  are numbered 1, 2, ... by L, then by l, then by the mixed radix number of
 ##  the positions of the s_i among the remaining elements of L.  So there is
 ##  no table of alleys: `alley_id` and `decode!` translate.
+##
+##  Reference: [Pf09] G. Pfeiffer, A quiver presentation for Solomon's
+##  descent algebra, Adv. Math. 220 (2009) 1428--1465.
 ##
 module streets
 

@@ -2,9 +2,10 @@
 ##
 #A  syt.jl                                                            OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Partitions and standard Young tableaux as orbits under suitable actions.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 module syt
 

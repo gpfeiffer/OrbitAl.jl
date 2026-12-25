@@ -2,10 +2,11 @@
 ##
 #A  enumerator.jl                                                     OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  A simple coset enumerator: orbit algorithm + Union-Find + relation
 #C  variants, and the Reidemeister-Schreier method.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 module enumerator
 

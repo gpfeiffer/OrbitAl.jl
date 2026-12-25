@@ -2,9 +2,10 @@
 ##
 #A  palg.jl                                                           OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Algebras on a prefix-closed basis of words.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  An algebra free of rank d over a commutative ring, on a prefix-closed
 ##  basis of words in its generators, with the multiplication by each

@@ -2,10 +2,11 @@
 ##
 #A  plotting.jl                                                       OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Graphs drawn by d3: a page with the graph as JSON, written by hand,
 #C  shown inline in a notebook or written to a file.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  plot_edges, by GraphPlot, lives in ext/ and is reached through
 ##  OrbitAl.plot_edges.

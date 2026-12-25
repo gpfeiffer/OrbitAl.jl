@@ -2,9 +2,10 @@
 ##
 #A  charweyl.jl                                                       OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Character tables from characters: induce, tensor, reduce, LLL.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  Induce, tensor and symmetrize characters, reduce them by the irreducibles
 ##  found, and reduce the lattice they span by LLL, from a Z-basis kept as

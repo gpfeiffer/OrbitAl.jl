@@ -2,9 +2,10 @@
 ##
 #A  permgroups.jl                                                     OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Generators of some permutation groups of interest.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  Each group is a list of generating permutations, to be turned into a
 ##  group as needed, e.g. `SimsGp(m24, Perm(24))` or `PermGp(m11, Perm(11))`.

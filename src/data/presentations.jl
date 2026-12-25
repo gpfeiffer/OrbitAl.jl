@@ -2,9 +2,10 @@
 ##
 #A  presentations.jl                                                  OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Example presentations of some groups of interest.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  Each presentation is a named tuple with
 ##    gens: the generators 1, ..., n, the inverses of generators included;

@@ -2,12 +2,10 @@
 ##
 #A  forests.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
-#C  The quiver presentation of the descent algebra of the symmetric group,
-#C  after M. Bishop and G. Pfeiffer, On the quiver presentation of the
-#C  descent algebra of the symmetric group, J. Algebra 383 (2013) 212--231
-#C  [BP13].
+#C  The quiver presentation of the descent algebra of the symmetric group.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  The quiver Q_n has the partitions of n as vertices, and an arrow for each
 ##  way of splitting a part a + b of a partition into two distinct parts
@@ -23,6 +21,10 @@
 ##  pi o E [BP13, Lemma 15], where pi expands each node as a Lie bracket, a
 ##  substitution of the leaves.  So no forests are listed: the images of the
 ##  paths are computed on words, by depth first search from each vertex.
+##
+##  Reference: [BP13] M. Bishop and G. Pfeiffer, On the quiver presentation
+##  of the descent algebra of the symmetric group, J. Algebra 383 (2013)
+##  212--231.
 ##
 module forests
 

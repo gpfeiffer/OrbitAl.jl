@@ -2,9 +2,10 @@
 ##
 #A  chartabM24.jl                                                     OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Example: the character table of M24 from characters, without elements
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  M24 has 244823040 elements, too many to list for Dixon-Schneider
 ##  (`charTable`).  Its table is built here from characters instead, as in

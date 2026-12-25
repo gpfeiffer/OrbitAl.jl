@@ -1,10 +1,11 @@
 #############################################################################
 ##
-#A  coset.jl                                                         OrbitAl
+#A  coset.jl                                                          OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Action on the cosets of a subgroup.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 module coset
 

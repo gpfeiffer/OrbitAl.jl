@@ -2,9 +2,10 @@
 ##
 #A  permutation.jl                                                    OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  Permutations, group operations and some standard actions.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 module permutation
 

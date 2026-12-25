@@ -2,10 +2,11 @@
 ##
 #A  OrbitAl.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  The package: the core modules, loaded and exported by `using OrbitAl`,
 #C  and the on-demand modules, loaded as `using OrbitAl.<module>`.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 module OrbitAl
 

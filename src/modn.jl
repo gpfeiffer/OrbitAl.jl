@@ -2,9 +2,10 @@
 ##
 #A  modn.jl                                                           OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
-#B    This package is developed, documented and tested with Claude Code.
 ##
 #C  The residues modulo n: the coefficient field F_n, if n is prime.
+##
+#D  This package is developed, documented and tested with Claude Code.
 ##
 ##  Zn{n} holds a residue in [0, n).  For a prime n, this is the field F_n;
 ##  otherwise the ring Z/nZ, whose units are the residues coprime to n.
