@@ -84,7 +84,7 @@ parts(n, m = n) = n == 0 ? [Int[]] :
     @test all(sum(k * a for (k, a) in pairs(histogram(p)); init = 0) == n
               for n in 0:7 for p in partitions(n))
 
-    conj = OrbitAl.syt.conjugatePartition
+    conj = conjugatePartition
     @test conj([4, 2, 1]) == [3, 2, 1, 1] && conj(Int[]) == []
     @test all(conj(conj(p)) == p for n in 0:8 for p in partitions(n))
 end
@@ -109,6 +109,7 @@ end
     for lambda in ([2, 0], [1, 2], [0], [2, -1])
         @test_throws ArgumentError standardYTs(lambda)
         @test_throws ArgumentError hookFormula(lambda)
+        @test_throws ArgumentError conjugatePartition(lambda)
     end
 end
 

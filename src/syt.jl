@@ -13,6 +13,7 @@ using ..orbits
 export newtonDif, newtonSum, newtonDifR, newtonSumR
 export compositionSubset, subsetComposition
 export takeAway, subsets, partitions, partitionTuples, histogram
+export conjugatePartition
 export standardYTs, hookFormula, tableauPath
 
 #############################################################################
@@ -216,8 +217,8 @@ All integer partitions of `n`, as non-increasing integer vectors in
 lexicographic order (the all-ones partition first, `[n]` last), as GAP's
 `Partitions(n)`.  `partitions(0)` is `[Int[]]`, the empty partition.
 
-After the function `partitions` of G. Pfeiffer, Character tables of Weyl
-groups in GAP, Bayreuther Math. Schr. 47 (1994) 165–222.
+After the recursion-free function `partitions` of G. Pfeiffer, Character
+tables of Weyl groups in GAP, Bayreuther Math. Schr. 47 (1994) 165–222.
 
 # Examples
 ```jldoctest
@@ -236,25 +237,16 @@ function partitions(n::Int)
     n >= 0 || throw(ArgumentError("n = $n must not be negative"))
     n == 0 && return [Int[]]
 
-    # No recursion: the partitions of k with parts at most m are those with
-    # parts at most m - 1, and m followed by a partition of k - m with parts
-    # at most m.
-    #
-    # pm[k]: the partitions of k with largest part at most m, for k <= n - m.
-    # A part m only ever goes into pm[k] for k <= n - m, so in the end pm[k]
-    # holds exactly the partitions of k with parts at most n - k.  Stopping
-    # at m = n÷2 loses none: either n - k <= n÷2, or k <= n÷2 bounds the
-    # parts.
+    # pm[k]: the partitions of k with parts at most m, for k <= n - m
     pm = [Vector{Int}[] for _ in 1:n-1]
-    for m in 1:n÷2
+    for m in 1:n÷2    # either n - k <= n÷2, or k <= n÷2
         push!(pm[m], [m])
         for k in m+1:n-m, t in pm[k-m]
             push!(pm[k], [m; t])
         end
     end
 
-    # a first part k, then a partition of n - k from pm[n - k], whose parts
-    # are therefore at most n - (n - k) = k
+    # a largest part k, then a partition of n - k
     res = [[k; t] for k in 1:n-1 for t in pm[n-k]]
     return push!(res, [n])
 end
@@ -338,14 +330,30 @@ function histogram(pi)
     return a
 end
 
-##  the conjugate partition: the column lengths of alpha
-conjugatePartition(alpha) =
-    [count(>=(j), alpha) for j in 1:maximum(alpha; init = 0)]
-
-##  an error unless lambda is a partition: positive parts, not increasing
+##  an error unless lambda is a partition: not increasing, last part >= 1
 function checkPartition(lambda)
     err() = ArgumentError("$lambda is not a partition")
-    all(>(0), lambda) && issorted(lambda; rev = true) || throw(err())
+    issorted([lambda; 1]; rev = true) || throw(err())
+end
+
+"""
+    conjugatePartition(lambda)
+
+The conjugate of the partition `lambda`: the lengths of the columns of its
+Young diagram.  Anything but a partition is an `ArgumentError`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.syt
+
+julia> print(conjugatePartition([4, 2, 1]))
+[3, 2, 1, 1]
+```
+"""
+function conjugatePartition(lambda)
+    checkPartition(lambda)
+    dif = newtonDifR(lambda)  # length k occurs lambda[k] - lambda[k+1] times
+    return [k for k in reverse(eachindex(lambda)) for _ in 1:dif[k]]
 end
 
 #############################################################################
@@ -459,7 +467,6 @@ true
 ```
 """
 function hookFormula(lambda)
-    checkPartition(lambda)
     cols = conjugatePartition(lambda)
     hooks = prod((lambda[i] - j + cols[j] - i + 1
                   for i in eachindex(lambda) for j in 1:lambda[i]);
