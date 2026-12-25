@@ -423,18 +423,24 @@ Perm[Perm([2, 1, 3]), Perm([1, 3, 2])]
 """
 transpositions(n::Int) = [Perm(n, [[j-1, j]]) for j in 2:n]
 
-##  random permutations
+##  Shuffle:  Fisher-Yates.  The transpositions (k, l), l in k:n, represent
+##  the cosets of the stabilizer of 1:k in that of 1:k-1, so this is a random
+##  element by random coset representatives along a stabilizer chain.
 """
     shuffle!([rng,] perm::Perm)
 
-Shuffle `perm` in place and return it: a uniformly random rearrangement of
-its images, by the random number generator `rng`.  `rand(Perm, n)` shuffles
-the identity of degree `n`.
+Apply the Fisher-Yates shuffle to `perm` in place and return it: a
+uniformly random rearrangement of its images, by the random number
+generator `rng`.  `rand(Perm, n)` shuffles the identity of degree `n`.
 """
 shuffle!(perm::Perm) = shuffle!(default_rng(), perm)
 
 function shuffle!(rng::AbstractRNG, perm::Perm)
-    shuffle!(rng, perm.list)
+    n = degree(perm)
+    for k in 1:n-1
+        l = rand(rng, k:n)
+        perm.list[k], perm.list[l] = perm.list[l], perm.list[k]
+    end
     return perm
 end
 
