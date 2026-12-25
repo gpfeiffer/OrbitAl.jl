@@ -162,7 +162,7 @@ julia> print([Int(size(U)) for U in subgroups(S3)])
 subgroups(group) = orbitl(elements(group), PermGp(group.one), onGroups)
 
 ## conjugation
-class(group::APermGp, a::Perm) = orbitl(group.gens, a, onPoints)
+class(group::APermGp, a::Perm) = orbitl(group.gens, copy(a), onPoints)
 ^(a::Perm, group::APermGp) = Orbit(group, sort(class(group, a)))
 
 ^(group::APermGp, a::Perm) = PermGp([x^a for x in group.gens], group.one)

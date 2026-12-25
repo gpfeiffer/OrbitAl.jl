@@ -8,10 +8,9 @@
 ##
 module orbits
 
-using ..permutation
 import ..permutation: Perm
 
-import Base: in, isless, size, ==, show, hash
+import Base: in, isequal, isless, size, ==, show, hash
 
 export Orbit
 export orbit, onPoints, onRight, onWords, onPairs, onSets
@@ -33,7 +32,8 @@ using the action function `under(y, a)`, which defines how elements of
 the domain are acted upon.
 
 Returns the list of points reachable from `x` by repeatedly applying
-the elements of `aaa`.
+the elements of `aaa`.  It starts with `x` itself, not a copy, and
+`under(y, a)` has to be of the same type as `x`.
 
 # Examples
 ```jldoctest
@@ -63,6 +63,9 @@ Like `orbit`, the same list in the same order, but uses a `Dict` for O(1)
 membership testing instead of linear search, so it takes linear time.  With
 `progress = true`, prints a dot to stdout for each new element discovered.
 
+Here and in the variants below, points are compared by `isequal` and `hash`,
+so they should be exact: `0.0` and `-0.0` are different points.
+
 # Examples
 ```jldoctest
 julia> using OrbitAl
@@ -70,10 +73,8 @@ julia> using OrbitAl
 julia> print(orbitl([Perm([2,1])], 1, onPoints))
 [1, 2]
 
-julia> orbitl([Perm([2,1])], 1, onPoints; progress = true)
-.2-element Vector{Int64}:
- 1
- 2
+julia> print(orbitl([Perm([2,1])], 1, onPoints; progress = true))
+.[1, 2]
 ```
 """
 function orbitl(aaa, x, under::Function; progress::Bool = false)
@@ -176,8 +177,9 @@ onWords(word::Vector, s) = [word; s]
     Perm(a, xxx, under)
 
 The permutation induced by `a` on the list `xxx`, under the action `under`:
-it maps `i` to the position of `under(xxx[i], a)` in `xxx`.  The list must be
-closed under the action of `a`.
+it maps `i` to the position of `under(xxx[i], a)` in `xxx`.  An
+`ArgumentError` if the list is not closed under the action of `a`, or has
+repeats.
 
 # Examples
 ```jldoctest
@@ -187,8 +189,12 @@ julia> Perm(Perm([2, 1, 3]), [Set([1, 2]), Set([1, 3]), Set([2, 3])], onSets)
 Perm([1, 3, 2])
 ```
 """
-Perm(a, xxx, under::Function) =
-    Perm(indexin([under(x, a) for x in xxx], xxx))
+function Perm(a, xxx, under::Function)
+    imgs = indexin([under(x, a) for x in xxx], xxx)
+    err() = ArgumentError("the list is not closed, or has repeats")
+    all(!isnothing, imgs) && isperm(imgs) || throw(err())
+    return Perm(imgs)
+end
 
 ## orbit with words
 """
@@ -201,6 +207,9 @@ of generator indices that led to each orbit element.
 Returns a named tuple:
 - `list`: orbit elements
 - `words`: list of index sequences tracing how each was reached
+
+On a long orbit with long words, [`orbit_with_tree`](@ref) needs much less
+memory.
 
 # Examples
 ```jldoctest
@@ -257,22 +266,7 @@ julia> print(o.dist)
 [0, 1, 2]
 ```
 """
-function orbit_with_dist(aaa, x, under::Function)
-    list = [x]
-    index = Dict(x => 1)
-    dist = [0]
-    for (i, y) in enumerate(list)
-        for a in aaa
-            z = under(y, a)
-            get!(index, z) do
-                push!(list, z)
-                push!(dist, dist[i] + 1)
-                length(list)
-            end
-        end
-    end
-    return (list = list, dist = dist)
-end
+orbit_with_dist(aaa, x, under::Function) = orbitx_with_dist(aaa, [x], under)
 
 ## orbit with Schreier tree
 """
@@ -288,8 +282,7 @@ Returns a named tuple:
     - `y` is the parent node so that `z = under(y, aaa[k])`
 
   The root `x` maps to `0 => x`: generator indices start at 1, so `k == 0`
-  says "no generator", and `tree` is a total map on the orbit.  Its keys are
-  then the orbit, which is how membership is tested as the orbit grows.
+  says "no generator", and the keys of `tree` are the whole orbit.
 
 The generators are tried **in the order `aaa` gives them**, so the orbit is
 the same for any order and the tree is not: reordering `aaa` is how a caller
@@ -317,7 +310,7 @@ julia> o.tree[3]
 function orbit_with_tree(aaa, x, under::Function)
     list = [x]
     tree = Dict(x => (0 => x))    # its keys are the points found
-    for (i, y) in enumerate(list)
+    for y in list
         for (k, a) in enumerate(aaa)
             z = under(y, a)
             haskey(tree, z) || begin
@@ -338,7 +331,12 @@ coset representatives. Returns a named tuple:
 - `list`: the orbit of `x`
 - `reps`: permutations such that `x^reps[i] == list[i]` for each `i`
 
-The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+On a long orbit of large permutations, [`orbit_with_tree`](@ref) needs much
+less memory.
+
+The generators `aaa` must not be empty, as the identity is made from
+`aaa[1]`, and `under` has to be a right action:
+`under(under(x, a), b) == under(x, a * b)`.
 
 # Examples
 ```jldoctest
@@ -380,7 +378,12 @@ Returns a named tuple:
 - `stab`: Schreier generators for the stabilizer of `x` (may contain
   duplicates)
 
-The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+The generators `aaa` must not be empty, as the identity is made from
+`aaa[1]`, and `under` has to be a right action:
+`under(under(x, a), b) == under(x, a * b)`.
+
+The Schreier generators need an exact division `/`: use `Rational.(a)` for an
+integer matrix `a`.
 
 # Examples
 ```jldoctest
@@ -433,8 +436,8 @@ named tuple:
 
 The rows `images[k]` form the **Schreier matrix** of `aaa[k]`: the
 permutation matrix of its action on the orbit, with the Schreier generators
-in place of the entries `1`.  The generators `aaa` must not be empty: the
-identity is made from `aaa[1]`.
+in place of the entries `1`.  The conditions on `aaa` and `under` are those
+of [`orbit_with_stabilizer`](@ref).
 
 # Examples
 ```jldoctest
@@ -497,22 +500,8 @@ julia> print(sort(o.edges))
 [(1, 2), (2, 1)]
 ```
 """
-function orbit_with_edges(aaa, x, under::Function)
-    list = [x]
-    index = Dict(x => 1)
-    edges = Tuple{Int, Int}[]
-    for (i, y) in enumerate(list)
-        for a in aaa
-            z = under(y, a)
-            l = get!(index, z) do
-                push!(list, z)
-                length(list)
-            end
-            i == l || push!(edges, (i, l))
-        end
-    end
-    return (list = list, edges = unique!(edges))
-end
+orbit_with_edges(aaa, x, under::Function) =
+    orbitx_with_edges(aaa, [x], under)
 
 """
     orbit_with_images(aaa, x, under)
@@ -638,11 +627,15 @@ function edges_from_images(images)
     ]
 end
 
+##  the points of xxx as a new list, each one once
+points(xxx) = unique(collect(xxx))
+
 """
     orbitx(aaa, xxx, under)
 
-Like `orbit`, but starts from a set of points `xxx` rather than a single
-point. Returns the list of all elements reachable from any element of `xxx`.
+Like `orbit`, but starts from a collection of points `xxx` rather than a
+single point.  Returns the list of all elements reachable from any element of
+`xxx`: first the points of `xxx`, without repeats, then the others.
 
 # Examples
 ```jldoctest
@@ -655,7 +648,7 @@ julia> print(orbitx([s, t], [1, 2], onPoints))
 ```
 """
 function orbitx(aaa, xxx, under::Function)
-    list = copy(xxx)
+    list = points(xxx)
     for y in list
         for a in aaa
             z = under(y, a)
@@ -670,13 +663,13 @@ end
 
 Like [`orbit_with_words`](@ref OrbitAl.orbits.orbit_with_words), but from
 the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple
-of `list` and `words`, where `words[j][1]` is the index in `xxx` of the
-point the word for `list[j]` starts from.
+of `list` and `words`, where `words[j][1]` is the index in `list` of the
+point of `xxx` that the word for `list[j]` starts from.
 """
 function orbitx_with_words(aaa, xxx, under::Function)
-    list = copy(xxx)
-    words = [[i] for i in eachindex(xxx)]
-    index = Dict(x => i for (i, x) in enumerate(xxx))
+    list = points(xxx)
+    words = [[i] for i in eachindex(list)]
+    index = Dict(x => i for (i, x) in enumerate(list))
     for (i, y) in enumerate(list)
         for (k, a) in enumerate(aaa)
             z = under(y, a)
@@ -698,9 +691,9 @@ the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple
 of `list` and `dist`, the distance from the nearest point of `xxx`.
 """
 function orbitx_with_dist(aaa, xxx, under::Function)
-    list = copy(xxx)
-    index = Dict(x => i for (i, x) in enumerate(xxx))
-    dist = [0 for x in xxx]
+    list = points(xxx)
+    index = Dict(x => i for (i, x) in enumerate(list))
+    dist = zeros(Int, length(list))
     for (i, y) in enumerate(list)
         for a in aaa
             z = under(y, a)
@@ -722,8 +715,8 @@ the points `xxx`, as [`orbitx`](@ref OrbitAl.orbits.orbitx): a named tuple
 of `list` and `edges`.
 """
 function orbitx_with_edges(aaa, xxx, under::Function)
-    list = copy(xxx)
-    index = Dict(x => i for (i, x) in enumerate(xxx))
+    list = points(xxx)
+    index = Dict(x => i for (i, x) in enumerate(list))
     edges = Tuple{Int, Int}[]
     for (i, y) in enumerate(list)
         for a in aaa
@@ -739,7 +732,7 @@ function orbitx_with_edges(aaa, xxx, under::Function)
 end
 
 
-## orbit_and_more, orbit_and_data: orbit + words + reps + images
+## orbit_and_more: orbit + words + reps + images
 
 """
     orbit_and_more(aaa, x, under)
@@ -753,7 +746,9 @@ Returns a named tuple:
 - `reps`: corresponding coset representative (product of generators)
 - `images`: for each generator, the vector of image indices into `list`
 
-The generators `aaa` must not be empty: the identity is made from `aaa[1]`.
+The generators `aaa` must not be empty, as the identity is made from
+`aaa[1]`, and `under` has to be a right action:
+`under(under(x, a), b) == under(x, a * b)`.
 
 # Examples
 ```jldoctest
@@ -796,52 +791,9 @@ end
 """
     orbit_and_data(aaa, x, under)
 
-Like [`orbit_and_more`](@ref), with the same result:
-- `list`: the orbit elements
-- `words`: shortest generator word reaching each element
-- `reps`: corresponding coset representative (product of generators)
-- `images`: for each generator, the vector of image indices into `list`
-
-# Examples
-```jldoctest
-julia> using OrbitAl
-
-julia> s = Perm([2,1,3]); t = Perm([1,3,2]);
-
-julia> o = orbit_and_data([s, t], 1, onPoints);
-
-julia> print(o.list)
-[1, 2, 3]
-
-julia> o.images
-2-element Vector{Vector{Int64}}:
- [2, 1, 3]
- [1, 3, 2]
-```
+Another name for [`orbit_and_more`](@ref).
 """
-function orbit_and_data(aaa, x, under::Function)
-    # all the lists in one named tuple, extended in place
-    data = (
-        list = [x],
-        words = [Int[]],
-        reps = [one(aaa[1])],
-        images = [Int[] for a in aaa]
-    )
-    index = Dict(x => 1)
-    for (i, y) in enumerate(data.list)
-        for (k, a) in enumerate(aaa)
-            z = under(y, a)
-            l = get!(index, z) do
-                push!(data.list, z)
-                push!(data.words, onWords(data.words[i], k))
-                push!(data.reps, onRight(data.reps[i], a))
-                length(data.list)
-            end
-            push!(data.images[k], l)
-        end
-    end
-    return data
-end
+orbit_and_data(aaa, x, under::Function) = orbit_and_more(aaa, x, under)
 
 ## Item: a node carrying orbit metadata
 
@@ -878,6 +830,7 @@ end
 
 show(io::IO, item::Item) = print(io, "Item(", item.key, ")")
 ==(lft::Item, rgt::Item) = lft.key == rgt.key
+isequal(lft::Item, rgt::Item) = isequal(lft.key, rgt.key)
 hash(item::Item, h::UInt) = hash(item.key, h)
 isless(lft::Item, rgt::Item) = lft.key < rgt.key
 
@@ -887,8 +840,9 @@ isless(lft::Item, rgt::Item) = lft.key < rgt.key
 Compute the orbit starting from `item` (an `Item` wrapping the seed element)
 under generators `aaa` with action `under`. Populates each node's `:idx`,
 `:rep`, and `:word` data fields and links successor nodes via `next`.
-Returns the list of `Item` nodes.  The generators `aaa` must not be empty:
-the identity is made from `aaa[1]`.
+Returns the list of `Item` nodes, the first one `item` itself, with its data
+and successors replaced.  The conditions on `aaa` and `under` are those of
+[`orbit_with_transversal`](@ref).
 
 # Examples
 ```jldoctest
@@ -911,6 +865,7 @@ function orbit_with_data(aaa, item, under::Function)
     item.data[:idx] = 1
     item.data[:rep] = one(aaa[1])
     item.data[:word] = Int[]
+    empty!(item.next)
     for x in list
         for (k, a) in enumerate(aaa)
             y = Item(under(x.key, a))
@@ -937,7 +892,8 @@ under conjugation. Fields:
 - `elts`: a sorted list of orbit elements
 
 Supports `in`, `==` (by minimum element), `isless` (by minimum element),
-and `size`.  An orbit is shown as its minimum element followed by `^G`.
+and `size`, so only orbits of the same group should be compared.  An orbit is
+shown as its minimum element followed by `^G`.
 
 # Examples
 ```jldoctest

@@ -119,8 +119,8 @@ end
 
 @testset "Orbit Result Types" begin
     s, t = Perm([2, 1, 3]), Perm([1, 3, 2])
-    M = [-1 0; 0 1]                                  # a matrix fixing [0, 1]
-    @test orbit_with_stabilizer([M], [0, 1], (v, a) -> a * v).stab == [M]
+    M = [-1 0; 0 1]                                  # a matrix fixing [0 1]
+    @test orbit_with_stabilizer([M], [0 1], onRight).stab == [M]
     @test orbit_and_more([s, t], 1, onPoints).words isa Vector{Vector{Int}}
     @test orbit_and_data([s, t], 1, onPoints).words isa Vector{Vector{Int}}
     @test all(x -> x.data[:word] isa Vector{Int}, orbit_with_data([s, t], Item(1), onPoints))
@@ -153,4 +153,47 @@ end
 @testset "orbitx keeps its input" begin
     s, t, xxx = Perm([2, 1, 3]), Perm([1, 3, 2]), [1, 2]
     @test sort(orbitx([s, t], xxx, onPoints)) == [1, 2, 3] && xxx == [1, 2]
+end
+
+@testset "Orbits of Several Points" begin
+    s, t = Perm([2, 1, 3, 4]), Perm([1, 3, 2, 4])
+    for xxx in ([1, 2], 1:2, (1, 2), [1, 1, 2, 1])       # any collection
+        @test orbitx([s, t], xxx, onPoints) == [1, 2, 3]
+        @test orbitx_with_words([s, t], xxx, onPoints) == (list = [1, 2, 3], words = [[1], [2], [2, 2]])
+        @test orbitx_with_dist([s, t], xxx, onPoints) == (list = [1, 2, 3], dist = [0, 0, 1])
+        o = orbitx_with_edges([s, t], xxx, onPoints)
+        @test o.list == [1, 2, 3] && sort(o.edges) == [(1, 2), (2, 1), (2, 3), (3, 2)]
+    end
+    @test sort(orbitx([s, t], Set([1]), onPoints)) == [1, 2, 3]
+    xxx = [1]
+    @test orbitx([s, t], xxx, onPoints) == [1, 2, 3] && xxx == [1]     # a new list
+end
+
+@testset "Induced Permutations" begin
+    s = Perm([2, 1, 3])
+    @test Perm(s, 1:2, onPoints) == Perm([2, 1])
+    @test_throws ArgumentError Perm(s, [1, 3], onPoints)       # not closed
+    @test_throws ArgumentError Perm(s, [1, 2, 1], onPoints)    # repeats
+end
+
+@testset "Items, Classes and Matrices" begin
+    s, t = Perm([2, 1, 3]), Perm([1, 3, 2])
+    item = Item(1)
+    for _ in 1:2                           # the second time as the first
+        o = orbit_with_data([s, t], item, onPoints)
+        @test [[z.key for z in x.next] for x in o] == [[2, 1], [1, 3], [3, 2]]
+    end
+    @test !isequal(Item(0.0), Item(-0.0)) && isequal(Item(1), Item(1.0))
+
+    # an element of a class can be changed without changing the group
+    G = PermGp([s, t], Perm(3))
+    (G.one^G).elts[1].list .= [2, 3, 1]
+    @test G.one == Perm(3)
+
+    # the stabilizer of a root of F4 in the reflection representation
+    mats = [Rational.(m) for m in OrbitAl.coxeter.CoxeterGp("F", 4).data[:mats]]
+    x = one(mats[1])[1:1, :]
+    o = orbit_with_stabilizer(mats, x, onRight)
+    @test length(o.list) == 24 && all(x * r == y for (r, y) in zip(o.reps, o.list))
+    @test !isempty(o.stab) && all(x * h == x for h in o.stab)
 end
