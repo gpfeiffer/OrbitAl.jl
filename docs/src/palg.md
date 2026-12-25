@@ -52,8 +52,8 @@ tens of thousands workable.
 
 Products accumulate on a dense buffer and become an element once, at the end,
 so the cost is the support and not the rank. The buffers are **pooled and
-indexed by depth**, because a product may be computed while a caller holds
-one — `mul` itself does that along its memo. A single shared buffer would be
+indexed by depth**, because a product may be computed while one is in use, as
+in `sumall(A, mul(A, x, y) for y in ys)`. A single shared buffer would be
 silently corrupted and the answer would look plausible. Nothing here is
 threaded and the pool does not pretend to be thread-safe.
 
@@ -63,10 +63,11 @@ threaded and the pool does not pretend to be thread-safe.
 ``1, u, \dots, u^{d-1}``, the algebra is commutative, the two multiplication
 tables coincide, and the product is a convolution followed by a fold through
 the minimal polynomial. [`ugen`](@ref OrbitAl.palg.ugen),
-[`uinv`](@ref OrbitAl.palg.uinv), [`upow`](@ref OrbitAl.palg.upow) and
-[`squareParams`](@ref OrbitAl.palg.squareParams) belong to it alone and
-assert [`iscyclic`](@ref OrbitAl.palg.iscyclic), so a general algebra handed
-to a caller that wants ``u^k`` is an error rather than a wrong answer.
+[`uinv`](@ref OrbitAl.palg.uinv) and [`upow`](@ref OrbitAl.palg.upow) belong
+to it alone and assert [`iscyclic`](@ref OrbitAl.palg.iscyclic), so a general
+algebra handed to a caller that wants ``u^k`` is an error rather than a wrong
+answer. [`squareParams`](@ref OrbitAl.palg.squareParams) turns the
+coefficients of the minimal polynomial of ``u`` into those of ``u^2``.
 
 ## Units
 
@@ -79,9 +80,9 @@ where the norm through `multMatrix` is correct and too expensive — the
 determinant of a ``d \times d`` matrix, at the ranks this module is for.
 
 Which coefficients count as units of ``\Lambda`` depends on the ground ring,
-so the test is an argument: `!iszero` over a field,
-[`isunit`](@ref OrbitAl.modn.isunit) over `Zn{n}`, something narrower where
-only part of ``\Lambda`` is inverted.
+so the test is an argument: by default
+[`isunit`](@ref OrbitAl.unionfind.isunit), which serves fields, the integers
+and `Zn{n}`, or something narrower where only part of ``\Lambda`` is inverted.
 
 ```jldoctest
 julia> using OrbitAl.palg
@@ -129,7 +130,6 @@ OrbitAl.palg.lmulword
 OrbitAl.palg.mulinv
 OrbitAl.palg.addall
 OrbitAl.palg.sumall
-OrbitAl.palg.withAcc
 ```
 
 ## Coordinates and the trace
@@ -141,6 +141,7 @@ OrbitAl.palg.coeffs
 OrbitAl.palg.fromcoeffs
 OrbitAl.palg.multMatrix
 OrbitAl.palg.zeroc
+OrbitAl.palg.onec
 ```
 
 ## Units and the cyclic case

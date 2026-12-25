@@ -4,6 +4,8 @@ import Random
 using OrbitAl
 using OrbitAl.palg
 using OrbitAl.modn
+using OrbitAl.hecke
+using OrbitAl.coxeter
 
 Random.seed!(20261205)          # the random tests below are reproducible
 
@@ -20,7 +22,8 @@ function companion(params::Vector{T}) where T
 end
 
 matmul(A::Matrix{T}, B::Matrix{T}) where T =
-    [sum(A[i, k] * B[k, j] for k in axes(A, 2)) for i in axes(A, 1), j in axes(B, 2)]
+    [sum(A[i, k] * B[k, j] for k in axes(A, 2))
+     for i in axes(A, 1), j in axes(B, 2)]
 
 function refmul(params::Vector{T}, xl::Vector{T}, yl::Vector{T}) where T
     d = length(params)
@@ -48,7 +51,24 @@ function s3alg(::Type{T}) where T
     unit(x) = PElt{T}(Int32[x], T[o])
     right = [[unit(at[compose(P[x], S3GENS[j])]) for x in 1:6] for j in 1:2]
     left = [[unit(at[compose(S3GENS[j], P[x])]) for x in 1:6] for j in 1:2]
-    PAlg("F[S3]", [T[o, zero(o)], T[o, zero(o)]], S3WORDS, right, left)   # T_j^2 = 1
+    c = T[o, zero(o)]                                          # T_j^2 = 1
+    PAlg("F[S3]", [c, c], S3WORDS, right, left)
+end
+
+##  the Hecke algebra of S3 on the same words, all of them reduced, with
+##  T_j^2 = q + (q - 1) T_j, by the lengths of the permutations
+function heckeS3(q::T) where T
+    P = [s3perm(w) for w in S3WORDS]
+    at = Dict(p => x for (x, p) in enumerate(P))
+    len(x) = length(S3WORDS[x])
+    function row(x, p)          # T_x times T_j, for the product p in S3
+        y = at[p]
+        len(y) > len(x) && return PElt{T}([y], [one(q)])
+        return PElt{T}([y], [q]) + PElt{T}([x], [q - 1])
+    end
+    right = [[row(x, compose(P[x], g)) for x in 1:6] for g in S3GENS]
+    left = [[row(x, compose(g, P[x])) for x in 1:6] for g in S3GENS]
+    return PAlg("H(S3)", [[q, q - 1], [q, q - 1]], S3WORDS, right, left)
 end
 
 ##  x y by convolution over the group
@@ -90,15 +110,15 @@ function testcyclic(params::Vector{T}) where T
         @test mul(A, one(A), x) == x == mul(A, x, one(A))
         @test iszero(mul(A, zero(A), x))
         @test x - x == zero(A)
-        @test mul(A, x, y) == mul(A, y, x)                      # cyclic: commutative
+        @test mul(A, x, y) == mul(A, y, x)            # cyclic: commutative
         @test mul(A, mul(A, x, y), w) == mul(A, x, mul(A, y, w))
         @test mul(A, x, y + w) == mul(A, x, y) + mul(A, x, w)
 
         # against the regular representation
         @test coeffs(A, mul(A, x, y)) == refmul(params, xl, yl)
         # row i of the multiplication matrix is u^(i-1) x
-        @test all(multMatrix(A, x)[i, :] == refmul(params, coeffs(A, upow(A, i - 1)), xl)
-                  for i in 1:d)
+        @test all(multMatrix(A, x)[i, :] ==
+                  refmul(params, coeffs(A, upow(A, i - 1)), xl) for i in 1:d)
     end
 end
 
@@ -131,7 +151,8 @@ end
 
     # THE CONTROL: without it every test of a side below is consistent with a
     # commutative algebra and says nothing
-    @test mul(A, basis(A, 2), basis(A, 3)) != mul(A, basis(A, 3), basis(A, 2))
+    @test mul(A, basis(A, 2), basis(A, 3)) !=
+        mul(A, basis(A, 3), basis(A, 2))
     @test mul(A, basis(A, 2), basis(A, 3)) == basis(A, 4)       # s t = st
     @test mul(A, basis(A, 3), basis(A, 2)) == basis(A, 5)       # t s = ts
     @test tau(A, basis(A, 1)) == 1 && iszero(tau(A, basis(A, 4)))
@@ -139,10 +160,12 @@ end
     # the relations hold on every basis element, on both sides
     for x in 1:6
         b = basis(A, x)
-        @test all(mul(A, mul(A, b, element(A, [j])), element(A, [j])) == b for j in 1:2)
-        @test mul(A, b, element(A, [1, 2, 1])) == mul(A, b, element(A, [2, 1, 2]))
-        @test all(mul(A, element(A, [j]), mul(A, b, element(A, [k]))) ==
-                  mul(A, mul(A, element(A, [j]), b), element(A, [k])) for j in 1:2, k in 1:2)
+        T(w...) = element(A, [w...])
+        @test all(mul(A, mul(A, b, T(j)), T(j)) == b for j in 1:2)
+        @test mul(A, b, T(1, 2, 1)) == mul(A, b, T(2, 1, 2))
+        @test all(mul(A, T(j), mul(A, b, T(k))) ==
+                  mul(A, mul(A, T(j), b), T(k))
+                  for j in 1:2, k in 1:2)
         @test mul(A, basis(A, x), basisInverse(A, x)) == one(A)
         @test mul(A, basisInverse(A, x), basis(A, x)) == one(A)
     end
@@ -154,21 +177,72 @@ end
         yl = [i >= n ? Z(7i + 2) : Z(0) for i in 1:6]
         x, y = fromcoeffs(A, xl), fromcoeffs(A, yl)
         @test mul(A, x, y) == s3refmul(A, x, y)
-        @test mul(A, mul(A, x, y), basis(A, 6)) == mul(A, x, mul(A, y, basis(A, 6)))
+        b = basis(A, 6)
+        @test mul(A, mul(A, x, y), b) == mul(A, x, mul(A, y, b))
     end
 end
 
-##  a product computed while a buffer is held must not corrupt it
-@testset "Prefix Algebras: the accumulator pool is reentrant" begin
-    Z = Zn{65521}
-    A = s3alg(Z)
-    held, inner = withAcc(A) do a
-        palg.addmul!(a, 1, one(Z(1)), one(Z(1)))
-        v = mul(A, basis(A, 2), basis(A, 3))
-        (palg.collect!(a, zero(Z(1))), v)
-    end
-    @test held == one(A)
-    @test inner == basis(A, 4)
+##  the elements of a generator are computed while the buffer is in use
+@testset "Prefix Algebras: products inside a sum" begin
+    A = s3alg(Zn{65521})
+    b = [basis(A, x) for x in 1:6]
+    x = fromcoeffs(A, 1:6)
+    @test sumall(A, mul(A, x, y) for y in b) == mul(A, x, sumall(A, b))
+    @test addall(A, ((k, mul(A, y, x)) for (k, y) in enumerate(b))) ==
+        mul(A, x, x)
+    @test iszero(sumall(A, PElt{Zn{65521}}[]))
+end
+
+##  an error half way through a product leaves the buffer clean
+@testset "Prefix Algebras: after an error" begin
+    A = cyclicAlg([1//1, 1//1])                              # u^2 = u + 1
+    u = ugen(A)
+    huge = typemax(Int) * (one(A) + u)
+    @test_throws OverflowError rmulgen(A, huge, 1)
+    @test coeffs(A, rmulgen(A, u, 1)) == [1, 1]
+    @test_throws MethodError addall(A, [(2, u), ("no", u)])
+    @test coeffs(A, rmulgen(A, u, 1)) == [1, 1]
+end
+
+@testset "Prefix Algebras: elements" begin
+    A = cyclicAlg([3//1, 5//1])
+    u = ugen(A)
+    @test addall(A, [(2, u), (1//2, one(A))]) == 2 * u + 1//2 * one(A)
+    @test u - one(A) == fromcoeffs(A, [-1, 1]) && -u == zero(A) - u
+    @test element(A, Int32[1, -1, 1]) == u
+    @test_throws ArgumentError basis(A, 0)
+    @test_throws ArgumentError basis(A, 3)
+
+    # equal elements have equal hashes: 1 == Zn{5}(1), with another hash
+    Z = Zn{5}
+    x, y = PElt{Z}([1], [1]), PElt{Int}([1], [1])
+    @test x != y && x == PElt{Z}([1], [6])
+    @test hash(x) == hash(PElt{Z}([1], [6]))
+
+    # no zeros are stored: over a ring with zero divisors, and for a
+    # coordinate that is zero only in the ring
+    Z = Zn{6}
+    B = cyclicAlg([Z(1), Z(2)])
+    @test iszero(Z(3) * (Z(2) * ugen(B)))
+    @test iszero(mul(B, Z(2) * ugen(B), Z(3) * ugen(B)))
+    @test fromcoeffs(B, [6, 1]) == ugen(B)
+    @test iszero(Z(2) * ugen(B) + Z(4) * ugen(B))
+
+    # a rank one algebra: u = c_0
+    C = cyclicAlg([7//1])
+    @test ugen(C) == 7 * one(C) && uinv(C) == 1//7 * one(C)
+    @test upow(C, 2) == 49 * one(C)
+end
+
+##  coefficients that define zero and one only on instances
+@testset "Prefix Algebras: over a Hecke algebra" begin
+    H = HeckeAlg(CoxeterGp("A", 1), 2//1)
+    t = Tw(H, 1)
+    A = cyclicAlg([t, one(H)])                               # u^2 = u + t
+    u = ugen(A)
+    @test coeffs(A, mul(A, u, u)) == [t, one(H)]
+    @test mul(A, uinv(A), u) == one(A)
+    @test mul(A, mul(A, u, u), u) == rmulgen(A, mul(A, u, u), 1)
 end
 
 @testset "Prefix Algebras: units" begin
@@ -188,9 +262,31 @@ end
     @test findUnitInverse(A, z, unitZ) === nothing
     @test findUnitInverse(A, zero(A), unitZ) === nothing
 
-    # generic parameters, where b_x^-1 b_y is not a single term
-    B = cyclicAlg([Z(3), Z(7)])
-    @test findUnitInverse(B, ugen(B), unitZ) == uinv(B)
+    # generic parameters, where the search has to find c u^-1 and c u^-2;
+    # u^3 is not of the form c b^-1 b'
+    B = cyclicAlg([Z(3), Z(7), Z(2)])
+    @test findUnitInverse(B, ugen(B)) == uinv(B)
+    for k in (-2, -1)
+        x = Z(5) * upow(B, k)
+        @test length(x.idx) > 1
+        @test findUnitInverse(B, x) == inv(Z(5)) * upow(B, -k)
+    end
+    @test findUnitInverse(B, upow(B, 3)) === nothing
+    @test findUnitInverse(B, uinv(B); limit = 1) === nothing
+    @test findUnitInverse(B, uinv(B), c -> false) === nothing
+
+    # and on both sides, in a non-commutative algebra: the Hecke algebra of
+    # S3, q = 3, whose tables come from its products
+    H = heckeS3(Z(3))
+    for x in 2:6, y in 2:6
+        b, c = basis(H, x), basisInverse(H, y)
+        for h in (mul(H, b, c), mul(H, c, b))
+            g = findUnitInverse(H, Z(2) * h)
+            @test g !== nothing && mul(H, Z(2) * h, g) == one(H)
+        end
+    end
+    @test mul(H, basis(H, 2), basisInverse(H, 3)) !=
+        mul(H, basisInverse(H, 3), basis(H, 2))
 end
 
 @testset "Prefix Algebras: squareParams" begin
@@ -216,7 +312,9 @@ end
 @testset "Prefix Algebras: rejects" begin
     Z = Zn{101}
     @test_throws ArgumentError cyclicAlg(Z[])
-    @test_throws ArgumentError cyclicAlg([Z(0), Z(5)])          # c_0 = 0: u is no unit
+    for c in ([Z(0), Z(5)], [2, 1], [Zn{6}(3), Zn{6}(1)])     # c_0 no unit
+        @test_throws ArgumentError cyclicAlg(c)
+    end
 
     A = cyclicAlg([Z(7), Z(5)])
     @test_throws ArgumentError fromcoeffs(A, [Z(1)])
@@ -227,9 +325,22 @@ end
     @test_throws ArgumentError uinv(B)
     @test_throws ArgumentError upow(B, 2)
 
-    # the basis must start at 1, be closed under prefixes, and be ordered
-    rows = [PElt{Zn{101}}(Int32[1], Zn{101}[one(Z(1))])]
-    @test_throws ArgumentError PAlg("bad", [[Z(1), Z(0)]], [[1]], [rows], [rows])
-    @test_throws ArgumentError PAlg("bad", [[Z(1), Z(0)]], [Int[], [1, 1]],
-                                    [rows, rows], [rows, rows])
+    # the basis must start at 1, be closed under prefixes, and be ordered;
+    # the tables and the polynomials have to fit
+    row(x) = PElt{Z}([x], [1])
+    c, words, rows = [Z(1), Z(0)], [Int[], [1]], [row(2), row(1)]
+    good = [[c], words, [rows], [rows]]
+    @test iscyclic(PAlg("good", good...))
+    bad(i, x) = PAlg("bad", [k == i ? x : good[k] for k in 1:4]...)
+    for x in (Vector{Int}[], [[1]], [[1], Int[]], [Int[], [1, 1]],
+              [Int[], [1], [1]], [Int[], [2]], [Int[], [0]], [Int[]])
+        @test_throws ArgumentError bad(2, x)
+    end
+    for x in (Vector{Z}[], [Z[]], [[Z(0), Z(1)]], [[Z(1)]], [c, c])
+        @test_throws ArgumentError bad(1, x)
+    end
+    for i in 3:4, x in ([], [rows, rows], [[row(2)]])
+        @test_throws ArgumentError bad(i, x)
+    end
+    @test_throws ArgumentError bad(3, [[row(1), row(2)]])
 end
