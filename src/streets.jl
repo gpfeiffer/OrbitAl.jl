@@ -587,13 +587,14 @@ Returns a named tuple with
   the quiver, in the direction of the streets (from source to target), where
   `comb` is the arrow as a linear combination of streets (a `Dict`, with
   rational coefficients);
-* `paths`: for each pair `(lam, mu)` of shapes, the list of all paths from
-  `lam` to `mu`, as lists of arrow numbers;
-* `relations`: for each pair `(lam, mu)`, a basis of the relations among the
-  paths from `lam` to `mu` that are not consequences of relations between
-  shorter paths, in reduced echelon form, as `Dict`s from path numbers to
-  rational coefficients;
-* `allrelations`: the dimensions of the full spaces of relations.
+* `paths`: for each pair `(lam, mu)` of shapes with a path, the list of all
+  paths from `lam` to `mu`, as lists of arrow numbers;
+* `relations`: for each pair `(lam, mu)` with relations that are not
+  consequences of relations between shorter paths, a basis of these
+  relations among the paths from `lam` to `mu`, in reduced echelon form, as
+  `Dict`s from path numbers to rational coefficients;
+* `allrelations`: the dimensions of the full spaces of relations, where they
+  are not zero.
 
 Paths compose like streets: a path `[e1, e2]` is the product
 ``\\alpha_1 \\circ \\alpha_2`` in ``\\Xi``, which ``\\Delta`` maps to

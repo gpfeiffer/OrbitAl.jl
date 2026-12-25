@@ -35,42 +35,28 @@ export symmetricPresentation
 
 const Word = Vector{Int8}
 
-##  the distinct rearrangements of the parts of p
-function rearrangements(p)
-    out = Word[]
-    rearrange!(out, Int8[], Int8.(p))
-    return out
-end
+##  the list p without one of its entries x
+without(p, x) = deleteat!(copy(p), findfirst(==(x), p))
 
-##  the word w followed by each rearrangement of rest, pushed to out
-function rearrange!(out, w, rest)
-    isempty(rest) && return push!(out, copy(w))
-    for x in unique(rest)
-        push!(w, x)
-        rearrange!(out, w, deleteat!(copy(rest), findfirst(==(x), rest)))
-        pop!(w)
-    end
-end
+##  the distinct rearrangements of the parts of p
+rearrangements(p) = isempty(p) ? [Int8[]] :
+    [[Int8(x); w] for x in unique(p) for w in rearrangements(without(p, x))]
 
 ##  D_{a b}: each letter a + b of each word replaced by ab - ba
 function splitWords(v::Dict{Word,Int}, a, b)
     w = Dict{Word,Int}()
-    s = Int8(a + b)
     for (word, x) in v, i in eachindex(word)
-        word[i] == s || continue
-        u = [word[1:i-1]; Int8(a); Int8(b); word[i+1:end]]
-        t = [word[1:i-1]; Int8(b); Int8(a); word[i+1:end]]
-        w[u] = Base.checked_add(get(w, u, 0), x)
-        w[t] = Base.checked_sub(get(w, t, 0), x)
+        word[i] == a + b || continue
+        for (u, c) in ((Int8[a, b], x), (Int8[b, a], -x))
+            t = [word[1:i-1]; u; word[i+1:end]]
+            w[t] = Base.checked_add(get(w, t, 0), c)
+        end
     end
-    return filter(p -> p.second != 0, w)
+    return filter!(p -> p.second != 0, w)
 end
 
 ##  the partition f with a part a + b split into a and b
-function splitPart(f, a, b)
-    g = deleteat!(copy(f), findfirst(==(a + b), f))
-    return sort!([g; a; b]; rev = true)
-end
+splitPart(f, a, b) = sort!([without(f, a + b); a; b]; rev = true)
 
 ##  the splits (a, b), a < b, of the parts of f
 splits(f) = [(a, s - a) for s in sort(unique(f)) for a in 1:(s - 1) ÷ 2]
@@ -95,16 +81,20 @@ Returns a named tuple with
   where `target` is `source` with a part ``a + b`` split into ``a`` and
   ``b`` (vertex numbers; Bishop and Pfeiffer draw the arrows the other way,
   from `target` to `source`);
-* `paths`: for each pair `(lam, mu)` of vertices, the list of all paths from
-  `lam` to `mu`, as lists of arrow numbers;
-* `relations`: for each pair `(lam, mu)`, a basis of the relations among the
-  paths from `lam` to `mu` that are not consequences of relations between
-  shorter paths, in reduced echelon form, as `Dict`s from path numbers to
-  rational coefficients;
-* `allrelations`: the dimensions of the full spaces of relations,
+* `paths`: for each pair `(lam, mu)` of vertices with a path, the list of all
+  paths from `lam` to `mu`, as lists of arrow numbers;
+* `relations`: for each pair `(lam, mu)` with relations that are not
+  consequences of relations between shorter paths, a basis of these
+  relations among the paths from `lam` to `mu`, in reduced echelon form, as
+  `Dict`s from path numbers to rational coefficients;
+* `allrelations`: the dimensions of the full spaces of relations, where they
+  are not zero,
 
 as [`descentPresentation`](@ref OrbitAl.streets.descentPresentation),
-except that the arrows are those of Bishop and Pfeiffer.
+except that the arrows are those of Bishop and Pfeiffer, and the vertices are
+numbered as partitions, not as shapes.  As there, products in
+``\\Sigma(S_n)`` are in the opposite order: the image of a path `[e1, e2]` is
+that of `e2` times that of `e1`.
 
 # Examples
 ```jldoctest
@@ -129,9 +119,9 @@ The one relation for ``n = 6`` says that splitting ``6`` into ``1 + 5``, then
 ``5`` into ``2 + 3`` and ``3`` into ``1 + 2`` is the same as splitting ``6``
 into ``2 + 4``, then ``4`` into ``1 + 3`` and ``3`` into ``1 + 2``.
 """
-function symmetricPresentation(n::Int)
+function symmetricPresentation(n::Integer)
     n >= 1 || throw(ArgumentError("n must be positive"))
-    vertices = partitions(n)
+    vertices = partitions(Int(n))
     number = Dict(p => i for (i, p) in enumerate(vertices))
     arrows = Tuple{Tuple{Int,Int},Int,Int}[]
     for (i, p) in enumerate(vertices), (a, b) in splits(p)
