@@ -10,7 +10,7 @@
 module involution
 
 using ..orbits
-import ..coxeter: reflections, coxeterWord, permCoxeterWord, longestElt
+import ..coxeter: ACoxeterGp, reflections, leftRightMeet
 
 export onInvolutions, involutions, onInvolutionClasses, involutionClasses
 export longestInvolutionPrefix
@@ -22,14 +22,18 @@ The involution action of generator `s` on a group element `x`:
 - If `x` and `s` commute (`x^s == x`): return `x*s` (right multiplication).
 - Otherwise: return `x^s = s⁻¹*x*s` (conjugation by `s`).
 
-Both cases preserve involutions: if `x² = 1` then the result squares to 1
-in either case.  For a Coxeter group ``W`` and its simple reflections `s`,
-this is the action of Richardson and Springer on the involutions of ``W``
-(R. W. Richardson and T. A. Springer, The Bruhat order on symmetric
-varieties, Geom. Dedicata 35 (1990)), and every involution is reached from
-the identity: so the orbit of the identity, by `involutions`, is the set of
-all involutions of ``W``.  For other groups or other generators it may be
-smaller.
+If `s` is an involution, both cases preserve involutions: if `x² = 1` then
+the result squares to 1, too.  For a Coxeter group ``W`` and its simple
+reflections `s`, every involution is reached from the identity: so the orbit
+of the identity, by `involutions`, is the set of all involutions of ``W``.
+For other generators it need not be.
+
+This is an action of words in the generators, not of ``W``: in type ``A_2``,
+the words `sts` and `tst` take the identity to `t` and to `s`.  It is a
+variant of the action of the 0-Hecke monoid on the involutions by Demazure
+conjugation, which leaves `x` alone if `s` is a descent of `x` (R. W.
+Richardson and T. A. Springer, The Bruhat order on symmetric varieties,
+Geom. Dedicata 35 (1990)).
 
 # Examples
 ```jldoctest
@@ -63,10 +67,15 @@ julia> length(involutions(W))
 4
 ```
 """
-involutions(W) = orbitl(W.gens, W.one, onInvolutions)
+involutions(W::ACoxeterGp) = orbitl(W.gens, W.one, onInvolutions)
 
+##  Every involution is a product r_1 ... r_k of pairwise commuting
+##  reflections.  If y is conjugate to r_1 ... r_{k-1} by g, then the
+##  conjugate r_k^g centralises y, so y r_k^g is in the class of r_1 ... r_k.
+##  The action depends on the representative y, so it is not well defined on
+##  classes, but the orbit algorithm needs no more.
 """
-    onInvolutionClasses(x, a)
+    onInvolutionClasses(x, a[, classOf])
 
 The action of reflection `a` on a conjugacy class of involutions `x`
 (an `Orbit`). Let `y` be the canonical (minimum) representative of `x`:
@@ -77,17 +86,13 @@ The action of reflection `a` on a conjugacy class of involutions `x`
 
 The orbit of the identity class under this action of the reflections of a
 finite Coxeter group ``W``, by `involutionClasses`, is the set of all classes
-of involutions of ``W``: every involution is a product of pairwise commuting
-reflections (see R. W. Richardson, Conjugacy classes of involutions in
-Coxeter groups, Bull. Austral. Math. Soc. 26 (1982)), and if `y` is
-conjugate to ``r_1 ⋯ r_{k-1}`` by ``g``, then the conjugate ``r_k^g``
-centralises `y`, so `y*r_k^g` is in the class of ``r_1 ⋯ r_k``.  The
-action is not well defined on classes, as it depends on the representative
-`y`, but the orbit algorithm needs no more.
+of involutions of ``W``, as every involution is a product of pairwise
+commuting reflections (R. W. Richardson, Conjugacy classes of involutions in
+Coxeter groups, Bull. Austral. Math. Soc. 26 (1982)).
 
-With a `Dict` `classOf` from involutions to their classes as a third
-argument, the class of `y*a` is looked up there first, and computed (and
-entered for all its elements) only if it is new.
+With a `Dict` `classOf` from involutions to their classes, the class of `y*a`
+is looked up there first, and computed (and entered for all its elements)
+only if it is new.
 
 # Examples
 ```jldoctest
@@ -101,20 +106,17 @@ julia> size(onInvolutionClasses(cls, reflections(W)[1]))
 3
 ```
 """
-function onInvolutionClasses(x, a, classOf = nothing)
+function onInvolutionClasses(x, a, classOf = Dict())
     y = x.elts[1]
-    # y^a == y means a centralises y, so y*a is a new involution
     y^a == y || return x
     z = onRight(y, a)
-    isnothing(classOf) && return z^x.group
-    c = get(classOf, z, nothing)
-    if isnothing(c)
+    haskey(classOf, z) || begin
         c = z^x.group
         for u in c.elts
             classOf[u] = c
         end
     end
-    return c
+    return classOf[z]
 end
 
 """
@@ -137,44 +139,28 @@ julia> length(involutionClasses(W))
 2
 ```
 """
-function involutionClasses(W)
+function involutionClasses(W::ACoxeterGp)
     # each involution found so far => its class: as many reflections
     # centralise a representative, a class would otherwise be computed again
-    # each time it is reached (262 times for the 10 classes of E7)
+    # each time it is reached
     one = W.one^W
     classOf = Dict(W.one => one)
     under(x, a) = onInvolutionClasses(x, a, classOf)
     return orbit(reflections(W), one, under)
 end
 
+##  The prefixes t of w that are also suffixes of w^-1, i.e., with t^-1 a
+##  prefix of w, form a set closed under inversion that contains all
+##  involution prefixes: so its unique longest element is an involution.
 """
     longestInvolutionPrefix(W, w)
 
-The unique longest involution ``u`` with ``u \\leq_R w`` (Gaetz and Gao,
-Corollary 1.2, a conjecture of Hart and Rowley).  It lies above every
-involution prefix of `w` in the Bruhat order.
-
-Uses the left 0-Hecke action ``s \\rhd u = \\min(u, su)`` as a network of
-comparators, one for each letter of a reduced word, applied to `w` from right
-to left; a letter *fires* if it is a left descent of the current element.
-Start with a reduced word for the longest element ``w_0`` (computed once and
-kept in `W.data[:w0word]`).  Apply it to `w`, keep the letters that fire and
-reverse their order; repeat, always on `w`, until every letter fires.  The
-final word is one for ``u``.  The first round turns ``w_0`` into `w`, so no
-reduced word for `w` is needed in advance; its unfired letters cost one
-descent test each.
-
-If the letters ``f`` fire in a word for ``a``, then ``a \\rhd w = f w`` with
-``\\ell(fw) = \\ell(w) - \\ell(f)``, so the next word is one for
-``f^{-1} = w\\,(a \\rhd w)^{-1} = \\mathrm{br}(a^{-1}, w)``, the
-Bruhat-greatest prefix of `w` below ``a^{-1}`` (see `bruhatRightMeet` in
-`OrbitAl.coxeter`).  These elements decrease in the Bruhat order, and if all
-letters fire then ``f = a``, so the next element ``a^{-1}`` equals ``a``.  No
-elements of `W` are listed, so this works in `E_8`.
-
-In ``S_n``, acting from the right on lists ``1^u \\cdots n^u``, the letter
-``s_j`` is the comparator that sorts the entries in positions ``j`` and
-``j+1``, and the word for ``w_0`` is a sorting network.
+The unique longest involution ``u`` with ``u \\leq_R w`` (C. Gaetz and
+Y. Gao, Separable elements and Bruhat orders, arXiv:2610.22857, Corollary
+1.2, a conjecture of Hart and Rowley), by [`leftRightMeet`](@ref
+OrbitAl.coxeter.leftRightMeet) of ``w^{-1}`` and `w`.  It lies above every
+involution prefix of `w` in the Bruhat order.  No elements of `W` are listed,
+so this works in ``E_8``.
 
 # Examples
 ```jldoctest
@@ -184,30 +170,10 @@ julia> W = CoxeterGp("A", 3);
 
 julia> w = permCoxeterWord(W, [1, 2, 3, 1]);
 
-julia> coxeterWord(W, longestInvolutionPrefix(W, w))
-3-element Vector{Int64}:
- 1
- 2
- 1
+julia> print(coxeterWord(W, longestInvolutionPrefix(W, w)))
+[1, 2, 1]
 ```
 """
-function longestInvolutionPrefix(W, w)
-    N = W.data[:N]
-    w0 = get!(W.data, :w0word) do
-        coxeterWord(W, longestElt(W, 1:W.data[:rank]))
-    end
-    net, fired = Int[], reverse(w0)          # reversed on entry
-    while length(fired) != length(net)
-        # net: the letters in the order applied
-        net, fired, u = reverse(fired), Int[], w
-        for s in net
-            if s^u > N                       # a left descent of u: it fires
-                u = W.gens[s] * u
-                push!(fired, s)
-            end
-        end
-    end
-    return permCoxeterWord(W, net)    # an involution: in either order
-end
+longestInvolutionPrefix(W, w) = leftRightMeet(W, w^-1, w)
 
 end # module

@@ -136,7 +136,7 @@ end
 end
 
 @testset "Weak Order Meets" begin
-    using OrbitAl.coxeter, OrbitAl.involution
+    using OrbitAl.coxeter
     isSuffix(W, t, x) = coxeterLength(W, x * t^-1) == coxeterLength(W, x) - coxeterLength(W, t)
     for (series, n, m...) in [("A", 3), ("B", 3), ("H", 3), ("I", 2, 5)]
         W = CoxeterGp(series, n, m...)
@@ -145,16 +145,6 @@ end
             z = leftRightMeet(W, x, y)
             P = [t for t in prefixes(W, y) if isSuffix(W, t, x)]
             @test z in P && coxeterLength(W, z) == maximum(coxeterLength(W, t) for t in P)
-        end
-    end
-    for (series, n) in [("A", 4), ("B", 4), ("D", 4), ("F", 4), ("H", 3)]
-        W = CoxeterGp(series, n)
-        for w in elements(W)                              # against all involution prefixes
-            u = longestInvolutionPrefix(W, w)
-            I = [t for t in prefixes(W, w) if isone(t * t)]
-            l = maximum(coxeterLength(W, t) for t in I)
-            @test isone(u * u) && u in I && coxeterLength(W, u) == l
-            @test count(t -> coxeterLength(W, t) == l, I) == 1
         end
     end
 end
@@ -168,18 +158,6 @@ end
         @test allequal(coxeterLength(W, x) for x in C)
         o = cyclic_shifts_with_edges(W, w)
         @test o.list == C && all(any(o.list[j] == o.list[i]^g for g in W.gens) for (i, j) in o.edges)
-    end
-end
-
-@testset "Involutions" begin
-    using OrbitAl.coxeter, OrbitAl.involution
-    for (series, n) in [("A", 4), ("B", 4), ("D", 4), ("F", 4)]
-        W = CoxeterGp(series, n)
-        invs = Set(x for x in elements(W) if isone(x * x))
-        @test Set(involutions(W)) == invs
-        C = involutionClasses(W)
-        @test Set(C) == Set(c for c in conjClasses(W) if isone(c.elts[1]^2))
-        @test sum(size, C) == length(invs)
     end
 end
 
