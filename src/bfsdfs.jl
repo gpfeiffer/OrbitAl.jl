@@ -81,19 +81,20 @@ function DFS(x, visit)
 end
 
 """
-    tree_print(x)
+    tree_print([io, ]x)
 
 Print the tree with root `x`, one branch per line, each child below the
-first child of its parent (see [`Node`](@ref OrbitAl.bfsdfs.Node) for an
-example).
+first child of its parent, without a newline at the end (see
+[`Node`](@ref OrbitAl.bfsdfs.Node) for an example).
 """
-function tree_print(x, indent = "", isfirst = true)
-    isfirst || print("\n", indent)
+function tree_print(io::IO, x, indent = "", isfirst = true)
+    isfirst || print(io, "\n", indent)
     label = "-" * string(x.id)
-    print(label)
+    print(io, label)
     for (k, c) in enumerate(x.next)    # indented by the width of the label
-        tree_print(c, indent * " "^length(label), k == 1)
+        tree_print(io, c, indent * " "^textwidth(label), k == 1)
     end
 end
+tree_print(x) = tree_print(stdout, x)
 
 end # module
