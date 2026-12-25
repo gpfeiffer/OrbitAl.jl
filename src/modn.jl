@@ -119,13 +119,15 @@ end
 isprime(n) = n > 1 && all(n % d != 0 for d in 2:isqrt(n))
 
 ##  the prime powers q = p^k exactly dividing n, 2 first, by trial division
-##  up to sqrt(n): what is left then is 1 or a prime
+##  up to sqrt(n): what is left then is 1 or a prime.  They have the type of
+##  n, at least Int, so that those of a BigInt do not overflow.
 function primePowers(n)
-    pq = Tuple{Int, Int}[]
-    p = 2
+    T = promote_type(Int, typeof(n))
+    pq = Tuple{T, T}[]
+    p = T(2)
     while p * p <= n
         if n % p == 0
-            q = 1
+            q = one(T)
             while n % p == 0; q *= p; n ÷= p; end
             push!(pq, (p, q))
         end

@@ -83,8 +83,8 @@ const SMALLCYCS = [k == 0 ? Cyc(1, NOEXPS, Int[]) : Cyc(1, EXPS0, [k])
                    for k in -SMALLINTS:SMALLINTS]
 
 Cyc(x::Rat) = iszero(x) ? Cyc(1, NOEXPS, typeof(x)[]) : Cyc(1, EXPS0, [x])
-Cyc(x::Int) =
-    abs(x) <= SMALLINTS ? SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
+Cyc(x::Int) = -SMALLINTS <= x <= SMALLINTS ?
+    SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
 Cyc{T}(x::Rat) where T = Cyc(T(x))
 Cyc{T}(x::Cyc) where T = Cyc(x.n, x.exps, T.(x.cofs))
 Cyc{T}(x::Cyc{T}) where T = x
@@ -294,14 +294,8 @@ end
 ##  the nonzero entries of the dense vector acc, found, in the smallest field
 function fromdense!(acc, n)
     find!(acc, n)
-    es = Vector{Int}(undef, count(!iszero, acc))
-    cs = Vector{eltype(acc)}(undef, length(es))
-    j = 0
-    for i in 1:n
-        iszero(acc[i]) && continue
-        j += 1; es[j] = i - 1; cs[j] = acc[i]
-    end
-    return lower(n, es, cs)
+    ks = findall(!iszero, acc)
+    return lower(n, ks .- 1, acc[ks])
 end
 
 ##  push the terms of c E(n)^k, found, to the term list ts
@@ -383,9 +377,9 @@ end
 function collapse(n, p, exps, cofs)
     m = n ÷ p
     u = invmod(m, p)
-    k = 0                                       # first check, then build
-    for (i, e) in enumerate(exps)
-        r, c = mod(e, m), cofs[i]
+    es, cs = Int[], empty(cofs)
+    for (e, c) in zip(exps, cofs)
+        r = mod(e, m)
         s0 = mod(-r * u, p)
         e == (s0 == 0 ? r + m : r) || continue  # not the smallest member
         for s in 0:p-1
@@ -394,18 +388,10 @@ function collapse(n, p, exps, cofs)
             j <= length(exps) && exps[j] == r + m * s && cofs[j] == c ||
                 return nothing
         end
-        k += 1
+        push!(es, (r + m * s0) ÷ p)
+        push!(cs, neg(c))
     end
-    k * (p - 1) == length(exps) || return nothing
-    es, cs = Vector{Int}(undef, k), similar(cofs, k)
-    k = 0
-    for (i, e) in enumerate(exps)
-        r, c = mod(e, m), cofs[i]
-        s0 = mod(-r * u, p)
-        e == (s0 == 0 ? r + m : r) || continue
-        k += 1
-        es[k], cs[k] = (r + m * s0) ÷ p, neg(c)
-    end
+    length(es) * (p - 1) == length(exps) || return nothing
     perm = sortperm(es)
     return es[perm], cs[perm]
 end
@@ -437,9 +423,9 @@ julia> E(5) + E(5)^2 + E(5)^3 + E(5)^4
 -1
 ```
 """
-function E(n::Int)
+function E(n::Integer)
     n >= 1 || throw(ArgumentError("E(n) needs n >= 1"))
-    return cyclotomic(Int, n, ((mod(1, n), 1),), 1)
+    return cyclotomic(Int, Int(n), ((mod(1, n), 1),), 1)
 end
 
 function +(x::Cyc, y::Cyc)
@@ -500,8 +486,9 @@ julia> conj(E(4)) == -E(4)
 true
 ```
 """
-function galois(x::Cyc, k::Int)
+function galois(x::Cyc, k::Integer)
     x.n == 1 && return x
+    k = Int(mod(k, x.n))                            # so that e * k is small
     terms = ((mod(e * k, x.n), c) for (e, c) in zip(x.exps, x.cofs))
     return cyclotomic(eltype(x.cofs), x.n, terms, length(x.exps))
 end
@@ -522,8 +509,14 @@ julia> ComplexF64(E(5)^2 + E(5)^3) ≈ -(1 + sqrt(5)) / 2
 true
 ```
 """
-Base.ComplexF64(x::Cyc) =
-    sum(c * cispi(2e / x.n) for (e, c) in zip(x.exps, x.cofs); init = 0.0im)
+Base.ComplexF64(x::Cyc) = ComplexF64(
+    sum(c * cispi(2e / x.n) for (e, c) in zip(x.exps, x.cofs); init = 0.0im))
+
+##  Q(E(n)) contains Q(E(m)): an error unless n is a multiple of m
+function checkMultiple(n, m)
+    err() = ArgumentError("$n is not a positive multiple of $m")
+    n > 0 && n % m == 0 || throw(err())
+end
 
 """
     galoisOrbit(x, n)
@@ -552,9 +545,14 @@ julia> galoisOrbit([E(3), Cyc(1)])
  [E(3)^2, 1]
 ```
 """
-galoisOrbit(x::Cyc, n = x.n) = orbitl(unitGens(n), x, galois)
-galoisOrbit(x::AbstractVector{<:Cyc}, n = lcm(conductor.(x))) =
-    orbitl(unitGens(n), x, (v, j) -> galois.(v, j))
+function galoisOrbit(x::Cyc, n = x.n)
+    checkMultiple(n, x.n)
+    return orbitl(unitGens(n), x, galois)
+end
+function galoisOrbit(x::AbstractVector{<:Cyc}, n = lcm(conductor.(x)))
+    checkMultiple(n, lcm(conductor.(x)))
+    return orbitl(unitGens(n), x, (v, j) -> galois.(v, j))
+end
 
 """
     inv(x::Cyc)
@@ -585,7 +583,7 @@ function inv(x::Cyc)
         try
             return Cyc{Rational{BigInt}}(invconj(Cyc{Rational{Int}}(x)))
         catch e
-            e isa OverflowError || rethrow()
+            e isa Union{OverflowError, InexactError} || rethrow()
         end
     end
     return invconj(Cyc{Rational{BigInt}}(x))       # the norm grows fast
@@ -651,6 +649,7 @@ function atlas(name, n::Integer, k::Int)
     errN() = ArgumentError("$name(n) needs n >= 1, n = 1 mod $k, not $n")
     n >= 1 && mod(n, k) == 1 || throw(errN())
     n == 1 && return Cyc(0)
+    n = Int(n)
     x = cyclotomic(Int, n, ((powermod(j, k, n), 1) for j in 1:n-1), n)
     errInt() = ArgumentError("$name($n): not a cyclotomic integer")
     all(c -> mod(c, k) == 0, x.cofs) || throw(errInt())
@@ -733,7 +732,7 @@ julia> ER(7)^2, ER(1//8)^2
 function ER(n::Integer)
     n == 0 && return Cyc(0)
     root = n < 0 ? E(4) : Cyc(1)
-    s, m = squarePart(abs(n))              # |n| = s^2 m, m squarefree
+    s, m = squarePart(Base.checked_abs(n)) # |n| = s^2 m, m squarefree
     if iseven(m)                                   # sqrt(2) = E(8) - E(8)^3
         root *= E(8) - E(8)^3
         m ÷= 2
@@ -745,7 +744,8 @@ function ER(n::Integer)
     return Cyc(s) * root
 end
 
-ER(n::Rational) = ER(numerator(n) * denominator(n)) / denominator(n)
+ER(n::Rational) =
+    ER(numerator(n)) * ER(denominator(n)) / denominator(n)
 
 """
     EI(n)
@@ -867,7 +867,7 @@ function quadratic(x::Cyc)
         end
     end
     display = lincomb(a, b, "Sqrt($n)"; sep = "*")
-    d == 2 && (display = (a == 0 ? display : "(" * display * ")") * "/2")
+    d == 2 && (display = "(" * display * ")/2")     # a is odd
     return (a = a, b = b, root = n, d = d, atlas = atlas, display = display)
 end
 
@@ -890,7 +890,7 @@ julia> print(coefficients(Cyc(1), 3))
 ```
 """
 function coefficients(x::Cyc, n::Int)
-    n % x.n == 0 || throw(ArgumentError("$(x.n) does not divide $n"))
+    checkMultiple(n, x.n)
     f = n ÷ x.n
     terms = ((e * f, c) for (e, c) in zip(x.exps, x.cofs))
     return find!(dense(eltype(x.cofs), n, terms), n)

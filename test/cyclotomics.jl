@@ -114,6 +114,39 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test_throws DivideError inv(zero(E(3)))
 end
 
+@testset "Cyclotomic Numbers: Large and BigInt Arguments" begin
+    @test Cyc(typemin(Int)) == typemin(Int)
+    @test Integer(Cyc(typemin(Int) + 1) - 1) === typemin(Int)
+    @test ER(3^30 // 2^62) == 3^15 // 2^31
+    @test ER(2^62 // 3^38) == 2^31 // 3^19
+    @test_throws OverflowError ER(typemin(Int))
+    @test all(galois(E(7)^3, k) == E(7)^mod(3k, 7)
+              for k in [2^62 + 1, typemin(Int), big(10)^30, -1])
+
+    # inverses of coefficients that do not fit into Rational{Int}
+    for c in [Int128(2)^70, Int128(2)^70 // 3, big(2)^70]
+        x = c * E(5) + 1
+        @test x * inv(x) == 1
+    end
+
+    # an n of any Integer type
+    @test E(big(5)) == E(5) && EB(big(5)) == EB(5)
+    @test all(ER(big(n)) == ER(n) for n in -30:30)
+    @test ER(big(12) // 5) == ER(12 // 5)
+    @test ER(big(10)^40) == big(10)^20
+
+    # the numerical value is a ComplexF64 for all coefficients
+    @test all(ComplexF64(x) isa ComplexF64
+              for x in [E(5), E(5) / 3, big(2) * E(5), Cyc(0), Cyc(big(3))])
+    @test ComplexF64(inv(E(5) + 2)) ≈ 1 / (cispi(2/5) + 2)
+
+    # n must be a multiple of the conductor
+    @test length(galoisOrbit(E(5), 20)) == 4
+    @test_throws ArgumentError galoisOrbit(E(5), 4)
+    @test_throws ArgumentError galoisOrbit([E(5), E(3)], 5)
+    @test_throws ArgumentError coefficients(E(4), 0)
+end
+
 ##  the parent table of the Zumbroich basis, computed: position k+1 is E(n)^k,
 ##  inactive iff it is dead for some prime, with the parent of the first one
 struct ZumbroichParent <: AbstractDict{Int, SparseVec{Int}}
