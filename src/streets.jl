@@ -543,7 +543,7 @@ streetArrows(D, gs, U) = [(Dict{Int32,Q}(g => 1), tosparse(D[g]))
 function orthogonalArrows(D, gs, U, N)
     V = Eliminator{Q}()              # Delta(block), with streets
     for g in gs
-        eliminate!(V, D[g], unitVec(Q, Int(g)))
+        eliminate!(V, D[g], unitVec(Q, g))
     end
     bs = reducedRows(V)
     us = first.(reducedRows(U))

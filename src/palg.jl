@@ -16,6 +16,7 @@
 ##
 module palg
 
+import ..sparsevec: showTerms
 import ..unionfind: isunit
 
 export PAlg, PElt
@@ -44,13 +45,7 @@ Base.:(==)(x::PElt{T}, y::PElt{T}) where T = x.idx == y.idx && x.val == y.val
 Base.hash(x::PElt, h::UInt) = hash(x.val, hash(x.idx, h))
 Base.iszero(x::PElt) = isempty(x.idx)
 
-function Base.show(io::IO, x::PElt)
-    isempty(x.idx) && return print(io, "0")
-    cf(c) = isone(c) ? "" :
-        "(" * sprint(show, c; context = :typeinfo => typeof(c)) * ")"
-    terms = [cf(c) * "b$i" for (i, c) in zip(x.idx, x.val)]
-    print(io, join(terms, " + "))
-end
+Base.show(io::IO, x::PElt) = showTerms(io, x.idx, x.val, "b")
 
 """
     coefficient(x, i, z)

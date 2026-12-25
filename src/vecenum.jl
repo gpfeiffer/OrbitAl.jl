@@ -11,7 +11,7 @@
 module vecenum
 
 using ..sparsevec
-import ..sparsevec: nonzero
+import ..sparsevec: addUp, showTerms
 import ..unionfind: unite!, isunit, commutes, echelon!, lastInactive,
     unitInverse
 import ..enumerator: cyclicReduce, isInvolution, is_active, active_cosets
@@ -99,29 +99,13 @@ function heckeRelators(genrel, q, c)
 end
 
 ##  a linear combination, collected as terms (positions poss, coefficients
-##  vals) in any order, and added up in one pass by addUp: the terms
-##  sorted by position, equal positions added, zeros dropped.  (Adding one
-##  vector at a time copies the sum each time.)
+##  vals) in any order, and added up in one pass by sparsevec.addUp.
+##  (Adding one vector at a time copies the sum each time.)
 function addTerm!(poss, vals, c, w::SparseVec)
     for (i, x) in zip(w.poss, w.vals)
         push!(poss, i)
         push!(vals, c * x)                 # c acts from the left
     end
-end
-
-function addUp(poss, vals)
-    if all(k -> poss[k] < poss[k+1], 1:length(poss)-1)   # already in order
-        return nonzero(poss, vals)
-    end
-    ps, vs = Int[], similar(vals, 0)
-    for k in sortperm(poss)
-        if isempty(ps) || last(ps) != poss[k]
-            push!(ps, poss[k]); push!(vs, vals[k])
-        else
-            vs[end] += vals[k]
-        end
-    end
-    return nonzero(ps, vs)
 end
 
 ##  find, with path compression: parent[i] is reduced to active cosets
@@ -610,13 +594,10 @@ function Base.show(io::IO, ::MIME"text/plain", T::VectorTable)
     acti = active_cosets(T)
     print(io, "VectorTable: ", length(acti), " active of ", length(T.next),
           " cosets")
-    cf(h) = isone(h) ? "" :
-        "(" * sprint(show, h; context = :typeinfo => typeof(h)) * ")"
     function vstr(v)
         isnothing(v) && return "?"
         v = find!(T, v)
-        iszero(v) && return "0"
-        join([cf(h) * "x$j" for (j, h) in zip(v.poss, v.vals)], " + ")
+        return sprint(showTerms, v.poss, v.vals, "x")
     end
     for x in first(acti, 8)
         print(io, "\nx", x, isempty(T.words[x]) ? "" :

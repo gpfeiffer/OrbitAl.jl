@@ -1,15 +1,17 @@
 # Sparse Vectors
 
 A `SparseVec` stores the positions `poss` of the nonzero coefficients of a
-vector, in increasing order, together with the coefficients `vals`.  It has no
-length, so vectors can involve more and more basis vectors, such as the cosets
-of an enumeration.  The last position, which linear Union-Find asks for all the
-time, is simply `v.poss[end]`.
+vector, in increasing order, together with the coefficients `vals`.  It has
+no dimension, so vectors can involve more and more basis vectors, such as the
+cosets of an enumeration.  The last position, which linear Union-Find asks
+for all the time, is simply `v.poss[end]`.
 
-Sparse vectors support `+`, `-`, multiplication by scalars, division by
-invertible scalars, indexing `v[i]`, removing a position with `drop(v, i)`,
-`zero`, `iszero`, `length` (the number of nonzero coefficients), `eltype` (the
-type of the coefficients), `==` and `hash`.
+Sparse vectors support `+`, `-`, multiplication by scalars from the left (and
+by numbers from the right), division by invertible scalars that commute with
+the coefficients, indexing `v[i]`, removing a position with `drop(v, i)`,
+`zero`, `iszero`, `isempty` (the same as `iszero`), `length` (the number of
+nonzero coefficients), `eltype` (the type of the coefficients), `==` and
+`hash`.
 
 This module is loaded on demand, with `using OrbitAl.sparsevec`.
 

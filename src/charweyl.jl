@@ -232,8 +232,7 @@ function rationalVecs(vs::AbstractVector{<:AbstractVector{<:Cyc}})
     es = [lcm([conductor(v[k]) for v in vs]) for k in eachindex(vs[1])]
     return map(vs) do v
         cs = reduce(vcat, [coefficients(v[k], es[k]) for k in eachindex(v)])
-        poss = findall(!iszero, cs)
-        SparseVec(poss, Q.(cs[poss]))
+        SparseVec(Q.(cs))
     end
 end
 
