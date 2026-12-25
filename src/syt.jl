@@ -4,7 +4,7 @@
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 #B    This package is developed, documented and tested with Claude Code.
 ##
-#C  Partitions and Standard Young Tableaus as orbits under suitable actions.
+#C  Partitions and standard Young tableaux as orbits under suitable actions.
 ##
 module syt
 
@@ -44,10 +44,7 @@ julia> print(newtonDif([1, 3, 6, 10]))
 [1, 2, 3, 4]
 ```
 """
-function newtonDif(list::AbstractVector)
-    isempty(list) && return collect(list)
-    return [list[1]; diff(list)]
-end
+newtonDif(list::AbstractVector) = diff([0; list])
 
 ## [s_1, s_2 ..  s_n] -> [s_1, s_1 + s_2, s_1 + s_2 + s_3 .. s_1 + ... + s_n]
 """
@@ -141,7 +138,11 @@ julia> print(compositionSubset(9, [4, 5, 7]))
 [1, 1, 1, 3, 2, 1]
 ```
 """
-compositionSubset(n::Int, set::Vector{Int}) = newtonDif(setdiff(1:n, set))
+function compositionSubset(n::Int, set::AbstractVector{Int})
+    err() = ArgumentError("$set is not a subset of 1:$(n - 1)")
+    n >= 0 && set ⊆ 1:n-1 || throw(err())
+    return newtonDif(setdiff(1:n, set))
+end
 
 ##  how to turn a composition of n into a subset of [1..n-1]
 """
@@ -160,15 +161,18 @@ julia> print(subsetComposition(9, [1, 1, 1, 3, 2, 1]))
 [4, 5, 7]
 ```
 """
-subsetComposition(n::Int, com::Vector{Int}) = setdiff(1:n, newtonSum(com))
-
-##  examples of orbits:
+function subsetComposition(n::Int, com::AbstractVector{Int})
+    err() = ArgumentError("$com is not a composition of $n")
+    all(>(0), com) && sum(com) == n || throw(err())
+    return setdiff(1:n, newtonSum(com))
+end
 
 ##  take-away action
 """
     takeAway(set, s)
 
-Remove element `s` from `set` and return the resulting set.
+Remove element `s` from `set` and return the resulting set, a new one.  The
+other elements of a vector keep their order.
 
 # Examples
 ```jldoctest
@@ -178,15 +182,15 @@ julia> print(takeAway([1, 2, 3], 2))
 [1, 3]
 ```
 """
-takeAway(set::Union{Set,Vector}, s) = setdiff(set, (s,))
+takeAway(set, s) = filter(!=(s), set)
 
 ##  power set as orbit under take-away
 """
     subsets(set)
 
 Compute all subsets of `set` as the orbit of `set` under the take-away
-action.
-Returns a vector of all subsets (as vectors), starting with `set` itself.
+action.  Returns a vector of all subsets, starting with a copy of `set`: as
+`Set`s if `set` is one, and as vectors if it is a vector or a range.
 
 # Examples
 ```jldoctest
@@ -200,9 +204,11 @@ julia> subsets([1, 2])
  []
 ```
 """
-subsets(set) = orbitl(set, set, takeAway)
+function subsets(set)
+    full = set isa AbstractSet ? copy(set) : collect(set)
+    return orbitl(full, full, takeAway)
+end
 
-##  partitions of n, recursion-free, as `partitions` in Pfeiffer (1994)
 """
     partitions(n)
 
@@ -210,13 +216,8 @@ All integer partitions of `n`, as non-increasing integer vectors in
 lexicographic order (the all-ones partition first, `[n]` last), as GAP's
 `Partitions(n)`.  `partitions(0)` is `[Int[]]`, the empty partition.
 
-No recursion: the partitions of ``k`` with largest part at most ``m`` are
-those with largest part at most ``m - 1`` together with ``m`` followed by
-the partitions of ``k - m`` with largest part at most ``m``.  These lists are
-built up for ``m ≤ n/2``, and a partition of ``n`` is a first part ``k``
-followed by a partition of ``n - k`` from them.  After the function
-`partitions` of G. Pfeiffer, Character tables of Weyl groups in GAP,
-Bayreuther Math. Schr. 47 (1994) 165–222.
+After the function `partitions` of G. Pfeiffer, Character tables of Weyl
+groups in GAP, Bayreuther Math. Schr. 47 (1994) 165–222.
 
 # Examples
 ```jldoctest
@@ -232,15 +233,13 @@ julia> partitions(4)
 ```
 """
 function partitions(n::Int)
+    n >= 0 || throw(ArgumentError("n = $n must not be negative"))
     n == 0 && return [Int[]]
-    # the partitions m followed by t
-    function prepend(m, t)
-        s = Vector{Int}(undef, length(t) + 1)
-        s[1] = m
-        copyto!(s, 2, t, 1, length(t))
-        return s
-    end
 
+    # No recursion: the partitions of k with parts at most m are those with
+    # parts at most m - 1, and m followed by a partition of k - m with parts
+    # at most m.
+    #
     # pm[k]: the partitions of k with largest part at most m, for k <= n - m.
     # A part m only ever goes into pm[k] for k <= n - m, so in the end pm[k]
     # holds exactly the partitions of k with parts at most n - k.  Stopping
@@ -249,24 +248,15 @@ function partitions(n::Int)
     pm = [Vector{Int}[] for _ in 1:n-1]
     for m in 1:n÷2
         push!(pm[m], [m])
-        for k in m+1:n-m
-            for t in pm[k-m]
-                push!(pm[k], prepend(m, t))
-            end
+        for k in m+1:n-m, t in pm[k-m]
+            push!(pm[k], [m; t])
         end
     end
 
     # a first part k, then a partition of n - k from pm[n - k], whose parts
     # are therefore at most n - (n - k) = k
-    res = Vector{Int}[]
-    sizehint!(res, sum(length, pm; init = 0) + 1)
-    for k in 1:n-1
-        for t in pm[n-k]
-            push!(res, prepend(k, t))
-        end
-    end
-    push!(res, [n])
-    return res
+    res = [[k; t] for k in 1:n-1 for t in pm[n-k]]
+    return push!(res, [n])
 end
 
 """
@@ -292,46 +282,37 @@ julia> partitionTuples(2, 2)
 ```
 """
 function partitionTuples(n::Int, r::Int)
-    empty() = [Int[] for _ in 1:r]
-    n == 0 && return [empty()]
-    # tup with the part m added to component i, as its new largest part
-    function added(tup, m, i)
-        t = copy(tup)
-        t[i] = [m; tup[i]]
-        return t
+    err() = ArgumentError("n = $n and r = $r must not be negative")
+    n >= 0 && r >= 0 || throw(err())
+    empty = [Int[] for _ in 1:r]
+    n == 0 && return [empty]
+
+    # the tuples got from tup, with parts at most m, by a new largest part m
+    # in one component: not before the last one that has a part m already
+    function added(tup, m)
+        last = findlast(p -> !isempty(p) && p[1] == m, tup)
+        return map(something(last, 1):r) do i
+            new = copy(tup)
+            new[i] = [m; tup[i]]
+            return new
+        end
     end
 
-    # pm[k]: (tuple, pos) with parts at most m, pos[m] the component that
-    # got the last m
-    pm = [Tuple{Vector{Vector{Int}}, Vector{Int}}[] for _ in 1:n-1]
+    # pm[k]: the tuples of size k with parts at most m, as in partitions
+    pm = [Vector{Vector{Int}}[] for _ in 1:n-1]
     for m in 1:n÷2
-        for i in 1:r
-            pos = ones(Int, n - 1); pos[m] = i
-            push!(pm[m], (added(empty(), m, i), pos))
-        end
-        for k in m+1:n-m
-            for (tup, pos) in pm[k-m]
-                for i in pos[m]:r
-                    p = copy(pos); p[m] = i
-                    push!(pm[k], (added(tup, m, i), p))
-                end
-            end
+        append!(pm[m], added(empty, m))
+        for k in m+1:n-m, tup in pm[k-m]
+            append!(pm[k], added(tup, m))
         end
     end
 
     # a largest part k, then a tuple of n - k
     res = Vector{Vector{Int}}[]
-    for k in 1:n-1
-        for (tup, pos) in pm[n-k]
-            for i in pos[k]:r
-                push!(res, added(tup, k, i))
-            end
-        end
+    for k in 1:n-1, tup in pm[n-k]
+        append!(res, added(tup, k))
     end
-    for i in 1:r
-        push!(res, added(empty(), n, i))
-    end
-    return res
+    return append!(res, added(empty, n))
 end
 
 """
@@ -357,23 +338,28 @@ function histogram(pi)
     return a
 end
 
+##  the conjugate partition: the column lengths of alpha
+conjugatePartition(alpha) =
+    [count(>=(j), alpha) for j in 1:maximum(alpha; init = 0)]
+
+##  an error unless lambda is a partition: positive parts, not increasing
+function checkPartition(lambda)
+    err() = ArgumentError("$lambda is not a partition")
+    all(>(0), lambda) && issorted(lambda; rev = true) || throw(err())
+end
+
 #############################################################################
 ##
 ##  SYT: a standard Young tableau is a shortest path in the Young lattice
 ##
 
-# Decrement part k of partition lambda (the caller ensures
-# lambda[k] > lambda[k+1]).
-function removeBox2(lambda, k)
+# Remove a box from row k of the partition lambda (the caller ensures
+# lambda[k] > lambda[k+1]), and the row if that was its only box.
+function removeBox(lambda, k)
     new = copy(lambda)
     new[k] -= 1
+    new[k] == 0 && pop!(new)
     return new
-end
-
-# Remove a box from row k: drops the row entirely when lambda[k] == 1.
-function removeBox1(lambda, k)
-    lambda[k] == 1 && return lambda[1:k-1]
-    removeBox2(lambda, k)
 end
 
 # an edge of the Young lattice, to the partition at position `pos`, removing
@@ -390,10 +376,11 @@ const Path = Vector{Box}
 # Returns (list = partitions in BFS order, next = adjacency list of
 # (pos, row, col) named tuples for each node).
 function youngLattice(lambda)
+    checkPartition(lambda)
 
     ## orbit-with-edges
     list = Vector{Int}[lambda]
-    index = Dict(lambda => 1)
+    index = Dict(list[1] => 1)
     next = [Edge[]]
 
     ## how to add to the list: y, with an edge from the i-th partition
@@ -406,39 +393,13 @@ function youngLattice(lambda)
         push!(next[i], (pos = pos, row = r, col = c))
     end
 
-    i = 0
-    while i < length(list)
-        i += 1
-        x = list[i]
-        l = length(x)
-        if l > 0
-            dif = newtonDifR(x)        # dif[k] > 0: row k has a corner
-            grow(i, removeBox1(x, l), l, x[l])     # the last row has one
-            for k in reverse(1:l-1)
-                dif[k] > 0 && grow(i, removeBox2(x, k), k, x[k])
-            end
+    for (i, x) in enumerate(list)
+        dif = newtonDifR(x)            # dif[k] > 0: row k has a corner
+        for k in reverse(eachindex(x))
+            dif[k] > 0 && grow(i, removeBox(x, k), k, x[k])
         end
     end
     return (list = list, next = next)
-end
-
-# Memoized DFS over the Young-lattice graph. Returns all paths from node `x`
-# to the empty partition as vectors of (row, col) pairs; path[i] is the
-# position (row, col) of entry i in the standard Young tableau.
-function pathfinder(x, next, path)
-    if isnothing(path[x])
-        path[x] = Path[]
-        for z in next[x]
-            for p in pathfinder(z.pos, next, path)
-                q = copyto!(Path(undef, length(p) + 1), p)
-                q[end] = (z.row, z.col)
-                push!(path[x], q)
-            end
-        end
-        # base case: the empty partition
-        isempty(path[x]) && push!(path[x], Box[])
-    end
-    return path[x]
 end
 
 """
@@ -464,20 +425,27 @@ julia> length(standardYTs([3, 2, 1]))
 """
 function standardYTs(lambda)
     next = youngLattice(lambda).next
-    path = Union{Nothing, Vector{Path}}[nothing for x in next]
-    return pathfinder(1, next, path)
+
+    # paths[x]: the paths from the empty partition, the last node, to node x.
+    # Edges lead to later nodes, whose paths are complete when x is reached.
+    paths = [Path[] for _ in next]
+    push!(paths[end], Box[])
+    for x in reverse(eachindex(next)), z in next[x], p in paths[z.pos]
+        push!(paths[x], [p; [(z.row, z.col)]])
+    end
+    return paths[1]
 end
 
 """
     hookFormula(lambda)
 
 Return the number ``f^\\lambda`` of standard Young tableaux of shape
-`lambda`,
-by the hook length formula ``f^\\lambda = n! / \\prod_{(i,j)} h(i,j)``,
-where the hook length ``h(i, j)`` of the box ``(i, j)`` counts the boxes to
-its right, the boxes below it, and the box itself.  This is also the
-dimension of the Specht module of `lambda`.  An `Int`, or a `BigInt` if it
-is larger than `typemax(Int)` (from ``n = 36`` on).
+`lambda`, by the hook length formula
+``f^\\lambda = n! / \\prod_{(i,j)} h(i,j)``, where the hook length
+``h(i, j)`` of the box ``(i, j)`` counts the boxes to its right, the boxes
+below it, and the box itself.  This is also the dimension of the Specht
+module of `lambda`.  An `Int`, or a `BigInt` if it is larger than
+`typemax(Int)` (from ``n = 36`` on).
 
 # Examples
 ```jldoctest
@@ -491,10 +459,11 @@ true
 ```
 """
 function hookFormula(lambda)
-    isempty(lambda) && return 1
-    cols = [count(>=(j), lambda) for j in 1:lambda[1]]   # the column lengths
-    hooks = prod(big(lambda[i] - j + cols[j] - i + 1)
-                 for i in eachindex(lambda) for j in 1:lambda[i])
+    checkPartition(lambda)
+    cols = conjugatePartition(lambda)
+    hooks = prod((lambda[i] - j + cols[j] - i + 1
+                  for i in eachindex(lambda) for j in 1:lambda[i]);
+                 init = big(1))
     f = factorial(big(sum(lambda))) ÷ hooks
     return f <= typemax(Int) ? Int(f) : f
 end

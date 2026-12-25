@@ -20,7 +20,7 @@ using ..modn: fitInt
 using ..permgroup: PermGp, cyclicGroup, elements
 using ..cyclotomics: Cyc, E, EB
 using ..chartab: CharTable
-using ..syt: partitions, partitionTuples, histogram
+using ..syt: partitions, partitionTuples, histogram, conjugatePartition
 
 """
     betaSet(alpha)
@@ -233,9 +233,6 @@ function charTableSymmetric(n::Int)
     return CharTable(PermGp(gens, one), reps, lens, lcm.(classes), irrs,
                      label.(classes), label.(reverse(classes)))
 end
-
-##  the conjugate partition
-conjugatePartition(alpha) = [count(>=(j), alpha) for j in 1:alpha[1]]
 
 ##  the diagonal hook lengths of alpha, decreasing
 diagonalHooks(alpha) =
