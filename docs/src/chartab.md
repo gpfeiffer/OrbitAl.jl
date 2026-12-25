@@ -44,15 +44,15 @@ G. J. A. Schneider, Dixon's character table algorithm revisited,
 ```jldoctest
 julia> using OrbitAl, OrbitAl.chartab
 
-julia> S4 = PermGp([Perm(4, [[1, 2]]), Perm(4, [[1, 2, 3, 4]])], Perm(4, Vector{Int}[]));
+julia> S4 = PermGp([Perm(4, [[1, 2]]), Perm(4, [[1, 2, 3, 4]])], Perm(4));
 
 julia> charTable(S4)
      1a  2a  4a  3a  2b
 X.1   1   1   1   1   1
 X.2   1  -1  -1   1   1
-X.3   2   0   0  -1   2
-X.4   3   1  -1   0  -1
-X.5   3  -1   1   0  -1
+X.3   2   .   .  -1   2
+X.4   3   1  -1   .  -1
+X.5   3  -1   1   .  -1
 ```
 
 ```@docs

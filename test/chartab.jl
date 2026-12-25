@@ -3,6 +3,7 @@ using Test
 import Random
 using OrbitAl
 using OrbitAl.chartab
+using OrbitAl.cyclotomics
 
 Random.seed!(20261205)          # the random tests below are reproducible
 
@@ -65,6 +66,23 @@ Random.seed!(20261205)          # the random tests below are reproducible
         # j maps the class of g to that of g^j: the class sizes agree
         @test all(allequal(t.lens[c]) for c in rationalClasses(t))
     end
+
+    # each printed name stands for its value: read the entries back
+    names = Set{String}()
+    for G in (cyclicGroup(12), cyclicGroup(15), groups[6], groups[end])
+        irrs = Tuple{Cyc{Int}, Cyc{Int}, Union{Cyc{Int}, Nothing}}[]
+        for x in charTable(G).irrs
+            m = match(r"^(-?)([/*]?)([A-Z]+)$", OrbitAl.chartab.irrString!(irrs, x))
+            isnothing(m) && (@test isrational(x); continue)
+            i = findfirst(i -> OrbitAl.chartab.letters(i) == m[3], eachindex(irrs))
+            y = irrs[i][1]
+            z = m[2] == "/" ? conj(y) : m[2] == "*" ? starCyc(y) : y
+            @test x == (m[1] == "-" ? -z : z)
+            push!(names, m[1] * m[2])
+        end
+    end
+    @test issubset(["", "-", "/", "-/", "*"], names)
+    @test OrbitAl.chartab.irrString!([], Cyc(0)) == "."
 
     # the degrees of S6 and M11
     @test sort(Int.(charTable(sym(6)).irrs[:, 1])) == [1, 1, 5, 5, 5, 5, 9, 9, 10, 10, 16]

@@ -236,9 +236,9 @@ julia> using OrbitAl.charsym
 julia> charTableSymmetric(4)
       1111  211  22  31   4
 4        1    1   1   1   1
-31       3    1  -1   0  -1
-22       2    0   2  -1   0
-211      3   -1  -1   0   1
+31       3    1  -1   .  -1
+22       2    .   2  -1   .
+211      3   -1  -1   .   1
 1111     1   -1   1   1  -1
 ```
 """
@@ -290,10 +290,10 @@ julia> using OrbitAl.charsym
 julia> charTableAlternating(5)
       11111  221  311  5+  5-
 5         1    1    1   1   1
-41        4    0    1  -1  -1
-32        5    1   -1   0   0
-311+      3   -1    0   A  *A
-311-      3   -1    0  *A   A
+41        4    .    1  -1  -1
+32        5    1   -1   .   .
+311+      3   -1    .   A  *A
+311-      3   -1    .  *A   A
 
 A = -E(5)-E(5)^4
   = (1-Sqrt(5))/2 = -b5
@@ -386,7 +386,7 @@ julia> using OrbitAl.charsym
 julia> charTableWreathSymmetric(charTableSymmetric(2), 2)       # W(B2)
      11.  1.1  .11  2.  .2
 11.    1    1    1  -1  -1
-1.1    2    0   -2   0   0
+1.1    2    .   -2   .   .
 .11    1   -1    1  -1   1
 2.     1    1    1   1   1
 .2     1   -1    1   1  -1
@@ -486,10 +486,10 @@ julia> using OrbitAl.charsym
 julia> charTableImprimitive(3, 2)
       11..  1.1.  1..1  .11.  .1.1  ..11  2..  .2.  ..2
 11..     1     1     1     1     1     1   -1   -1   -1
-1.1.     2     A    /A     B    -1    /B    0    0    0
-1..1     2    /A     A    /B    -1     B    0    0    0
+1.1.     2     A    /A     B    -1    /B    .    .    .
+1..1     2    /A     A    /B    -1     B    .    .    .
 .11.     1   -/A    -A    -A     1   -/A   -1   /A    A
-.1.1     2    -1    -1     2    -1     2    0    0    0
+.1.1     2    -1    -1     2    -1     2    .    .    .
 ..11     1    -A   -/A   -/A     1    -A   -1    A   /A
 2..      1     1     1     1     1     1    1    1    1
 .2.      1   -/A    -A    -A     1   -/A    1  -/A   -A

@@ -21,28 +21,50 @@ module chartab
 export CharTable, charTable, galoisClasses, rationalClasses
 
 using ..permutation
-using ..orbits
-using ..permgroup
 using ..cyclotomics
+import ..cyclotomics: cyclotomic
 import ..permgroup: elementClasses
 import ..modn: isprime, primitiveRoot
 
 import Base: show
 
 """
-    CharTable
+    CharTable(group, reps, lens, ords, irrs[, classnames, charnames])
 
 The character table of a permutation group `group`, with the conjugacy
-classes in the order in which they are found (the identity first), given by
-their representatives `reps`, their lengths `lens` and the element orders
-`ords`, and the irreducible characters `irrs`, a matrix of cyclotomics with a
-row for each character, sorted by degree.  The labels `classnames` and
-`charnames` are used for printing; by default, the classes are named as in
-GAP, by the element order and a letter, and the characters `X.1`, `X.2`, ….
-The class lengths are `Int`s, or `BigInt`s for a group too large for them
-(as the tables of
+classes, the identity first, given by their representatives `reps`, their
+lengths `lens` and the element orders `ords`, and the irreducible characters
+`irrs`, a matrix of cyclotomics with a row for each character.  The labels
+`classnames` and `charnames` are used for printing; by default, the classes
+are named as in GAP, by the element order and a letter, and the characters
+`X.1`, `X.2`, ….  The class lengths are `Int`s, or `BigInt`s for a group too
+large for them (as the tables of
 [`charTableSymmetric`](@ref OrbitAl.charsym.charTableSymmetric) for
 ``n > 20``).
+
+It is displayed as by GAP's `Display`: a zero as `.`, and irrational values
+by names `A`, `B`, … explained in a legend below the table, by
+[`quadratic`](@ref OrbitAl.cyclotomics.quadratic) where it applies, with `-A`
+for the negative, `/A` for the complex conjugate and `*A` for the other
+conjugate of a quadratic irrationality, also combined as `-/A` and `-*A`.
+Unlike in GAP, a wide table is not split into blocks of columns.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.chartab, OrbitAl.cyclotomics
+
+julia> s = Perm([2, 3, 1]); w = E(3);
+
+julia> CharTable(PermGp([s], Perm(3)), [s^0, s, s^2], [1, 1, 1], [1, 3, 3],
+                 [Cyc(1) 1 1; 1 w w^2; 1 w^2 w])
+     1a  3a  3b
+X.1   1   1   1
+X.2   1   A  /A
+X.3   1  /A   A
+
+A = E(3)
+  = (-1+Sqrt(-3))/2 = b3
+```
 """
 struct CharTable{L <: Integer}
     group
@@ -71,29 +93,24 @@ groups of moderate size: ``J_1``, of order 175560, takes under two seconds,
 and under one as a `SimsGp`, whose elements are numbered by its stabilizer
 chain instead of a dictionary.
 
-The classes are named as in GAP, by the element order and a letter; the
-characters are sorted by degree.  It is displayed as by GAP's `Display`:
-irrational values by names `A`, `B`, … (with `-A`, `/A` for the complex
-conjugate and `*A` for the other conjugate of a quadratic irrationality),
-explained in a legend below the table, by [`quadratic`](@ref
-OrbitAl.cyclotomics.quadratic) where it applies.  Only one character per
-Galois class is lifted to cyclotomics; the others are its orbit under
-`galois` (see [`galoisClasses`](@ref)).
+The classes are in the order in which they are found, the identity first,
+and named as in GAP, by the element order and a letter; the characters are
+sorted by degree.  For the display, see [`CharTable`](@ref).
 
 # Examples
 ```jldoctest
 julia> using OrbitAl, OrbitAl.chartab
 
 julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
-                  Perm(5, Vector{Int}[]));
+                  Perm(5));
 
 julia> charTable(A5)
      1a  3a  5a  5b  2a
 X.1   1   1   1   1   1
-X.2   3   0   A  *A  -1
-X.3   3   0  *A   A  -1
-X.4   4   1  -1  -1   0
-X.5   5  -1   0   0   1
+X.2   3   .   A  *A  -1
+X.3   3   .  *A   A  -1
+X.4   4   1  -1  -1   .
+X.5   5  -1   .   .   1
 
 A = -E(5)-E(5)^4
   = (1-Sqrt(5))/2 = -b5
@@ -109,11 +126,11 @@ function charTable(G)
     ords = order.(reps)
     r, n = length(cls), sum(lens)
 
-    e = foldl(lcm, ords)
+    e = lcm(ords)
     p = first(q for q in e+1:e:typemax(Int) if isprime(q) && q^2 > 4n)
 
-    # split the space into lines: a piece is a basis B (columns) in column
-    # echelon form, its pivot rows P, and the next class js[i] to split it;
+    # split the space into lines: a piece is a basis B (columns), rows P
+    # where B[P, :] is the identity, and the next class js[i] to split it;
     # M_j acts on it by the matrix M_j[P, :] B
     js = sort(2:r, by = j -> lens[j])
     spaces = Matrix{Int}[]
@@ -126,8 +143,8 @@ function charTable(G)
         end
         i <= length(js) || error("the eigenspaces do not split")
         A = mod.(classRows(js[i], P, cls, class, reps) * B, p)
-        for N in eigenspaces(A, p)
-            push!(todo, (colEchelon(B * N, p)..., i + 1))
+        for (N, free) in eigenspaces(A, p)     # N[free, :] is the identity
+            push!(todo, (mod.(B * N, p), P[free], i + 1))
         end
     end
 
@@ -150,7 +167,7 @@ function charTable(G)
     for chi in chis
         haskey(rows, chi) && continue
         row = [lift(chi, pw[k], ords[k], g, p) for k in 1:r]
-        for x in galoisOrbit(row, e)
+        for x in galoisOrbit(row)
             rows[modp.(x, g, p)] = x
         end
     end
@@ -190,7 +207,7 @@ function lift(chi, pw, m, g, p)
     mult = [mod(im * sum(chi[pw[l+1]] * zs[mod(-a * l, m) + 1]
                          for l in 0:m-1), p)
             for a in 0:m-1]
-    return sum(mult[a+1] * E(m)^a for a in 0:m-1)
+    return cyclotomic(Int, m, zip(0:m-1, mult), m)
 end
 
 ##  the image mod p of a cyclotomic, with E(c) = g^((p-1)/c)
@@ -203,16 +220,15 @@ modp(x::Cyc, g, p) =
 
 The Galois classes of the irreducible characters of `t`: the orbits of the
 Galois group of ``\\mathbb{Q}(E(e))``, ``e`` the exponent of the group,
-acting on the rows by `galois`, as lists of row numbers, by
-[`galoisOrbit`](@ref OrbitAl.cyclotomics.galoisOrbit).  `charTable` computes
-one character per class and gets the others as its Galois orbit.
+acting on the rows by [`galois`](@ref OrbitAl.cyclotomics.galois), as lists
+of row numbers.
 
 # Examples
 ```jldoctest
 julia> using OrbitAl, OrbitAl.chartab
 
 julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
-                  Perm(5, Vector{Int}[]));
+                  Perm(5));
 
 julia> galoisClasses(charTable(A5))
 4-element Vector{Vector{Int64}}:
@@ -222,7 +238,7 @@ julia> galoisClasses(charTable(A5))
  [5]
 ```
 """
-galoisClasses(t::CharTable) = galoisOrbits(eachrow(t.irrs), t.ords)
+galoisClasses(t::CharTable) = galoisOrbits(eachrow(t.irrs))
 
 """
     rationalClasses(t::CharTable)
@@ -242,7 +258,7 @@ many rational classes as Galois classes of characters (see
 julia> using OrbitAl, OrbitAl.chartab
 
 julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
-                  Perm(5, Vector{Int}[]));
+                  Perm(5));
 
 julia> rationalClasses(charTable(A5))
 4-element Vector{Vector{Int64}}:
@@ -252,41 +268,31 @@ julia> rationalClasses(charTable(A5))
  [5]
 ```
 """
-rationalClasses(t::CharTable) = galoisOrbits(eachcol(t.irrs), t.ords)
+rationalClasses(t::CharTable) = galoisOrbits(eachcol(t.irrs))
 
-##  the orbits of the units mod the exponent on the vectors vs (the rows or
-##  the columns of a table), acting by galois on the values, as lists of
-##  positions, by galoisOrbit
-function galoisOrbits(vs, ords)
+##  the orbits of the Galois group on the vectors vs (the rows or the columns
+##  of a table), acting by galois on the values, as lists of positions
+function galoisOrbits(vs)
     vs = collect.(vs)
     pos = Dict(v => i for (i, v) in enumerate(vs))
-    e = foldl(lcm, ords)
     seen = falses(length(vs))
     res = Vector{Int}[]
     for i in eachindex(vs)
         seen[i] && continue
-        orb = sort([pos[v] for v in galoisOrbit(vs[i], e)])
+        orb = sort([pos[v] for v in galoisOrbit(vs[i])])
         seen[orb] .= true
         push!(res, orb)
     end
     return res
 end
 
-##  the bases (as columns) of the eigenspaces of the square matrix A mod p:
-##  only the roots of its characteristic polynomial are eigenvalues
+##  the eigenspaces of the square matrix A mod p, each as nullspace_mod gives
+##  it: only the roots of its characteristic polynomial are eigenvalues
 function eigenspaces(A, p)
     d = size(A, 1)
     c = charpoly_mod(A, p)
     return [nullspace_mod(A - λ * I(d), p)
             for λ in 0:p-1 if iszero(evalpoly_mod(c, λ, p))]
-end
-
-##  the same column space as B, in reduced column echelon form mod p, and
-##  its pivot rows P, where B[P, :] is the identity
-function colEchelon(B, p)
-    R = permutedims(B)
-    P = rref_mod!(R, p)
-    return permutedims(R[1:length(P), :]), P
 end
 
 ##  reduce A mod p to reduced row echelon form, in place; the pivot columns
@@ -312,7 +318,8 @@ function rref_mod!(A, p)
     return piv
 end
 
-##  a basis (as columns) of the null space of A mod p
+##  a basis N (as columns) of the null space of A mod p, and the rows free
+##  where N[free, :] is the identity
 function nullspace_mod(A, p)
     A = copy(A)
     piv = rref_mod!(A, p)
@@ -325,7 +332,7 @@ function nullspace_mod(A, p)
             N[j, f] = mod(-A[k, col], p)
         end
     end
-    return N
+    return N, free
 end
 
 ##  the characteristic polynomial det(x - A) of a square matrix A mod p, as
@@ -393,22 +400,17 @@ function gapClassNames(ords)
     return names
 end
 
-##  as GAP's CharacterTableDisplayStringEntryDefault: an irrational value is
-##  written as a name for an earlier one (A), its negative (-A), complex
-##  conjugate (/A, -/A) or other quadratic conjugate (*A, -*A), or gets the
-##  next name; irrs holds the named values with their conjugates and stars
+##  as GAP's CharacterTableDisplayStringEntryDefault: 0 is written as a dot,
+##  an irrational value as a name for an earlier one (A), its negative (-A),
+##  complex conjugate (/A, -/A) or other quadratic conjugate (*A, -*A), or
+##  it gets the next name; irrs holds the named values with their conjugates
+##  and stars (nothing if there is none, which equals no value)
 function irrString!(irrs, x)
+    iszero(x) && return "."
     isrational(x) && return string(x)
-    for (i, (y, cy, sy)) in enumerate(irrs)
-        name = letters(i)
-        x == y && return name
-        x == -y && return "-" * name
-        x == cy && return "/" * name
-        x == -cy && return "-/" * name
-        if sy !== nothing
-            x == sy && return "*" * name
-            x == -sy && return "-*" * name
-        end
+    for (i, ys) in enumerate(irrs), (mark, y) in zip(("", "/", "*"), ys)
+        x == y && return mark * letters(i)
+        -x == y && return "-" * mark * letters(i)
     end
     push!(irrs, (x, conj(x), starCyc(x)))
     return letters(length(irrs))
