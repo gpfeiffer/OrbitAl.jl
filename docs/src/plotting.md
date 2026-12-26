@@ -9,13 +9,15 @@ page draws on a canvas, so that graphs with thousands of nodes stay
 responsive.
 
 - Drag a node to move it, drag the background to pan, scroll to zoom;
-  double-click or `fit` to see the whole graph, `PNG` to save a picture.
+  double-click or `fit` to see the whole graph, `PNG` to save a picture
+  (of the graph only, without the legend).
 - The pointer over a node highlights it and its neighbours and shows its
   tooltip.
 - Edges with labels, such as the generators that give them, are coloured
   by label, and the legend shows and hides the links of each label.
 - With ranks, the nodes sit on levels, as in a Hasse diagram, each level
-  ordered to keep crossings few.
+  ordered to keep crossings few.  A node that is dragged along its level
+  stays there.
 
 The page loads d3 from d3js.org, so it needs a connection to the internet.
 No other package is needed.
@@ -23,7 +25,8 @@ No other package is needed.
 Where the page cannot be shown, as in a notebook exported to LaTeX or PDF,
 a graph with at most 1000 nodes is shown as a picture instead: an SVG,
 with a layout computed in Julia (the same layered layout for a Hasse
-diagram, a force layout otherwise).  All pictures share one scale, so
+diagram, otherwise a force layout, or a stress layout with
+`layout = :stress`).  All pictures share one scale, so
 that a small graph gives a small picture.  `write_d3(g, "g.svg")` writes
 that picture to a file.
 

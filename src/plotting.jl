@@ -34,7 +34,8 @@ colour (an integer, `0` for the default colour, or any other value, the
 values numbered in the order of their first appearance; ten colours from
 d3's Tableau 10, then hues spread round the colour wheel), and `rank` the
 level of a Hasse diagram: with `rank`, the nodes sit on horizontal lines
-by rank, lowest at the bottom.  Each of these is a vector with one entry
+by rank, lowest at the bottom, evenly spaced whatever the gaps between the
+ranks.  Each of these is a vector with one entry
 per node or a function of the node.
 
 The `label`s of the edges (generators, say) colour the links; `names` names
@@ -92,8 +93,9 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
                  layout = :force)
     errLayout() = ArgumentError("layout must be :force or :stress")
     layout in (:force, :stress) || throw(errLayout())
+    edges = collect(edges)
     ends = Any[e[k] for e in edges for k in 1:2]
-    nodes, index = if all(x -> x isa Integer, ends)
+    nodes, index = if all(isInt, ends)
         m = isnothing(labels) || labels isa Function ?
             maximum(ends; init = 0) : length(labels)
         (collect(1:m), x -> Int(x))
@@ -114,27 +116,26 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
     labs = string.(isnothing(labels) ? nodes : perNode(labels, "labels"))
     tps = isnothing(tips) ? labs : string.(perNode(tips, "tips"))
     # the groups: integers as they are (0: no group), others numbered
-    grp = isnothing(groups) ? Any[] : perNode(groups, "groups")
-    if all(x -> x isa Integer && !(x isa Bool), grp)
+    grp = isnothing(groups) ? zeros(Int, n) : perNode(groups, "groups")
+    if all(isInt, grp)
         errGrp() = ArgumentError("integer groups must not be negative")
         all(>=(0), grp) || throw(errGrp())
-        grp = isempty(grp) ? zeros(Int, n) : Int.(grp)
     else
         grp = classIndices(grp)
     end
     rnk = isnothing(rank) ? Int[] : Int.(perNode(rank, "rank"))
     # the edge labels, as 1, 2, ...: integers as they are, others numbered
     ks = [length(e) > 2 ? e[3] : 1 for e in edges]
-    if all(k -> k isa Integer, ks)
+    if all(isInt, ks)
         num = Int.(ks)
         errPos() = ArgumentError("integer edge labels must be positive")
         all(>(0), num) || throw(errPos())
         m = maximum(num; init = 1)
-        nms = isnothing(names) ? (m == 1 ? [""] : string.(1:m)) : names
+        nms = isnothing(names) ? (m == 1 ? [""] : string.(1:m)) :
+              collect(names)
     else
-        vals = unique(ks)
-        num = indexin(ks, vals)
-        nms = isnothing(names) ? string.(vals) : names
+        num = classIndices(ks)
+        nms = isnothing(names) ? string.(unique(ks)) : collect(names)
     end
     errNames() = ArgumentError("names needs one entry for each edge label")
     length(nms) >= maximum(num; init = 1) || throw(errNames())
@@ -150,6 +151,9 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
     return D3Graph(labs, tps, grp, rnk, links, string.(nms), directed,
                    width, height, layout)
 end
+
+##  a Bool is a value like others here, not a number
+isInt(x) = x isa Integer && !(x isa Bool)
 
 ##  the values xs numbered 1, 2, ... in the order of first appearance
 function classIndices(xs)
@@ -176,7 +180,7 @@ function json(io::IO, s::AbstractString)
     end
     print(io, '"')
 end
-json(io::IO, x::Union{Integer, Bool}) = print(io, x)
+json(io::IO, x::Real) = print(io, x)
 function json(io::IO, xs::AbstractVector)
     print(io, '[')
     for (k, x) in enumerate(xs)
@@ -196,18 +200,36 @@ function json(io::IO, x::NamedTuple)
     print(io, '}')
 end
 
-##  the graph as JSON, for the page
+##  the graph as JSON, for the page: with cx and cy, the places in a Hasse
+##  diagram
 function graphJSON(g::D3Graph)
     layered = !isempty(g.rank)
+    none = zeros(Int, length(g.labels))
+    cx, cy = layered ? layeredLayout(g.rank, neighbours(g)) : (none, none)
     nodes = [(id = k, label = g.labels[k], tip = g.tips[k],
-              group = g.groups[k], rank = layered ? g.rank[k] : 0)
+              group = g.groups[k], cx = cx[k], cy = cy[k])
              for k in eachindex(g.labels)]
-    links = [(source = i, target = j, label = k, both = b == 1)
-             for (i, j, k, b) in g.links]
+    links = [(source = i, target = j, label = k, both = b == 1, bend = c)
+             for ((i, j, k, b), c) in zip(g.links, bends(g.links))]
     data = (nodes = nodes, links = links, names = g.names,
             directed = g.directed, layered = layered,
             width = g.width, height = g.height)
     return sprint(json, data)
+end
+
+##  how much each link is bent, relative to its length: parallel links bend
+##  apart, by their place among the links of a pair
+function bends(links)
+    between = Dict{Tuple{Int, Int}, Vector{Int}}()
+    for (l, (i, j, _, _)) in enumerate(links)
+        push!(get!(between, minmax(i, j), Int[]), l)
+    end
+    bend = zeros(length(links))
+    for ls in values(between), (p, l) in enumerate(ls)
+        side = links[l][1] < links[l][2] ? 1 : -1
+        bend[l] = (p - (length(ls) + 1) / 2) * 0.3 * side
+    end
+    return bend
 end
 
 ##  -- a picture: a layout computed here, drawn as SVG --
@@ -241,11 +263,12 @@ function neighbours(g::D3Graph)
 end
 
 ##  a Hasse diagram: levels by rank, each ordered by the mean place of the
-##  neighbours of its nodes in a few sweeps up and down, as on the page;
-##  places in units of the gap between nodes and between levels
+##  neighbours of its nodes in a few sweeps up and down; places in units of
+##  the gap between nodes and between levels, the lowest level at 0
 function layeredLayout(rank, adj)
     cx = zeros(length(rank))
-    levels = [findall(==(k), rank) for k in sort(unique(rank))]
+    ranks = sort(unique(rank))
+    levels = [findall(==(k), rank) for k in ranks]
     function place!(level)
         for (k, x) in enumerate(level)
             cx[x] = k - (length(level) + 1) / 2
@@ -255,23 +278,27 @@ function layeredLayout(rank, adj)
     mean(xs) = sum(xs) / length(xs)
     for sweep in 1:12
         for level in (isodd(sweep) ? levels : reverse(levels))
-            other(x) = filter(y -> rank[y] != rank[x], adj[x])
-            bary = Dict(x => isempty(other(x)) ? cx[x] : mean(cx[other(x)])
-                        for x in level)
-            sort!(level; by = x -> bary[x])
+            function bary(x)
+                other = filter(y -> rank[y] != rank[x], adj[x])
+                return isempty(other) ? cx[x] : mean(cx[other])
+            end
+            permute!(level, sortperm(map(bary, level)))
             place!(level)
         end
     end
-    return cx, -Float64.(rank)
+    return cx, [1.0 - searchsortedfirst(ranks, k) for k in rank]
 end
+
+##  n places on a spiral, a golden angle (2.39996) apart
+spiral(n) = [sqrt(k + 0.5) * cos(2.39996 * k) for k in 1:n],
+            [sqrt(k + 0.5) * sin(2.39996 * k) for k in 1:n]
 
 ##  a force layout (Fruchterman-Reingold), from places on a spiral, so that
 ##  the result does not depend on chance; places in units of the length of
 ##  a link
 function forceLayout(adj; steps = 300)
     n = length(adj)
-    x = [sqrt(k + 0.5) * cos(2.39996 * k) for k in 1:n]
-    y = [sqrt(k + 0.5) * sin(2.39996 * k) for k in 1:n]
+    x, y = spiral(n)
     edges = [(i, j) for i in 1:n for j in adj[i] if i < j]
     dx, dy = zeros(n), zeros(n)
     for step in 1:steps
@@ -313,15 +340,10 @@ function graphDistances(adj, s)
     d = fill(-1, length(adj))
     d[s] = 0
     queue = [s]
-    k = 1
-    while k <= length(queue)
-        x = queue[k]
-        k += 1
-        for y in adj[x]
-            d[y] < 0 || continue
-            d[y] = d[x] + 1
-            push!(queue, y)
-        end
+    for x in queue, y in adj[x]
+        d[y] < 0 || continue
+        d[y] = d[x] + 1
+        push!(queue, y)
     end
     return d
 end
@@ -334,8 +356,7 @@ end
 ##  length of a link
 function stressLayout(adj; sweeps = 200)
     n = length(adj)
-    x = [sqrt(k + 0.5) * cos(2.39996 * k) for k in 1:n]
-    y = [sqrt(k + 0.5) * sin(2.39996 * k) for k in 1:n]
+    x, y = spiral(n)
     dist = [graphDistances(adj, s) for s in 1:n]
     far = maximum(maximum, dist; init = 0) + 1
     for d in dist
@@ -359,94 +380,120 @@ function stressLayout(adj; sweeps = 200)
     return x, y
 end
 
+##  XML has no control characters, except for white space
+isBad(c) = !isvalid(c) || iscntrl(c) && c ∉ "\t\n\r"
 xmlEscape(s) = replace(s, '&' => "&amp;", '<' => "&lt;", '>' => "&gt;",
-                       '"' => "&quot;")
+                       '"' => "&quot;", isBad => "\ufffd")
 
 ##  the gap between nodes on a level (levels 3/4 of it apart), and the
 ##  length of a link, in the picture
 const SVG_GAP = 40
+
+##  the width of a text in the picture, roughly
+svgWidth(s) = 7 * textwidth(s)
+
+##  numbers and points, as (x, y), in the picture
+svgNum(u) = string(round(u; digits = 1))
+svgPoint(p) = svgNum(p[1]) * " " * svgNum(p[2])
+
+##  a link from s to t, a curve with control point c, and its arrow, which
+##  touches the node of radius r at t
+function svgLink(io::IO, s, c, t, r, colour, arrow)
+    println(io, "<path d=\"M", svgPoint(s), " Q", svgPoint(c), " ",
+            svgPoint(t), "\" fill=\"none\" stroke=\"$colour\" ",
+            "stroke-width=\"1\"/>")
+    arrow || return
+    u = (t .- c) ./ max(hypot((t .- c)...), 1e-9)       # the direction at t
+    a = max(4, 1.2r)
+    tip = t .- r .* u
+    base = tip .- a .* u
+    side = a / 2 .* (-u[2], u[1])
+    corners = svgPoint.((tip, base .+ side, base .- side))
+    println(io, "<polygon points=\"", join(corners, " "),
+            "\" fill=\"$colour\"/>")
+end
+
+svgText(io::IO, x, y, colour, s) =
+    println(io, "<text x=\"", svgNum(x), "\" y=\"", svgNum(y),
+            "\" fill=\"$colour\">", xmlEscape(s), "</text>")
+
+##  the names of the edge labels, left to right from (x, y)
+legendWidth(names) = 8 + sum(24 + svgWidth(name) for name in names)
+function svgLegend(io::IO, names, x, y)
+    for (k, name) in enumerate(names)
+        println(io, "<circle cx=\"", svgNum(x + 4), "\" cy=\"", svgNum(y),
+                "\" r=\"3\" fill=\"", linkColor(k), "\"/>")
+        svgText(io, x + 12, y + 4, "black", name)
+        x += 24 + svgWidth(name)
+    end
+end
+
+##  the places of the nodes in the picture, in units of SVG_GAP
+function svgLayout(g::D3Graph)
+    adj = neighbours(g)
+    isempty(g.rank) || begin
+        x, y = layeredLayout(g.rank, adj)
+        return x, 0.75 * y                      # levels a little closer
+    end
+    return g.layout == :stress ? stressLayout(adj) : forceLayout(adj)
+end
 
 ##  the picture of g as SVG: the layout at a fixed scale, shrunk only to fit
 ##  into width x height, with smaller nodes then; the picture as large as
 ##  the drawing
 function svg(io::IO, g::D3Graph)
     n = length(g.labels)
-    adj = neighbours(g)
-    if isempty(g.rank)
-        x, y = g.layout == :stress ? stressLayout(adj) : forceLayout(adj)
-    else
-        x, y = layeredLayout(g.rank, adj)
-        y .*= 0.75                              # levels a little closer
-    end
+    x, y = svgLayout(g)
+    # the control points of the links, and the middles of their curves
+    controls = [((x[i] + x[j]) / 2 - (y[j] - y[i]) * bend,
+                 (y[i] + y[j]) / 2 + (x[j] - x[i]) * bend)
+                for ((i, j, _, _), bend) in zip(g.links, bends(g.links))]
+    middle((i, j, _, _), c) = ((x[i], y[i]) .+ 2 .* c .+ (x[j], y[j])) ./ 4
+    points = [collect(zip(x, y)); map(middle, g.links, controls)]
+    n > 0 || push!(points, (0.0, 0.0))
+    (x0, x1), (y0, y1) = extrema(first, points), extrema(last, points)
+
+    # the margins, with room for the labels, on the right, and the legend
+    named = n <= 100
     legend = g.names != [""]
-    top = legend ? 24 : 0
-    wide = legend ? 8 + sum(24 + 7 * length(name) for name in g.names) : 0
-    m = nodeRadius(n) + 30                      # room for the labels
-    x0, x1 = n > 0 ? extrema(x) : (0.0, 0.0)
-    y0, y1 = n > 0 ? extrema(y) : (0.0, 0.0)
-    k = min(1.0, (g.width - 2m) / max(SVG_GAP * (x1 - x0), 1),
-            (g.height - top - 2m) / max(SVG_GAP * (y1 - y0), 1))
+    margin = nodeRadius(n) + 30
+    texts = named ? maximum(svgWidth, g.labels; init = 0) : 0
+    right = max(margin, texts + 12)
+    top = margin + (legend ? 24 : 0)
+
+    # the scale, for a drawing of at least the size of one gap
+    scale(room, size) = max(room, SVG_GAP) / max(SVG_GAP * size, 1)
+    shrink = min(1.0, scale(g.width - margin - right, x1 - x0),
+                 scale(g.height - top - margin, y1 - y0))
     # nodes half as large as on the page, smaller if shrunk
-    r = min(nodeRadius(n) / 2, max(2, round(k * SVG_GAP / 8)))
-    k *= SVG_GAP
-    W = round(Int, max(k * (x1 - x0) + 2m, wide))
-    H = round(Int, k * (y1 - y0) + 2m + top)
-    x = W / 2 .+ k .* (x .- (x0 + x1) / 2)
-    y = (H + top) / 2 .+ k .* (y .- (y0 + y1) / 2)
-    f(v) = string(round(v; digits = 1))
+    r = min(nodeRadius(n) / 2, max(2, round(shrink * SVG_GAP / 8)))
+    k = shrink * SVG_GAP
+    wide = k * (x1 - x0) + margin + right
+    W = round(Int, max(wide, legend ? legendWidth(g.names) : 0))
+    H = round(Int, k * (y1 - y0) + top + margin)
+    left = margin + (W - wide) / 2
+    place((u, v)) = (left + k * (u - x0), top + k * (v - y0))
+    nodes = place.(zip(x, y))
+
     println(io, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$W\" ",
             "height=\"$H\" viewBox=\"0 0 $W $H\" ",
             "font-family=\"sans-serif\" font-size=\"12\">")
     println(io, "<rect width=\"$W\" height=\"$H\" fill=\"white\"/>")
-    # the links: parallel ones bent apart, arrows at the target
-    pairs = Dict{Tuple{Int, Int}, Vector{Int}}()
-    for (l, (i, j, _, _)) in enumerate(g.links)
-        push!(get!(pairs, minmax(i, j), Int[]), l)
+    for ((i, j, label, both), c) in zip(g.links, controls)
+        svgLink(io, nodes[i], place(c), nodes[j], r,
+                legend ? linkColor(label) : "#999", g.directed && both == 0)
     end
-    for ls in values(pairs), (p, l) in enumerate(ls)
-        i, j, k, both = g.links[l]
-        bend = (p - 1 - (length(ls) - 1) / 2) * 0.3 * (i < j ? 1 : -1)
-        ex, ey = x[j] - x[i], y[j] - y[i]
-        cx, cy = (x[i] + x[j]) / 2 - ey * bend, (y[i] + y[j]) / 2 + ex * bend
-        c = legend ? linkColor(k) : "#999"
-        println(io, "<path d=\"M", f(x[i]), " ", f(y[i]), " Q", f(cx), " ",
-                f(cy), " ", f(x[j]), " ", f(y[j]), "\" fill=\"none\" ",
-                "stroke=\"$c\" stroke-width=\"1\"/>")
-        g.directed && both == 0 || continue
-        ux, uy = x[j] - cx, y[j] - cy
-        len = max(hypot(ux, uy), 1e-9)
-        ux, uy, a = ux / len, uy / len, max(4, 1.2r)
-        px, py = x[j] - ux * r, y[j] - uy * r
-        bx, by = px - ux * a, py - uy * a          # the base of the arrow
-        tri = [(px, py), (bx - uy * a / 2, by + ux * a / 2),
-               (bx + uy * a / 2, by - ux * a / 2)]
-        println(io, "<polygon points=\"",
-                join((f(u) * "," * f(v) for (u, v) in tri), " "),
-                "\" fill=\"$c\"/>")
+    for ((u, v), group) in zip(nodes, g.groups)
+        println(io, "<circle class=\"node\" cx=\"", svgNum(u), "\" cy=\"",
+                svgNum(v), "\" r=\"", svgNum(r), "\" fill=\"",
+                nodeColor(group), "\" stroke=\"white\" stroke-width=\"1\"/>")
     end
-    for v in 1:n
-        println(io, "<circle class=\"node\" cx=\"", f(x[v]), "\" cy=\"",
-                f(y[v]), "\" r=\"", f(r), "\" fill=\"",
-                nodeColor(g.groups[v]), "\" stroke=\"white\" ",
-                "stroke-width=\"1\"/>")
+    named && for ((u, v), label) in zip(nodes, g.labels)
+        svgText(io, u + r + 2, v - r, "#222", label)
     end
-    if n <= 100
-        for v in 1:n
-            println(io, "<text x=\"", f(x[v] + r + 2), "\" y=\"",
-                    f(y[v] - r), "\" fill=\"#222\">",
-                    xmlEscape(g.labels[v]), "</text>")
-        end
-    end
-    if legend               # the names, left to right, above the drawing
-        lx = n > 0 ? max(4, min(minimum(x) - r, W - wide)) : 4
-        ly = n > 0 ? max(14, minimum(y) - r - 24) : 14
-        for (k, name) in enumerate(g.names)
-            println(io, "<circle cx=\"", f(lx + 4), "\" cy=\"", f(ly),
-                    "\" r=\"3\" fill=\"", linkColor(k), "\"/>")
-            println(io, "<text x=\"", f(lx + 12), "\" y=\"", f(ly + 4),
-                    "\">", xmlEscape(name), "</text>")
-            lx += 24 + 7 * length(name)
-        end
+    legend && begin                             # above the drawing
+        u = minimum(first, nodes; init = float(W)) - r
+        svgLegend(io, g.names, max(4, min(u, W - legendWidth(g.names))), 14)
     end
     println(io, "</svg>")
 end
@@ -457,7 +504,8 @@ const PAGE_HEAD = raw"""
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
-body { margin: 0; font: 12px sans-serif; position: relative; }
+body { margin: 0; font: 12px sans-serif; position: relative;
+       background: white; }
 #legend { position: absolute; top: 4px; left: 4px; padding: 2px 6px;
           background: rgba(255, 255, 255, 0.85); }
 #legend label { margin-right: 10px; cursor: pointer; }
@@ -488,21 +536,6 @@ const legend = graph.names.length > 1 || graph.names[0] !== "";
 const r = n > 2000 ? 3 : n > 300 ? 5 : 8;
 const shown = graph.names.map(() => true);
 
-// parallel links bend apart, by their place among the links of a pair
-const pairs = new Map();
-for (const l of links) {
-  const key = Math.min(l.source, l.target) + "," +
-              Math.max(l.source, l.target);
-  if (!pairs.has(key)) pairs.set(key, []);
-  pairs.get(key).push(l);
-}
-for (const ls of pairs.values()) {
-  ls.forEach((l, i) => {
-    const side = l.source < l.target ? 1 : -1;
-    l.bend = (i - (ls.length - 1) / 2) * 0.3 * side;
-  });
-}
-
 const canvas = document.getElementById("canvas");
 const dpr = window.devicePixelRatio || 1;
 canvas.width = W * dpr;
@@ -513,37 +546,13 @@ const ctx = canvas.getContext("2d");
 const tip = document.getElementById("tip");
 let transform = d3.zoomIdentity, hover = null, moved = false;
 
-// a Hasse diagram: levels by rank, each ordered by the mean place of the
-// neighbours of its nodes in a few sweeps up and down, then spaced evenly
+// a Hasse diagram: the places come with the graph
 if (graph.layered) {
-  const lo = d3.min(nodes, d => d.rank), hi = d3.max(nodes, d => d.rank);
-  const gap = Math.min(80, (H - 60) / Math.max(1, hi - lo));
-  const levels = d3.groups(nodes, d => d.rank)
-    .sort((a, b) => a[0] - b[0]).map(g => g[1]);
-  const adj = nodes.map(() => []);
-  for (const l of links) {
-    adj[l.source - 1].push(nodes[l.target - 1]);
-    adj[l.target - 1].push(nodes[l.source - 1]);
-  }
-  const place = level => level.forEach((d, i) => {
-    d.cx = i - (level.length - 1) / 2;
-  });
-  levels.forEach(place);
-  for (let sweep = 0; sweep < 12; sweep++) {
-    const order = sweep % 2 ? levels.slice().reverse() : levels;
-    for (const level of order) {
-      for (const d of level) {
-        const ps = adj[d.id - 1].filter(e => e.rank !== d.rank);
-        d.bary = ps.length ? d3.mean(ps, e => e.cx) : d.cx;
-      }
-      level.sort((a, b) => a.bary - b.bary);
-      place(level);
-    }
-  }
-  const sp = 2 * r + 30;
+  const top = -d3.min(nodes, d => d.cy);
+  const gap = Math.min(80, (H - 60) / Math.max(1, top));
   for (const d of nodes) {
-    d.tx = d.x = W / 2 + d.cx * sp;
-    d.fy = d.y = H - 30 - (d.rank - lo) * gap;
+    d.tx = d.x = W / 2 + d.cx * (2 * r + 30);
+    d.fy = d.y = H - 30 + d.cy * gap;
   }
 }
 
@@ -560,12 +569,6 @@ if (graph.layered) {
 } else {
   sim.force("x", d3.forceX(W / 2).strength(0.03))
     .force("y", d3.forceY(H / 2).strength(0.03));
-}
-
-const nbrs = nodes.map(() => new Set());
-for (const l of links) {
-  nbrs[l.source.index].add(l.target.index);
-  nbrs[l.target.index].add(l.source.index);
 }
 
 function drawLink(l) {
@@ -592,10 +595,17 @@ function drawLink(l) {
 function draw() {
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, W, H);
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
-  const near = hover ? nbrs[hover.index] : null;
+  // the node under the pointer and its neighbours along the links shown
+  const near = new Set([hover]);
+  for (const l of links) {
+    if (!shown[l.label - 1]) continue;
+    if (l.source === hover) near.add(l.target);
+    if (l.target === hover) near.add(l.source);
+  }
   ctx.lineWidth = 1 / Math.sqrt(transform.k);
   for (const l of links) {
     if (!shown[l.label - 1]) continue;
@@ -605,7 +615,7 @@ function draw() {
     drawLink(l);
   }
   for (const d of nodes) {
-    const lit = !hover || d === hover || near.has(d.index);
+    const lit = !hover || near.has(d);
     ctx.globalAlpha = lit ? 1 : 0.15;
     ctx.beginPath();
     ctx.arc(d.x, d.y, d === hover ? r * 1.4 : r, 0, 2 * Math.PI);
@@ -620,8 +630,8 @@ function draw() {
   ctx.fillStyle = "#222";
   ctx.font = 12 / transform.k + "px sans-serif";
   for (const d of nodes) {
-    const lit = !hover || d === hover || near.has(d.index);
-    if (!(all && lit) && !(hover && lit)) continue;
+    const lit = !hover || near.has(d);
+    if (!lit || !(all || hover)) continue;
     ctx.globalAlpha = 1;
     ctx.fillText(d.label, d.x + r + 2 / transform.k, d.y - r);
   }
@@ -666,13 +676,14 @@ const drag = d3.drag()
     if (!e.active) sim.alphaTarget(0.3).restart();
   })
   .on("drag", e => {
+    moved = true;
     e.subject.d.fx = transform.invertX(e.x);
     if (!graph.layered) e.subject.d.fy = transform.invertY(e.y);
   })
   .on("end", e => {
     if (!e.active) sim.alphaTarget(0);
-    e.subject.d.fx = null;
-    if (!graph.layered) e.subject.d.fy = null;
+    // in a Hasse diagram the node stays where it is put
+    if (!graph.layered) e.subject.d.fx = e.subject.d.fy = null;
   });
 
 d3.select(canvas).call(drag).call(zoom)
@@ -757,27 +768,29 @@ for a `filename` ending in `.svg`, a picture of `g`, with a layout computed
 in Julia (as the picture shown where the page cannot be, such as in a
 notebook exported to PDF).
 """
-function write_d3(g::D3Graph, filename::String = "graph.html")
-    endswith(filename, ".svg") || return write(filename, page(g))
+function write_d3(g::D3Graph, filename::AbstractString = "graph.html")
+    endswith(lowercase(filename), ".svg") || return write(filename, page(g))
     return write(filename, sprint(svg, g))
 end
 
 """
     write_d3_edges(edges, filename = "graph.html")
 
-Write a page `filename` with the d3 graph of the `edges` `(i, j)`, as
-[`write_d3`](@ref)`(`[`D3Graph`](@ref)`(edges), filename)`.
+Write a page `filename` with the d3 graph of the `edges` `(i, j)` or
+`(i, j, label)`, as [`write_d3`](@ref)`(`[`D3Graph`](@ref)`(edges),
+filename)`.
 """
-write_d3_edges(edges, filename::String = "graph.html") =
+write_d3_edges(edges, filename::AbstractString = "graph.html") =
     write_d3(D3Graph(edges), filename)
 
 """
     write_d3_col_edges(edges, filename = "graph.html")
 
-As [`write_d3_edges`](@ref), for edges `(i, j, label)`, each link coloured
-by its label, such as the generator of an edge.
+The same as [`write_d3_edges`](@ref), an older name for edges
+`(i, j, label)`: each link is coloured by its label, such as the generator
+of an edge.
 """
-write_d3_col_edges(edges, filename::String = "graph.html") =
-    write_d3(D3Graph(edges), filename)
+write_d3_col_edges(edges, filename::AbstractString = "graph.html") =
+    write_d3_edges(edges, filename)
 
 end # module
