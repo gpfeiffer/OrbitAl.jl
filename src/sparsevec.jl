@@ -73,6 +73,8 @@ one pair, to give the coefficient type, a common type for all coefficients;
 an `ArgumentError`.
 """
 function SparseVec(pairs::Pair...)
+    errPairs() = ArgumentError("there has to be at least one pair")
+    isempty(pairs) && throw(errPairs())
     poss = Int[i for (i, c) in pairs]
     all(>(0), poss) || throw(errPos())
     T = mapreduce(p -> typeof(p.second), promote_type, pairs)

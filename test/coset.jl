@@ -91,5 +91,5 @@ end
     n = 2000
     c = Coset(PermGp([Perm(n, [[n - 1, n]])], Perm(n)), Perm(n))
     @test base(c.chain) == [n - 1, n]
-    @test repr(Coset(H, H.gens[1])) == "Coset($H, Perm([1, 2, 3, 4]))"
+    @test repr(Coset(H, H.gens[1])) == "Coset($H, $(Perm(4)))"
 end
