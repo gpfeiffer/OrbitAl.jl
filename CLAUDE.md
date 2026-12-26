@@ -58,6 +58,7 @@ OrbitAl.jl is a Julia package for computational group theory and orbit algorithm
 
 **Scripts** (not part of the package; `julia --project scripts/<name>.jl`)
 - `chartabM24.jl` — the table of M24 from restricted A24 characters and induced cyclic characters, one LLL round over `Cyc{Int}`; checks orthogonality and ATLAS degrees.
+- `chartabFi.jl [--fi23]` — the tables of Fi22 and Fi23 (`julia -t auto`; Fi23 needs 7 GB) from their 3-transpositions: classes and class matrix by multiplying with all transpositions, conjugacy by maps of transpositions, characters as for M24, the last ones by enlarging the lattice prime by prime. Agree with GAP's tables.
 - `vepres.jl [-A] [--big] file[.pres] ...` — reads Linton's `me` presentation files (module `VEPres`: `parsePres`, `readPres` → `ModulePresentation{C}`, `C = Zn{p}`, `Rational{Int}`, or `Rational{BigInt}` with `--big`; overflow reported with a hint), and `enumeratePres` runs `vector_enum`.  Non-involutions get an extra inverse generator; `{s}` submodule generators in packed, sparse and universal form for `ngens = s`.  Agrees with `me` on its examples and `data/2s7.pres`.
 
 **Visualization**
