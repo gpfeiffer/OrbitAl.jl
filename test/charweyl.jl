@@ -15,8 +15,19 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test induced(h, [2, 2], [1, 2], [1, -1]) == [3, -1, 0]
     @test symmetrizations(h, [2, 0, -1]) == ([3, 1, 0], [1, -1, 1])
     @test irreducibles(h, [[1, 1, 1], [3, 1, 0]]) == [[1, 1, 1], [1, -1, 1], [2, 0, -1]]
-    # induced from cyclic subgroups alone: a sublattice of index 2, no norm 1
-    @test isempty(irreducibles(h, inducedCyclic(h)))
+    # induced from cyclic subgroups alone: a sublattice of index 2, no norm
+    # 1; the irreducibles are the only completion by the dual lattice
+    X3 = [[1, 1, 1], [1, -1, 1], [2, 0, -1]]
+    @test irreducibles(h, inducedCyclic(h)) == X3
+    cands = inducedCyclic(h)
+    @test !OrbitAl.charweyl.latticeRound!(h, Vector{Int}[], cands)
+    @test length(cands) == 3 && all(x -> scalarProduct(h, x, x) > 1, cands)
+    @test map(Set, completions(h, Vector{Int}[], cands)) == [Set(X3)]
+    @test isempty(completions(h, [[1, 1, 1]], cands))         # rank 3, not 2
+    @test adams(h, [2, 0, -1], 3) == [2, 0, 2]
+    # the vectors of norm 2 of the hexagonal lattice, up to sign
+    @test sort(OrbitAl.charweyl.shortVectors([2 1; 1 2], 2)) ==
+          [[-1, 1], [0, 1], [1, 0]]
     @test irreducibles(h, vcat([[1, 1, 1]], inducedCyclic(h))) == [[1, 1, 1], [1, -1, 1], [2, 0, -1]]
     # the rows of a matrix; the identity must come first; lengths, integrality
     @test irreducibles(h, eachrow([1 1 1; 3 1 0])) == [[1, 1, 1], [1, -1, 1], [2, 0, -1]]

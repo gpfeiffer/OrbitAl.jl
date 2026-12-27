@@ -22,7 +22,7 @@
 module charweyl
 
 export ClassHead, scalarProduct, inducedCyclic, induced, symmetrizations
-export irreducibles
+export adams, irreducibles, completions
 export coxeterClassHead, exteriorPowers, charTableE
 
 import Base.Checked: checked_mul, checked_add
@@ -30,7 +30,7 @@ using Base.GMP: MPZ
 using ..permutation
 using ..cyclotomics: Cyc, E, conductor, coefficients, galoisOrbit,
     zumbroichBase
-using ..modn: mobius, totient
+using ..modn: mobius, totient, primePowers
 using ..chartab: CharTable
 using ..syt: partitions
 using ..charsym: charTableSymmetric
@@ -203,6 +203,26 @@ function symmetrizations(h::ClassHead, chi)
         error("symmetrizations: not a character")
     return [(s + t) ÷ 2 for (s, t) in vals], [(s - t) ÷ 2 for (s, t) in vals]
 end
+
+"""
+    adams(h::ClassHead, chi, k)
+
+The Adams operation ``ψ^k``: the class function ``g ↦ χ(g^k)``.  For a
+character ``χ`` it is a virtual character: ``ψ^2 χ`` is the symmetric
+minus the antisymmetric square.  Its values are those of `chi`, permuted
+by the power maps.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.charweyl
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> print(adams(h, [2, 0, -1], 2))
+[2, 2, -1]
+```
+"""
+adams(h, chi, k) = [chi[pw[mod(k, length(pw)) + 1]] for pw in h.pw]
 
 ##  -- the reduction --
 
@@ -435,16 +455,136 @@ function latticeRound!(h, irr, cands)
     return length(irr) > n0
 end
 
+##  -- completing the table --
+
+##  v / q, or nothing if the values are not integral
+divideExact(v::AbstractVector{<:Integer}, q) =
+    all(x -> iszero(x % q), v) ? v .÷ q : nothing
+function divideExact(v::AbstractVector{<:Cyc}, q)
+    all(x -> all(c -> iszero(c % q), x.cofs), v) || return nothing
+    return [Cyc(x.n, x.exps, x.cofs .÷ q) for x in v]
+end
+
+##  the symmetric and the antisymmetric square of chi, or nothing if chi
+##  is not a virtual character
+function squares(h, chi)
+    chi2 = adams(h, chi, 2)
+    s, a = divideExact(chi .^ 2 .+ chi2, 2), divideExact(chi .^ 2 .- chi2, 2)
+    return isnothing(s) || isnothing(a) ? nothing : (s, a)
+end
+
+##  the vectors x != 0 of Z^n, up to sign, with x G x' = b, for a positive
+##  definite rational matrix G: Fincke-Pohst, on the exact form
+##  Q(x) = sum q[i, i] (x_i + sum_(j > i) q[i, j] x_j)^2 (Cohen, Algorithm
+##  2.7.5); floats only bound the ranges of the coordinates
+function shortVectors(G, b)
+    n = size(G, 1)
+    q = Matrix{Q}(G)
+    for i in 1:n
+        for j in i+1:n
+            q[j, i] = q[i, j]
+            q[i, j] /= q[i, i]
+        end
+        for k in i+1:n, l in k:n
+            q[k, l] -= q[k, i] * q[i, l]
+        end
+    end
+    out, x = Vector{Int}[], zeros(Int, n)
+    function search(i, t)        # t is left for the coordinates 1:i
+        if i == 0
+            iszero(t) && any(!iszero, x) && push!(out, copy(x))
+            return
+        end
+        c = -sum((q[i, j] * x[j] for j in i+1:n); init = zero(Q))
+        w = sqrt(Float64(t / q[i, i])) + 1
+        for v in floor(Int, c - w):ceil(Int, c + w)
+            s = t - q[i, i] * (v - c)^2
+            s >= 0 || continue
+            x[i] = v
+            search(i - 1, s)
+        end
+        x[i] = 0
+    end
+    search(n, Q(b))
+    return filter(x -> x[findlast(!iszero, x)] > 0, out)
+end
+
+"""
+    completions(h, irr, cands; limit = 30)
+
+All ways to complete the irreducibles `irr` to a full set, where `cands`
+is a basis of the virtual characters orthogonal to `irr` found so far, of
+rank `m`, the number of irreducibles missing.  Each missing irreducible is
+a vector of norm 1 in the dual of the lattice spanned by `cands`, as its
+scalar products with them are integers: these are enumerated, and kept if
+their values are algebraic integers, their degree divides the group order,
+and their squares decompose into `irr` with multiplicities ``≥ 0``.  The
+result are the sets of `m` orthonormal ones among them for which the
+squares of all characters decompose with multiplicities ``≥ 0``.  Empty if
+`cands` has another rank or `m > limit`, as the enumeration grows with `m`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.charweyl
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> cands = [[3, 1, 0], [3, -1, 0], [2, 0, 2]];   # index 2, no norm 1
+
+julia> completions(h, Vector{Int}[], cands)
+1-element Vector{Vector{Vector{Int64}}}:
+ [[2, 0, -1], [1, 1, 1], [1, -1, 1]]
+```
+"""
+function completions(h, irr, cands; limit = 30)
+    m = length(h.lens) - length(irr)
+    length(cands) == m && 0 < m <= limit || return typeof(irr)[]
+    G = [scalarProduct(h, x, y) for x in cands, y in cands]
+    A = inv(G)                 # the Gram matrix of the dual basis
+    den = lcm(denominator.(A))
+    adj = numerator.(den .* A)
+    decomposes(x, chars) = all(chi -> (c = scalarProduct(h, x, chi);
+                                       isinteger(c) && c >= 0), chars)
+    found = eltype(irr)[]
+    for c in shortVectors(A, 1)
+        a = adj * c
+        chi = divideExact(sum(a[i] .* cands[i] for i in 1:m), den)
+        isnothing(chi) && continue
+        d = Integer(chi[1])
+        d < 0 && (chi = -chi; d = -d)
+        d > 0 && iszero(h.N % d) || continue
+        sq = squares(h, chi)
+        isnothing(sq) || !all(x -> decomposes(x, irr), sq) ||
+            push!(found, chi)
+    end
+    orth = [iszero(scalarProduct(h, x, y)) for x in found, y in found]
+    sets = typeof(irr)[]
+    function pick(s)
+        length(s) == m && return push!(sets, found[s])
+        for i in (isempty(s) ? 0 : s[end])+1:length(found)
+            all(orth[i, j] for j in s) && pick([s; i])
+        end
+    end
+    pick(Int[])
+    return filter(sets) do new
+        all(x -> decomposes(x, new), sq for chi in new
+                                         for sq in squares(h, chi))
+    end
+end
+
 """
     irreducibles(h::ClassHead, chars; extra = Vector{Int}[], verbose = false)
 
 The rational irreducible characters found from the characters `chars`:
 reduced by the irreducibles found so far, then with the tensor products and
 symmetrizations of the new irreducibles with all, and with LLL on the
-lattice spanned by what is left, as long as new irreducibles appear; the
-characters `extra` are added once when this stalls.  Returns the
-irreducibles found, sorted by degree, the trivial character first; all of
-them, if the sources suffice.
+lattice spanned by what is left, as long as new irreducibles appear.  When
+this stalls, the Adams operations ``ψ^p`` ([`adams`](@ref)) of all, for the
+primes ``p`` dividing the group order, are added once, and then the
+characters `extra`.  If irreducibles are still missing, and their number is
+the rank of the lattice that is left, they are its [`completions`](@ref),
+if there is only one.  Returns the irreducibles found, sorted by degree,
+the trivial character first; all of them, if the sources suffice.
 
 # Examples
 ```jldoctest
@@ -472,7 +612,7 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
         flush(stdout)
     end
     say("from the characters given")
-    done = 0
+    done, adamsDone = 0, false
     while length(irr) < r
         n0 = length(irr)
         new = irr[done+1:end]
@@ -489,13 +629,27 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
         while length(irr) < r && latticeRound!(h, irr, cands)
             say("with LLL")
         end
-        if length(irr) == n0
-            isempty(extra) && break
+        length(irr) == n0 || continue
+        if !adamsDone
+            adamsDone = true
+            ps = [p for (p, _) in primePowers(h.N)]
+            append!(cands, unique([adams(h, chi, p)
+                                   for chi in [irr; cands] for p in ps]))
+            sweep!(h, irr, cands)
+            say("with Adams operations")
+        elseif !isempty(extra)
             append!(cands, extra)
             extra = Vector{Int}[]
             sweep!(h, irr, cands)
             say("with the extra characters")
+        else
+            break
         end
+    end
+    if length(irr) < r
+        sets = completions(h, irr, cands)
+        length(sets) == 1 && append!(irr, sets[1])
+        say("from the dual lattice, $(length(sets)) ways")
     end
     return sort!(irr, by = chi -> (chi[1], -chi))
 end

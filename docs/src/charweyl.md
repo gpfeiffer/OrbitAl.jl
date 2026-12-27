@@ -17,6 +17,13 @@ is the approach of the character table functions of GAP (`InducedCyclic`,
 `Reduced`, `Tensored`, `LLL`), here for rational characters as `Int`
 vectors.
 
+When this stalls, the Adams operations ``ψ^p`` ([`adams`](@ref)) add
+virtual characters that tensor products do not give.  And when the
+irreducibles still missing are as many as the rank of the lattice left,
+each of them is a vector of norm 1 in its dual lattice:
+[`completions`](@ref) enumerates these exactly and finds the orthonormal
+sets of them whose squares decompose with multiplicities ``≥ 0``.
+
 The reduction itself, the internal `sweep!` and `latticeRound!`, also takes
 characters with irrational values, as vectors of cyclotomics `Cyc`: an
 irreducible is then added together with its Galois conjugates.  Their
@@ -45,7 +52,9 @@ OrbitAl.charweyl.scalarProduct
 OrbitAl.charweyl.inducedCyclic
 OrbitAl.charweyl.induced
 OrbitAl.charweyl.symmetrizations
+OrbitAl.charweyl.adams
 OrbitAl.charweyl.irreducibles
+OrbitAl.charweyl.completions
 OrbitAl.charweyl.coxeterClassHead
 OrbitAl.charweyl.exteriorPowers
 OrbitAl.charweyl.charTableE

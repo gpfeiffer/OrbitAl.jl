@@ -35,9 +35,12 @@
 ##     simple eigenvalue |D| chi(d) / chi(1); the characters induced from
 ##     cyclic subgroups; and products of the smallest irreducibles.
 ##  5. The virtual characters found may span a sublattice only, of index 12
-##     for Fi22 and 2 for Fi23.  All ways to extend it to a lattice with an
-##     orthonormal basis are tried, prime by prime; only one of them gives
-##     characters whose squares decompose with multiplicities >= 0.
+##     for Fi22 and 2 for Fi23.  The Adams operations psi^p (`adams`), for
+##     the primes p dividing |G|, of all add more, and LLL again; what is
+##     still missing is found by `completions`: each missing irreducible is
+##     a vector of norm 1 in the dual lattice, and only one orthonormal set
+##     of them gives characters whose squares decompose with
+##     multiplicities >= 0.
 ##
 ##  Classes are tested for merging in step 3 only if their centralizer
 ##  seems to have order at most `LIMIT`.  This suffices, as the squares of
@@ -54,7 +57,7 @@ using OrbitAl, OrbitAl.permgroup, OrbitAl.simsgroup, OrbitAl.cyclotomics
 using OrbitAl.enumerator: coset_table, perms
 using OrbitAl.chartab: CharTable, charpoly_mod, evalpoly_mod, nullspace_mod
 using OrbitAl.modn: primePowers
-using OrbitAl.charweyl: sweep!, latticeRound!
+using OrbitAl.charweyl: sweep!, latticeRound!, adams, completions
 import OrbitAl.charweyl: scalarProduct
 
 const C = Cyc{BigInt}
@@ -422,62 +425,6 @@ function products(h, irr, k)
     return append!(chars, [y for x in small for y in squares(h, x)])
 end
 
-##  -- 5. the last step --
-
-##  whether the scalar products of psi, and of its squares, with `chars`
-##  are integers
-function isVirtual(h, psi, chars)
-    ss = squares(h, psi)
-    any(isnothing, ss) && return false
-    return isinteger(scalarProduct(h, psi, psi)) &&
-           all(isinteger(scalarProduct(h, x, chi))
-               for x in (psi, ss...), chi in chars)
-end
-
-##  the determinant of a rational matrix
-function determinant(A)
-    A = copy(A)
-    d = one(eltype(A))
-    for k in axes(A, 1)
-        i = findfirst(!iszero, A[k:end, k])
-        isnothing(i) && return zero(d)
-        i > 1 && (A[[k, k+i-1], :] = A[[k+i-1, k], :]; d = -d)
-        d *= A[k, k]
-        for j in k+1:size(A, 1)
-            A[j, :] -= A[j, k] / A[k, k] * A[k, :]
-        end
-    end
-    return d
-end
-
-##  all lists of irreducibles that extend `irr` and span a lattice with the
-##  virtual characters `cands`, a basis of the rest: the index of the
-##  lattice is made smaller by adding psi / q, for a prime q dividing it
-function completions(h, irr, cands)
-    isempty(cands) && return [irr]
-    gram = [scalarProduct(h, x, y) for x in cands, y in cands]
-    index = isqrt(numerator(determinant(gram)))
-    index == 1 && return typeof(irr)[]
-    q = primePowers(Int(index))[1][1]
-    res = typeof(irr)[]
-    for t in Iterators.product(fill(0:q-1, length(cands))...)
-        i = findfirst(!iszero, t)
-        !isnothing(i) && t[i] == 1 || continue       # psi up to scalars
-        psi = divided(sum(C(c) .* x for (c, x) in zip(t, cands)), q)
-        !isnothing(psi) && isVirtual(h, psi, [irr; cands]) || continue
-        irr1, cands1 = copy(irr), [cands; [psi]]
-        while latticeRound!(h, irr1, cands1) end
-        append!(res, completions(h, irr1, cands1))
-    end
-    return unique(Set, res)
-end
-
-##  whether the squares of the characters `new` decompose into the
-##  irreducibles `irr`, with multiplicities >= 0
-decompose(h, new, irr) =
-    all((m = scalarProduct(h, x, chi); isinteger(m) && m >= 0)
-        for psi in new for x in squares(h, psi) for chi in irr)
-
 ##  -- all steps --
 
 """
@@ -521,12 +468,18 @@ function chartabFi((name, arms, N, allInner); verbose = true)
     say("$(length(irr)) with induced characters and products")
     while length(irr) < r && latticeRound!(h, irr, cands) end
     say("$(length(irr)) after LLL")
-    full = filter(completions(h, irr, cands)) do chars
-        sum(Integer(chi[1])^2 for chi in chars) == N &&
-            decompose(h, chars[length(irr)+1:end], chars)
+    ps = [p for (p, _) in primePowers(N)]
+    append!(cands, [adams(h, chi, p) for chi in [irr; cands] for p in ps])
+    sweep!(h, irr, cands)
+    while length(irr) < r && latticeRound!(h, irr, cands) end
+    say("$(length(irr)) with Adams operations")
+    if length(irr) < r
+        sets = completions(h, irr, cands)
+        err() = ErrorException("$(length(sets)) ways to complete the table")
+        length(sets) == 1 || throw(err())
+        append!(irr, sets[1])
     end
-    length(full) == 1 || error("$(length(full)) ways to complete the table")
-    irr = sort(full[1], by = chi -> Integer(chi[1]))
+    irr = sort(irr, by = chi -> Integer(chi[1]))
     say("$(length(irr)) irreducibles")
     X = Cyc{Int}.(permutedims(reduce(hcat, irr)))
     return CharTable(G, [Perm(Int.(g)) for g in reps], h.lens, ords, X)
