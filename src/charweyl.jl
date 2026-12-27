@@ -224,7 +224,10 @@ julia> print(adams(h, [2, 0, -1], 2))
 """
 adams(h, chi, k) = [chi[pw[mod(k, length(pw)) + 1]] for pw in h.pw]
 
-##  -- the reduction --
+#############################################################################
+##
+##  The reduction.
+##
 
 ##  psi minus its projections onto the irreducibles
 function reduceBy(h, irr, psi)
@@ -236,7 +239,10 @@ function reduceBy(h, irr, psi)
     return psi
 end
 
-##  -- where rational and cyclotomic characters differ --
+#############################################################################
+##
+##  Where rational and cyclotomic characters differ.
+##
 
 ##  the Galois conjugates of a character, itself first
 galoisConjugates(chi::AbstractVector{<:Integer}) = [chi]
@@ -269,7 +275,10 @@ function sweep!(h, irr, cands)
     return cands
 end
 
-##  -- the lattice step --
+#############################################################################
+##
+##  The lattice step.
+##
 
 ##  the characters vs as integer vectors xs, with the scalar product as an
 ##  integral form: (x, y) = x . A y / den, the images A x in axs; and the
@@ -455,7 +464,10 @@ function latticeRound!(h, irr, cands)
     return length(irr) > n0
 end
 
-##  -- completing the table --
+#############################################################################
+##
+##  Completing the table.
+##
 
 ##  v / q, or nothing if the values are not integral
 divideExact(v::AbstractVector{<:Integer}, q) =
@@ -654,7 +666,10 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
     return sort!(irr, by = chi -> (chi[1], -chi))
 end
 
-##  -- Coxeter groups --
+#############################################################################
+##
+##  Coxeter groups.
+##
 
 """
     coxeterClassHead(W)

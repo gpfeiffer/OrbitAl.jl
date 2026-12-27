@@ -69,7 +69,10 @@ const LIMIT = 150
 const FI22 = ("Fi22", (3, 3, 2), 64561751654400, false)
 const FI23 = ("Fi23", (4, 3, 2), 4089470473293004800, true)
 
-##  -- 1. the group on its transpositions --
+#############################################################################
+##
+##  1. The group on its transpositions.
+##
 
 ##  the presentation of Y_pqr with the spider relation, the centre being
 ##  node 1, and the last node of the first arm
@@ -130,7 +133,10 @@ function pointTable(S)
     return T
 end
 
-##  -- 2. the classes --
+#############################################################################
+##
+##  2. The classes.
+##
 
 ##  a colour for each point x: that of its cycle under g, from its length l
 ##  and the i <= l/2 for which x and x^(g^i) commute
@@ -206,7 +212,10 @@ function classLengths(a)
     return Integer.(lens)
 end
 
-##  -- 3. conjugacy --
+#############################################################################
+##
+##  3. Conjugacy.
+##
 
 ##  the powers g^0, ..., g^(o-1)
 function powers(g, o)
@@ -350,7 +359,10 @@ function separate(T, merged, number, lens, inner)
     return reps, cents, [j for (_, _, j, _) in list], classOf
 end
 
-##  -- 4. the characters --
+#############################################################################
+##
+##  4. The characters.
+##
 
 ##  class lengths, centralizer orders and power maps, as `ClassHead`, but
 ##  with big integers
@@ -426,7 +438,10 @@ function products(h, irr, k)
     return append!(chars, [y for x in small for y in squares(h, x)])
 end
 
-##  -- all steps --
+#############################################################################
+##
+##  All steps.
+##
 
 """
     chartabFi((name, arms, N, allInner); verbose = true)

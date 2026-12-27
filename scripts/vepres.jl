@@ -83,7 +83,10 @@ function Base.show(io::IO, P::ModulePresentation)
           "$(length(P.modrels)) module relators)")
 end
 
-##  -- the scanner --
+#############################################################################
+##
+##  The scanner.
+##
 
 ##  the generator names of the generators section: single capital
 ##  letters, and runs of lower-case letters, separated by spaces, ',' or ';'
@@ -124,7 +127,10 @@ function tokens(s, names)
     return toks
 end
 
-##  -- the parser: elements as Dicts from words to coefficients --
+#############################################################################
+##
+##  The parser: elements as Dicts from words to coefficients.
+##
 
 mutable struct Parser{C}
     toks::Vector{Tuple{Symbol, Any}}

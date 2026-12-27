@@ -165,7 +165,10 @@ Base.show(io::IO, g::D3Graph) =
     print(io, "D3Graph with ", length(g.labels), " nodes and ",
           length(g.links), " links")
 
-##  -- JSON, for the few kinds of values that occur here --
+#############################################################################
+##
+##  JSON, for the few kinds of values that occur here.
+##
 
 function json(io::IO, s::AbstractString)
     print(io, '"')
@@ -232,7 +235,10 @@ function bends(links)
     return bend
 end
 
-##  -- a picture: a layout computed here, drawn as SVG --
+#############################################################################
+##
+##  A picture: a layout computed here, drawn as SVG.
+##
 
 ##  d3's palettes: schemeCategory10 for the links, schemeTableau10 for the
 ##  node groups; beyond ten, hues 137.508 degrees (the golden angle) apart,
@@ -498,7 +504,10 @@ function svg(io::IO, g::D3Graph)
     println(io, "</svg>")
 end
 
-##  -- the page --
+#############################################################################
+##
+##  The page.
+##
 
 const PAGE_HEAD = raw"""
 <!DOCTYPE html>

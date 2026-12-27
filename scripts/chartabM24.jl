@@ -99,7 +99,10 @@ function inducedLinear(cents, pw)
     return chars
 end
 
-##  -- M24 --
+#############################################################################
+##
+##  M24.
+##
 
 """
     chartabM24(; D = 10^6, verbose = true)
