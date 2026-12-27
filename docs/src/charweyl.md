@@ -7,15 +7,23 @@ some characters: induced from subgroups with known tables
 [`symmetrizations`](@ref).  [`irreducibles`](@ref) reduces them by the
 irreducibles found so far, anything of norm 1 being one up to sign, and
 when that stalls, it reduces the lattice they span by LLL, whose vectors of
-norm 1 are irreducibles again.  The lattice step needs a Z-basis of the
-span of all the characters, not of an independent subset, which may span a
-sublattice of larger index.  This is the approach of the character table
-functions of GAP (`InducedCyclic`, `Reduced`, `Tensored`, `LLL`), here for
-rational characters as `Int` vectors.
+norm 1 are irreducibles again.  The lattice step is an integral LLL that
+takes dependent vectors (Cohen's Algorithms 2.6.7 and 2.6.8): the
+characters are inserted one at a time, in the order of their norms, into a
+reduced basis, and a vector that depends on it is reduced to 0 and dropped,
+or else refines the lattice.  It works on integer coordinates, with the
+scalar product as an integral form, and all its numbers are integers.  This
+is the approach of the character table functions of GAP (`InducedCyclic`,
+`Reduced`, `Tensored`, `LLL`), here for rational characters as `Int`
+vectors.
 
 The reduction itself, the internal `sweep!` and `latticeRound!`, also takes
-characters with irrational values, as vectors of cyclotomics `Cyc{Int}`: an
-irreducible is then added together with its Galois conjugates.  The script
+characters with irrational values, as vectors of cyclotomics `Cyc`: an
+irreducible is then added together with its Galois conjugates.  Their
+coordinates are the coefficients on the Zumbroich basis; as the scalar
+product of two characters is rational, it is the mean of its Galois
+conjugates, which makes it an integral form on these coordinates, with
+the Ramanujan sums as the traces of the roots of unity.  The script
 `scripts/chartabM24.jl` finds the table of ``M_{24}`` in this way.
 
 For the Weyl groups of type ``E``, [`charTableE`](@ref) takes the classes

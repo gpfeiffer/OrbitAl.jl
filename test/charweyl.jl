@@ -49,6 +49,14 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test length(irr) == 1 && OrbitAl.charweyl.latticeRound!(ha, irr, cands)
     @test Set(irr) == Set(X) && isempty(cands)
 
+    # LLL with dependent vectors: the even sublattice of Z^2, from five
+    # vectors, one of them 0; the Gram matrix is reduced, of determinant 4
+    vs = [big.(v) for v in ([2, 0], [0, 2], [1, 1], [3, 3], [0, 0])]
+    b = OrbitAl.charweyl.lll(vs, vs, 1)
+    @test length(b) == 2 && sort([sum(x .* x) for x in b]) == [2, 2] &&
+          abs(b[1][1] * b[2][2] - b[1][2] * b[2][1]) == 2
+    @test_throws ErrorException OrbitAl.charweyl.lll(vs, vs, 3)
+
     # E6 against Dixon, with the classes matched by coxeterMinRep
     t = charTableE(6)
     W = t.group

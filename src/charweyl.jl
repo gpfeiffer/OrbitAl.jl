@@ -8,15 +8,16 @@
 #D  This package is developed, documented and tested with Claude Code.
 ##
 ##  Induce, tensor and symmetrize characters, reduce them by the irreducibles
-##  found, and reduce the lattice they span by LLL, from a Z-basis kept as
-##  coordinates in an independent subset (linear Union-Find); for Int
-##  characters (the Weyl groups E6, E7, E8) and, in the reduction, Cyc{Int}
-##  ones (scripts/chartabM24.jl).  The details are on the docs page,
-##  docs/src/charweyl.md.
+##  found, and reduce the lattice they span by an integral LLL that takes
+##  dependent vectors, on integer coordinates; for Int characters (the Weyl
+##  groups E6, E7, E8) and, in the reduction, Cyc ones
+##  (scripts/chartabM24.jl, scripts/chartabFi.jl).  The details are on the
+##  docs page, docs/src/charweyl.md.
 ##
 ##  References: the character table functions of GAP (InducedCyclic,
 ##  Reduced, Tensored, Symmetrizations, LLL); H. Cohen, A course in
-##  computational algebraic number theory, Algorithm 2.6.3 (LLL).
+##  computational algebraic number theory, Algorithms 2.6.7 (integral LLL)
+##  and 2.6.8 (MLLL, dependent vectors).
 ##
 module charweyl
 
@@ -25,11 +26,11 @@ export irreducibles
 export coxeterClassHead, exteriorPowers, charTableE
 
 import Base.Checked: checked_mul, checked_add
+using Base.GMP: MPZ
 using ..permutation
-using ..cyclotomics: Cyc, conductor, coefficients, galoisOrbit
+using ..cyclotomics: Cyc, E, conductor, coefficients, galoisOrbit,
+    zumbroichBase
 using ..modn: mobius, totient
-using ..sparsevec: SparseVec, dense
-using ..unionfind: Eliminator, coordinates!
 using ..chartab: CharTable
 using ..syt: partitions
 using ..charsym: charTableSymmetric
@@ -221,21 +222,6 @@ end
 galoisConjugates(chi::AbstractVector{<:Integer}) = [chi]
 galoisConjugates(chi::AbstractVector{<:Cyc}) = galoisOrbit(chi)
 
-##  characters as rational vectors: their values, or for cyclotomic values
-##  their coefficients on the Zumbroich basis of Q(E(e_k)), e_k the lcm of
-##  the conductors of the values on class k, one block of e_k positions for
-##  each class (the bases of Q(E(n)) for n | e_k are not part of that of
-##  Q(E(e_k)), so a common field is needed for the map to be linear)
-rationalVecs(vs::AbstractVector{<:AbstractVector{<:Integer}}) =
-    [SparseVec(Q.(v)) for v in vs]
-function rationalVecs(vs::AbstractVector{<:AbstractVector{<:Cyc}})
-    es = [lcm([conductor(v[k]) for v in vs]) for k in eachindex(vs[1])]
-    return map(vs) do v
-        cs = reduce(vcat, [coefficients(v[k], es[k]) for k in eachindex(v)])
-        SparseVec(Q.(cs))
-    end
-end
-
 ##  add an irreducible (up to sign) and its Galois conjugates, unless known
 function addIrr!(irr, chi)
     Integer(chi[1]) < 0 && (chi = -chi)
@@ -263,114 +249,188 @@ function sweep!(h, irr, cands)
     return cands
 end
 
-##  a Z-basis of the lattice spanned by cands: an independent subset B and
-##  the coordinates of all candidates in B, by linear Union-Find with
-##  witnesses (`coordinates!`, as in `linear.spinning_with_images`), cleared
-##  of denominators and brought to echelon form over Z.  Returns B, the basis
-##  as coordinates in B, and the Gram matrix of B.
-function zBasis(h, cands)
-    B = eltype(cands)[]
-    E = Eliminator{Q}()                            # the span of B
-    cs = [coordinates!(E, B, v, rv)
-          for (v, rv) in zip(cands, rationalVecs(cands))]
-    d = length(B)
-    coords = [dense(c, d) for c in cs]
-    Gm = Q[scalarProduct(h, u, v) for u in B, v in B]
-    D = lcm([denominator(c) for v in coords for c in v])
-    rows = [BigInt.(D .* v) for v in coords]
-    out = Vector{BigInt}[]
-    for c in 1:d
-        while true
-            nz = [v for v in rows if !iszero(v[c])]
-            length(nz) <= 1 && break
-            p = argmin(v -> abs(v[c]), nz)
-            for v in rows
-                v === p || iszero(v[c]) || (v .-= div(v[c], p[c]) .* p)
-            end
-        end
-        i = findfirst(v -> !iszero(v[c]), rows)
-        i === nothing && continue
-        push!(out, rows[i])
-        deleteat!(rows, i)
+##  -- the lattice step --
+
+##  the characters vs as integer vectors xs, with the scalar product as an
+##  integral form: (x, y) = x . A y / den, the images A x in axs; and the
+##  way back.  Cyc values are written on the Zumbroich basis of Q(E(e_k)),
+##  e_k the lcm of the conductors on class k.  As the scalar product of
+##  two characters is rational, it is its own mean over the Galois group,
+##  and the trace of E(e)^m over Q(E(e)) is the Ramanujan sum c_e(m): so
+##  A is block diagonal, with the blocks
+##  lens[k] / totient(e_k) * c_e(a - b) for the basis exponents a, b.
+function latticeCoordinates(h,
+                            vs::AbstractVector{<:AbstractVector{<:Integer}})
+    xs = [BigInt.(v) for v in vs]
+    back(x) = eltype(eltype(vs)).(x)
+    return xs, [h.lens .* x for x in xs], h.N, back
+end
+
+function latticeCoordinates(h,
+                            vs::AbstractVector{<:AbstractVector{<:Cyc}})
+    r = length(h.lens)
+    es = [lcm([conductor(v[k]) for v in vs]) for k in 1:r]
+    bases = [zumbroichBase(e) for e in es]
+    L = lcm(totient.(es))
+    blocks = map(1:r) do k
+        e, f = es[k], h.lens[k] * (L ÷ totient(es[k]))
+        [f * ramanujan(e, mod(a - b, e)) for a in bases[k], b in bases[k]]
     end
-    return B, Q[v[j] // D for v in out, j in 1:d], Gm
+    ranges = [sum(length, bases[1:k-1]; init = 0) .+ eachindex(bases[k])
+              for k in 1:r]
+    coeffs(v, k) = BigInt.(coefficients(v[k], es[k])[bases[k] .+ 1])
+    coords(v) = reduce(vcat, [coeffs(v, k) for k in 1:r])
+    image(x) = reduce(vcat, [G * x[rg] for (rg, G) in zip(ranges, blocks)])
+    function back(x)
+        T = eltype(eltype(vs))
+        return [T(sum(Cyc(x[rg[a]]) * E(es[k])^e
+                      for (a, e) in enumerate(bases[k])))
+                for (k, rg) in enumerate(ranges)]
+    end
+    xs = coords.(vs)
+    return xs, image.(xs), h.N * L, back
 end
 
-##  the class function with coordinates x in B, with values of the type of
-##  those of B (an InexactError unless integral)
-function combine(B, x)
-    v = sum(x[j] .* B[j] for j in eachindex(B) if !iszero(x[j]))
-    return eltype(eltype(B)).(v)
+##  x . y and x -= q y for BigInt vectors, in place: their entries must be
+##  numbers of their own, not shared with any other vector
+function dotz(x, y)
+    s, t = big(0), big(0)
+    @inbounds for i in eachindex(x, y)
+        MPZ.mul!(t, x[i], y[i])
+        MPZ.add!(s, t)
+    end
+    return s
 end
 
-##  LLL reduction (delta = 3/4) of an independent basis with Gram matrix Gm,
-##  after Cohen, Algorithm 2.6.3: mu and the squared Gram-Schmidt norms nrm
-##  computed once, then updated by each size reduction and swap.  Returns T,
-##  the new basis being T * (old).
-function lll(Gm)
-    n = size(Gm, 1)
-    T = BigInt[i == j for i in 1:n, j in 1:n]
-    mu = zeros(Q, n, n)
-    nrm = zeros(Q, n)
-    for i in 1:n
-        for j in 1:i-1
-            t = sum((mu[j, k] * mu[i, k] * nrm[k] for k in 1:j-1);
-                    init = zero(Q))
-            mu[i, j] = (Gm[i, j] - t) / nrm[j]
+function submul!(x, q, y)
+    t = big(0)
+    @inbounds for i in eachindex(x, y)
+        MPZ.mul!(t, q, y[i])
+        MPZ.sub!(x[i], t)
+    end
+    return x
+end
+
+##  integral LLL reduction (delta = 3/4) of the lattice spanned by the
+##  integer vectors vs, which may be dependent, with the scalar product
+##  (x, y) = x . A y / den, avs the images A x: after Cohen, Algorithms
+##  2.6.7 and 2.6.8, with lam[k][j] = d_j mu_kj and d[k] the Gram
+##  determinant of b[1:k], all integers.  The vectors are inserted one at a
+##  time into a reduced basis.  A dependent one has d = 0; it stays on top
+##  and is reduced fully: to 0, and it is dropped, or into the span of some
+##  b[1:j], with b[j+1:k-1] put back into the queue.  Returns the basis.
+##
+##  This does the job of linear Union-Find (`unionfind.Eliminator`), over Z
+##  instead of a field: each new vector is reduced by the basis so far, the
+##  size reductions red! playing the part of the elimination by pivots, and
+##  is dropped if it becomes 0, or else joins the basis.  Two things differ.
+##  A vector in the rational span of the basis, but not in the lattice, is
+##  not dropped: it refines the lattice.  And the swaps, which have no
+##  counterpart in Union-Find, keep the basis reduced, so its vectors stay
+##  short; an independent subset of the vectors, as Union-Find keeps, spans
+##  a sublattice of larger index, with long vectors.
+function lll(vs, avs, den)
+    b, ab = Vector{BigInt}[], Vector{BigInt}[]
+    lam, d = Vector{BigInt}[], BigInt[]
+    D(j) = j == 0 ? big(1) : d[j]
+    function scalar(x, ay)
+        q, r = divrem(dotz(x, ay), den)
+        iszero(r) || error("lll: not a virtual character")
+        return q
+    end
+    function gramSchmidt!(k)
+        row = zeros(BigInt, k - 1)
+        u = big(0)
+        for j in 1:k
+            u = scalar(b[j], ab[k])
+            for i in 1:j-1
+                u = div(D(i) * u - row[i] * (j < k ? lam[j][i] : row[i]),
+                        D(i - 1))
+            end
+            j < k && (row[j] = u)
         end
-        t = sum((mu[i, k]^2 * nrm[k] for k in 1:i-1); init = zero(Q))
-        nrm[i] = Gm[i, i] - t
-        nrm[i] > 0 || error("lll: the basis is not independent")
+        push!(lam, row)
+        push!(d, u)
     end
     function red!(k, l)               # b_k -= q b_l
-        abs(mu[k, l]) > 1//2 || return
-        q = round(BigInt, mu[k, l])
-        @views T[k, :] .-= q .* T[l, :]
-        mu[k, l] -= q
+        2 * abs(lam[k][l]) > d[l] || return
+        q = div(lam[k][l], d[l], RoundNearest)
+        submul!(b[k], q, b[l])
+        submul!(ab[k], q, ab[l])
+        lam[k][l] -= q * d[l]
         for i in 1:l-1
-            mu[k, i] -= q * mu[l, i]
+            lam[k][i] -= q * lam[l][i]
         end
     end
     function swap!(k)                 # exchange b_k and b_(k-1)
-        T[k-1, :], T[k, :] = T[k, :], T[k-1, :]
+        b[k-1], b[k] = b[k], b[k-1]
+        ab[k-1], ab[k] = ab[k], ab[k-1]
         for j in 1:k-2
-            mu[k-1, j], mu[k, j] = mu[k, j], mu[k-1, j]
+            lam[k-1][j], lam[k][j] = lam[k][j], lam[k-1][j]
         end
-        m = mu[k, k-1]
-        new = nrm[k] + m^2 * nrm[k-1]
-        mu[k, k-1] = m * nrm[k-1] / new
-        nrm[k] = nrm[k-1] * nrm[k] / new
-        nrm[k-1] = new
-        for i in k+1:n
-            t = mu[i, k]
-            mu[i, k] = mu[i, k-1] - m * t
-            mu[i, k-1] = t + mu[k, k-1] * mu[i, k]
+        m = lam[k][k-1]
+        new = div(D(k - 2) * d[k] + m^2, d[k-1])
+        for i in k+1:length(b)        # d[k] = 0 only for k on top
+            t = lam[i][k]
+            lam[i][k] = div(d[k] * lam[i][k-1] - m * t, d[k-1])
+            lam[i][k-1] = div(new * t + m * lam[i][k], d[k])
         end
+        d[k-1] = new
     end
-    k = 2
-    while k <= n
-        red!(k, k - 1)
-        if nrm[k] < (3//4 - mu[k, k-1]^2) * nrm[k-1]
-            swap!(k)
-            k = max(k - 1, 2)
-        else
-            for l in k-2:-1:1
-                red!(k, l)
+    function drop!(js)
+        foreach(x -> deleteat!(x, js), (b, ab, lam, d))
+    end
+    own(x) = [MPZ.set(c) for c in x]
+    queue = [(own(v), own(av)) for (v, av) in zip(vs, avs)]
+    while !isempty(queue)
+        v, av = popfirst!(queue)
+        push!(b, v)
+        push!(ab, av)
+        k = length(b)
+        gramSchmidt!(k)
+        while true
+            if k == 1
+                iszero(d[1]) && drop!(1)
+                length(b) <= 1 && break
+                k = 2
             end
-            k += 1
+            k > length(b) && break
+            if k == length(b) && iszero(d[k])
+                for l in k-1:-1:1
+                    red!(k, l)
+                end
+                j = findlast(!iszero, lam[k])
+                isnothing(j) && (drop!(k); break)
+                prepend!(queue, zip(b[j+1:k-1], ab[j+1:k-1]))
+                drop!(j+1:k-1)
+                resize!(lam[end], j)
+                k = j + 1
+            else
+                red!(k, k - 1)
+            end
+            if 4 * (D(k - 2) * d[k] + lam[k][k-1]^2) < 3 * d[k-1]^2
+                swap!(k)
+                k = max(k - 1, 2)
+            else
+                for l in k-2:-1:1
+                    red!(k, l)
+                end
+                k += 1
+            end
         end
     end
-    return T
+    return b
 end
 
-##  one lattice step: the candidates are replaced by an LLL-reduced Z-basis
-##  of the lattice they span, and swept; true if new irreducibles were found
+##  one lattice step: the candidates are replaced by an LLL-reduced basis
+##  of the lattice they span, found from them in the order of their norms,
+##  and swept; true if new irreducibles were found
 function latticeRound!(h, irr, cands)
     isempty(cands) && return false
     n0 = length(irr)
-    B, M, GB = zBasis(h, cands)
-    T = lll(M * GB * permutedims(M))
-    copy!(cands, [combine(B, x) for x in eachrow(T * M)])
+    xs, axs, den, back = latticeCoordinates(h, cands)
+    p = sortperm([dotz(x, ax) for (x, ax) in zip(xs, axs)])
+    copy!(cands, back.(lll(xs[p], axs[p], den)))
     sweep!(h, irr, cands)
     return length(irr) > n0
 end
