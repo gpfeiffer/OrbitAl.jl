@@ -60,6 +60,39 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test length(irr) == 1 && OrbitAl.charweyl.latticeRound!(ha, irr, cands)
     @test Set(irr) == Set(X) && isempty(cands)
 
+    # completions with irrational values: C3, from a sublattice of index 2
+    h3 = ClassHead(3, [1, 1, 1], [[1], [1, 2, 3], [1, 3, 2]])
+    w = E(3)
+    X = [Cyc{Int}[1, 1, 1], Cyc{Int}[1, w, w^2], Cyc{Int}[1, w^2, w]]
+    sets = completions(h3, [X[1]], [X[2] + X[3], X[2] - X[3]])
+    @test map(Set, sets) == [Set(X[2:3])]
+    @test OrbitAl.charweyl.divideExact([2w, Cyc(4)], 2) == [w, 2]
+    @test isnothing(OrbitAl.charweyl.divideExact([2w, Cyc(3)], 2))
+
+    # the steps of `irreducibles`, as reported with `verbose = true`
+    function steps(args...; kwargs...)
+        mktemp() do _, io
+            irr = redirect_stdout(io) do
+                irreducibles(args...; verbose = true, kwargs...)
+            end
+            seekstart(io)
+            return irr, readlines(io)
+        end
+    end
+    triv = [[1, 1, 1]]
+    irr, out = steps(h, triv; extra = [[3, 1, 0]])
+    @test irr == X3 && out == [
+        "from the characters given: 1 irreducibles",
+        "with tensor products and symmetrizations: 1 irreducibles",
+        "with Adams operations: 1 irreducibles",
+        "with the extra characters: 2 irreducibles",
+        "with tensor products and symmetrizations: 3 irreducibles"]
+    irr, out = steps(h, inducedCyclic(h))
+    @test irr == X3 && out[end] == "with LLL: 3 irreducibles"
+    irr, out = steps(h, triv)          # not enough: two are missing
+    @test irr == triv &&
+          out[end] == "from the dual lattice, 0 ways: 1 irreducibles"
+
     # LLL with dependent vectors: the even sublattice of Z^2, from five
     # vectors, one of them 0; the Gram matrix is reduced, of determinant 4
     vs = [big.(v) for v in ([2, 0], [0, 2], [1, 1], [3, 3], [0, 0])]

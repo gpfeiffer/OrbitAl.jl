@@ -84,6 +84,26 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test issubset(["", "-", "/", "-/", "*"], names)
     @test OrbitAl.chartab.irrString!([], Cyc(0)) == "."
 
+    # the display: zeros as dots, names for irrational values, and a legend
+    # with their quadratic form, if they have one
+    @test repr(charTable(groups[2])) == """
+             1a  2a  3a
+        X.1   1   1   1
+        X.2   1  -1   1
+        X.3   2   .  -1"""
+    @test repr(charTable(groups[6])) == """
+             1a  3a  5a  5b  2a
+        X.1   1   1   1   1   1
+        X.2   3   .   A  *A  -1
+        X.3   3   .  *A   A  -1
+        X.4   4   1  -1  -1   .
+        X.5   5  -1   .   .   1
+
+        A = -E(5)-E(5)^4
+          = (1-Sqrt(5))/2 = -b5"""
+    @test endswith(repr(charTable(cyclicGroup(5))),
+                   "\n\nA = E(5)\nB = E(5)^2")
+
     # the degrees of S6 and M11
     @test sort(Int.(charTable(sym(6)).irrs[:, 1])) == [1, 1, 5, 5, 5, 5, 9, 9, 10, 10, 16]
     t = charTable(groups[end])
