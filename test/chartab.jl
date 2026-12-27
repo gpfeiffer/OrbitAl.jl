@@ -102,7 +102,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
         A = -E(5)-E(5)^4
           = (1-Sqrt(5))/2 = -b5"""
     @test endswith(repr(charTable(cyclicGroup(5))),
-                   "\n\nA = E(5)\nB = E(5)^2")
+                   "\n\nA = E(5)^4\nB = E(5)^3")
 
     # the degrees of S6 and M11
     @test sort(Int.(charTable(sym(6)).irrs[:, 1])) == [1, 1, 5, 5, 5, 5, 9, 9, 10, 10, 16]
