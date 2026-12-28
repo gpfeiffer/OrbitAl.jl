@@ -269,6 +269,38 @@ end
     @test size(preimage(χ, image(χ))) == 48 && size(preimage(χ, PermGp(Perm(3)))) == 8
 end
 
+@testset "Chains of Known Order" begin
+    M24 = SimsGp(permgroups.m24, Perm(24))
+    # the same group as by the full algorithm, for any base
+    for bs in (Int[], [24, 1, 7], 1:24)
+        chain = OrbitAl.simsgroup.chainOfOrder(M24.gens, M24.one, size(M24); base = bs)
+        @test sizeOfGroup(chain) == size(M24) && base(chain)[1:length(bs)] == bs
+        @test all(memberOfGroup(chain, rand(M24)) for _ in 1:20)
+        @test !memberOfGroup(chain, Perm(24, [[1, 2]]))
+    end
+    @test sizeOfGroup(OrbitAl.simsgroup.chainOfOrder(Perm[], Perm(4), 1)) == 1
+    # the default random numbers are left alone
+    z = M24.gens[1]
+    Random.seed!(1); a = rand(Int); Random.seed!(1); centralizer(M24, z)
+    @test rand(Int) == a
+    # the order found by the search, against the full algorithm and a count
+    S6 = SimsGp(transpositions(6), Perm(6))
+    for G in (S6, SimsGp(permgroups.m11, Perm(11))), _ in 1:10
+        z = rand(G)
+        C = centralizer(G, z)
+        gens, N = OrbitAl.simsgroup.searchSubgp(stabChain(G), g -> z^g == z, (g, i) -> true)
+        @test size(C) == N == size(SimsGp(C.gens, C.one)) == count(g -> z^g == z, elements(G))
+        @test gens == subgp_gens(stabChain(G), g -> z^g == z)
+    end
+    # intersections, images, kernels and preimages have the order of their generators
+    full(G) = size(SimsGp(G.gens, G.one))
+    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
+    φ = action_hom(W, orbit(W.gens, Set([1, 2]), onSets), onSets)
+    for G in (image(φ), kernel(φ), preimage(φ, image(φ)), preimage(φ, sylowSubgroup(image(φ), 2)), S6 ∩ W)
+        @test size(G) == full(G)
+    end
+end
+
 @testset "Sylow Subgroups by Reduction" begin
     pp(N, p) = N % p == 0 ? p * pp(N ÷ p, p) : 1
     W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
