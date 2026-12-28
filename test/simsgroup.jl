@@ -269,6 +269,30 @@ end
     @test size(preimage(χ, image(χ))) == 48 && size(preimage(χ, PermGp(Perm(3)))) == 8
 end
 
+@testset "Schreier-Sims: orbits extended by generators" begin
+    links(chain) = isnothing(chain) ? [] : [chain; links(chain.next)]
+    transversal = OrbitAl.simsgroup.transversal
+    M12 = permgroups.m12
+    for tree in (false, true)
+        # each transversal element takes the base point to its point, and all
+        # Schreier generators sift, not only those of the last step
+        for chain in (schreier_sims(M12, Perm(12); tree),
+                      schreier_sims(M12, Perm(12); tree, random = 20, rng = Random.Xoshiro(3)))
+            @test sizeOfGroup(chain) == 95040
+            for l in links(chain)
+                @test l.tree == tree && length(l.reps) == (tree ? 1 : length(l.orbit))
+                @test all(l.point^transversal(l, y) == y for y in l.orbit)
+                @test all(isidentity(sift(l.next, transversal(l, y) * a / transversal(l, y^a)))
+                          for y in l.orbit, a in l.gens)
+            end
+        end
+    end
+    # random elements give the same chain with and without trees
+    a, b = (schreier_sims(M12, Perm(12); tree, random = 20, rng = Random.Xoshiro(3)) for tree in (false, true))
+    @test all(la.orbit == lb.orbit && la.gens == lb.gens && all(la.reps[y] == transversal(lb, y) for y in la.orbit)
+              for (la, lb) in zip(links(a), links(b)))
+end
+
 @testset "Chains of Known Order" begin
     M24 = SimsGp(permgroups.m24, Perm(24))
     # the same group as by the full algorithm, for any base

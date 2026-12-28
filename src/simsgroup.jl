@@ -84,18 +84,45 @@ function extend!(link::Link)
         link.parent = Dict(link.point => link.point)
         link.label = Dict{Int, Int}()
     end
-    for y in link.orbit, (i, a) in enumerate(link.gens)
-        z = y^a
-        inOrbit(link, z) && continue
-        push!(link.orbit, z)
-        if link.tree
-            link.parent[z] = y
-            link.label[z] = i
-        else
-            link.reps[z] = link.reps[y] * a
+    return extend!(link, 0, 0)
+end
+
+# the same, keeping the first `n` points of the orbit and their transversal
+# elements, if they are closed under the first `k` generators
+function extend!(link::Link, n, k)
+    for (j, y) in enumerate(link.orbit)             # grows while we loop
+        for i in (j <= n ? k + 1 : 1):length(link.gens)
+            a = link.gens[i]
+            z = y^a
+            inOrbit(link, z) && continue
+            push!(link.orbit, z)
+            if link.tree
+                link.parent[z] = y
+                link.label[z] = i
+            else
+                link.reps[z] = link.reps[y] * a
+            end
         end
     end
     return link
+end
+
+# replace the Schreier trees of a chain by transversals, with the same
+# elements: in the orbit, the parent of a point comes before it
+function multiplyOut!(chain)
+    link = chain
+    while !isnothing(link)
+        for y in link.orbit
+            y == link.point && continue
+            z, i = link.parent[y], link.label[y]
+            link.reps[y] = link.reps[z] * link.gens[i]
+        end
+        link.tree = false
+        empty!(link.parent)
+        empty!(link.label)
+        link = link.next
+    end
+    return chain
 end
 
 function Link(point, id::T, next = nothing; tree = false) where T
@@ -233,11 +260,15 @@ conjugates in the group generate the kernel of that action (the residues
 alone may generate a smaller group).
 """
 function add!(link::Link, h; residues = nothing)
+    n, k = length(link.orbit), length(link.gens)
     push!(link.gens, h)                     # h fixes the earlier base points
-    extend!(link)
-    for y in link.orbit
+    extend!(link, n, k)
+    # the Schreier generators of the first n points and k generators are the
+    # same as before, and sift already
+    for (j, y) in enumerate(link.orbit)
         u = transversal(link, y)
-        for (i, a) in enumerate(link.gens)
+        for i in (j <= n ? k + 1 : 1):length(link.gens)
+            a = link.gens[i]
             z = y^a
             # with a Schreier tree, skip its edges, which give the
             # identity (the root has no label)
@@ -374,10 +405,13 @@ function schreier_sims(gens, id; base = Int[], residues = nothing,
     isempty(base) && !isempty(gens) && (base = [last_moved(gens[1])])
     chain = nothing
     for b in reverse(base)
-        chain = Link(b, id, chain; tree)
+        # random elements need few transversal elements until the end
+        chain = Link(b, id, chain; tree = tree || random > 0)
     end
-    random > 0 &&
-        return randomSchreierSims!(chain, gens, id, random, order, rng)
+    random > 0 && begin
+        randomSchreierSims!(chain, gens, id, random, order, rng)
+        return tree ? chain : multiplyOut!(chain)
+    end
     for a in gens
         r = sift(chain, a)
         if isidentity(r)
@@ -982,7 +1016,7 @@ function sylowSubgroup(G::ASimsGp, p::Int)
     isprime(p) || throw(ArgumentError("p = $p is not a prime"))
     N = size(G)
     N % p == 0 || return SimsGp(Perm[], G.one)
-    N == ppart(N, p) && return SimsGp(G.gens, G.one)
+    N == ppart(N, p) && return SimsGp(G.gens, G.one, stabChain(G))
 
     orbs = orbitsOfGroup(G, support(G))
     if length(orbs) > 1                              # 1. intransitive
