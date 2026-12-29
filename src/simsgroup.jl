@@ -299,11 +299,11 @@ end
 ##  Product replacement: random elements of a group given by generators, when
 ##  there is no stabilizer chain yet.
 ##
-##  The state is a list x_1, ..., x_n of generators of the group, at least
-##  10, with repetitions if needed.  Each step replaces some x_i by x_i x_j
-##  or x_i / x_j, for a random j != i: the list still generates the group.
-##  The random element is not x_i, but the product of all the new x_i so far,
-##  kept in an accumulator.  The first steps only scramble the state.
+##  Start with a list x_1, ..., x_n of generators of the group, at least 10,
+##  with repetitions if needed.  Each move (`scramble!`) replaces some x_i by
+##  x_i x_j or x_i / x_j, for a random j != i: the list still generates the
+##  group.  The random element is not x_i, but the product of all the new x_i
+##  so far, kept in an accumulator.  The first moves only scramble the list.
 ##
 ##  This is a random walk on the action graph of these moves on the lists of
 ##  length n that generate the group.  Spare entries matter: for A_5, this
@@ -311,10 +311,10 @@ end
 ##
 ##  It is linear Union-Find in reverse.  For vectors, the moves are the row
 ##  operations x_i + x_j and x_i - x_j, which change the list, but not its
-##  span.  Linear Union-Find chooses its row operations so as to simplify the
-##  list, to a canonical form.  Product replacement chooses them at random,
-##  and complicates the list, until nothing in it recalls the original
-##  generators.
+##  span.  Linear Union-Find (`eliminate!`) chooses its row operations so as
+##  to simplify the list, to a canonical form.  Product replacement
+##  (`scramble!`) chooses them at random, and complicates the list, until
+##  nothing in it recalls the original generators.
 ##
 ##  The elements are only nearly uniformly distributed, and successive ones
 ##  are not independent.  A chain gives uniform ones: see
@@ -327,34 +327,39 @@ end
 ##  product replacement, Contemp. Math. 298 (2002) 97-104.
 ##
 
-# the state, the accumulator and the source of random numbers
+# the list of generators, the accumulator and the source of random numbers
 mutable struct ProductReplacement{T, R}
-    state::Vector{T}
+    gens::Vector{T}
     acc::T
     rng::R
 end
 
 # a scrambled `ProductReplacement` for `gens`, with identity `id`
-function productReplacement(gens, id, rng; scramble = 50)
+function productReplacement(gens, id, rng; moves = 50)
     errGens() = ArgumentError("product replacement needs generators")
     isempty(gens) && throw(errGens())
     n = max(10, length(gens))
-    state = repeat(collect(gens), cld(n, length(gens)))[1:n]
-    pr = ProductReplacement(state, id, rng)
-    for _ in 1:scramble
+    gens = repeat(collect(gens), cld(n, length(gens)))[1:n]
+    pr = ProductReplacement(gens, id, rng)
+    for _ in 1:moves
         randomElement!(pr)
     end
     return pr
 end
 
-# the next random element: one step
+# a random move on the list `gens`, a row operation in the case of vectors:
+# it changes the list, but not the group generated.  Returns the new entry.
+function scramble!(gens, rng)
+    i = rand(rng, 1:length(gens))
+    j = rand(rng, 1:length(gens) - 1)
+    j < i || (j += 1)          # skip i: a move needs two different entries
+    gens[i] = rand(rng, Bool) ? gens[i] * gens[j] : gens[i] / gens[j]
+    return gens[i]
+end
+
+# the next random element: one move, multiplied into the accumulator
 function randomElement!(pr::ProductReplacement)
-    s = pr.state
-    i = rand(pr.rng, 1:length(s))
-    j = rand(pr.rng, 1:length(s) - 1)
-    j >= i && (j += 1)
-    s[i] = rand(pr.rng, Bool) ? s[i] * s[j] : s[i] / s[j]
-    pr.acc = pr.acc * s[i]
+    pr.acc = pr.acc * scramble!(pr.gens, pr.rng)
     return pr.acc
 end
 
