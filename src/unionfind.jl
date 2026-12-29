@@ -12,7 +12,7 @@ module unionfind
 using ..sparsevec
 
 export find, find_with_coeffs, find_with_labels, unite!, classes,
-    classNumbers
+  classNumbers
 export isunit, commutes, echelon!
 export Eliminator, eliminate!, inspan!, coordinates!, kernel
 export reducedRows, spanDim
@@ -74,7 +74,7 @@ julia> print(parent)
 ```
 """
 function unite!(parent::AbstractVector{T}, i::Integer,
-                 j::Integer) where T <: Integer
+  j::Integer) where T <: Integer
     i, j = minmax(find(parent, i), find(parent, j))
     i < j || return zero(T)
     parent[j] = i    # the larger root points to the smaller one
@@ -108,7 +108,7 @@ julia> classes(parent, [6, 5, 4])
 ```
 """
 function classes(parent::AbstractVector{T},
-                 points = eachindex(parent)) where T <: Integer
+  points = eachindex(parent)) where T <: Integer
     cls = Dict{T, Vector{Int}}()
     for x in points
         push!(get!(cls, find(parent, x), Int[]), x)
@@ -231,7 +231,7 @@ end
 
 ##  the index k of the last inactive position v.poss[k] of v, or 0
 lastInactive(parent::AbstractDict, v::SparseVec) =
-    something(findlast(i -> haskey(parent, i), v.poss), 0)
+  something(findlast(i -> haskey(parent, i), v.poss), 0)
 
 """
     find(parent::AbstractDict, v::SparseVec)
@@ -310,7 +310,7 @@ end
 
 """
     find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict,
-                     v::SparseVec, c::SparseVec)
+      v::SparseVec, c::SparseVec)
 
 `find`, collecting coefficients: reduce `v` as `find` does, and add to `c`
 the same multiples of the `coeffs` as `find` subtracts of the relations
@@ -338,7 +338,7 @@ julia> find_with_coeffs(parent, coeffs, e(4), zero(e(1))) # e4 = e1+e3+b1
 ```
 """
 function find_with_coeffs(parent::AbstractDict, coeffs::AbstractDict,
-                          v::SparseVec, c::SparseVec)
+  v::SparseVec, c::SparseVec)
     while (k = lastInactive(parent, v)) > 0
         i, a = v.poss[k], v.vals[k]
         v = drop(v, i) + a * parent[i]     # replace e_i by parent[i] ...
@@ -384,7 +384,7 @@ struct Eliminator{T}
 end
 
 Eliminator{T}() where T =
-    Eliminator{T}(Dict{Int, SparseVec{T}}(), Dict{Int, SparseVec{T}}())
+  Eliminator{T}(Dict{Int, SparseVec{T}}(), Dict{Int, SparseVec{T}}())
 
 """
     eliminate!(E::Eliminator, v, c = zero(v))
@@ -398,7 +398,7 @@ such as `Rational` or `Zn{p}`: over a ring, a `v` that reduces to a vector
 without a unit coefficient is an `ArgumentError`.
 """
 function eliminate!(E::Eliminator{T}, v::SparseVec{T},
-                    c::SparseVec{T} = zero(v)) where T
+  c::SparseVec{T} = zero(v)) where T
     # find_with_coeffs keeps v + c.b fixed, which is 0 for the input -c
     v, c = find_with_coeffs(E.parent, E.coeffs, v, -c)
     iszero(v) && return -c
@@ -432,7 +432,7 @@ Bool[0, 0, 1, 0]
 ```
 """
 inspan!(E::Eliminator{T}, v::SparseVec{T}) where T =
-    !isnothing(eliminate!(E, v))
+  !isnothing(eliminate!(E, v))
 
 """
     coordinates!(E::Eliminator, z, m)
@@ -627,7 +627,7 @@ function echelon!(parent::Dict, rels::Vector)
     ispivot = falses(length(rels))
     for c in sort(unique(i for r in rels for i in r.poss))
         cands = findall(k -> !ispivot[k] && !iszero(rels[k][c]),
-                        eachindex(rels))
+          eachindex(rels))
         isempty(cands) && continue
         piv = cands[something(findfirst(k -> isunit(rels[k][c]), cands), 1)]
         ispivot[piv] = true

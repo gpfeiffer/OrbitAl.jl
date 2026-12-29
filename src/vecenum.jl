@@ -13,7 +13,7 @@ module vecenum
 using ..sparsevec
 import ..sparsevec: addUp, showTerms
 import ..unionfind: unite!, isunit, commutes, echelon!, lastInactive,
-    unitInverse
+  unitInverse
 import ..enumerator: cyclicReduce, isInvolution, is_active, active_cosets
 
 export VectorTable, vector_enum, knownact, matrices, is_active, active_cosets
@@ -55,8 +55,8 @@ mutable struct VectorTable{C}
 end
 
 VectorTable(c::C, relators, nletters, modrels = []) where C =
-    VectorTable{C}(c, [], [], [], Dict(), [], [], relators, nletters,
-                   modrels, [], Dict(), Dict())
+  VectorTable{C}(c, [], [], [], Dict(), [], [], relators, nletters,
+    modrels, [], Dict(), Dict())
 
 basis(T::VectorTable, i) = SparseVec([i], [T.one])
 
@@ -74,7 +74,7 @@ The list of active cosets of `T`.  Once the enumeration is complete, these
 form a basis of the module.
 """
 active_cosets(T::VectorTable) =
-    filter(x -> is_active(T, x), eachindex(T.next))
+  filter(x -> is_active(T, x), eachindex(T.next))
 
 ##  the tasks: (RELATOR, x, r) relator r at coset x, (MODREL, 0, r) module
 ##  relator r at the module generators, (DEAD, k, 0) the dead row T.dead[k]
@@ -94,7 +94,7 @@ end
 ##  l = r of the presentation, as lists of pairs (coefficient, word)
 function heckeRelators(genrel, q, c)
     rels = [[(c, [s, s]), (-(q - 1) * c, [s]), (-q * c, Int[])]
-            for s in genrel.gens]
+      for s in genrel.gens]
     append!(rels, [[(c, l), (-c, r)] for (l, r) in genrel.rels])
 end
 
@@ -140,10 +140,10 @@ function variantsRelators(rels, invr, c)
     inverse(w) = reverse(invr[w])
     invertible(w) = all(s -> invr[s] > 0, w)
     grouplike(r) = length(r) == 2 && isunit(r[1][1]) &&
-        r[1][1] == -r[2][1] && invertible(r[1][2]) && invertible(r[2][2])
+      r[1][1] == -r[2][1] && invertible(r[1][2]) && invertible(r[2][2])
     seen = Set(w for r in rels if grouplike(r)
-               for (l, w) in ((r[1][2], r[2][2]), (r[2][2], r[1][2]))
-               if isempty(l))
+      for (l, w) in ((r[1][2], r[2][2]), (r[2][2], r[1][2]))
+      if isempty(l))
     vars = [[s, invr[s]] for s in eachindex(invr) if invr[s] > 0]
     for r in filter(grouplike, rels)
         w = cyclicReduce([r[1][2]; inverse(r[2][2])], invr)
@@ -281,7 +281,7 @@ end
 
 ##  the relator rel at the vector v
 applyRelator!(T::VectorTable, v::SparseVec, rel) =
-    applyTerms!(T, ((v, c, word) for (c, word) in rel))
+  applyTerms!(T, ((v, c, word) for (c, word) in rel))
 
 ##  do a task: nothing, or the unknown entries to wait for
 function run!(T::VectorTable, (kind, x, r))
@@ -290,7 +290,7 @@ function run!(T::VectorTable, (kind, x, r))
         return applyRelator!(T, basis(T, x), T.relators[r])
     elseif kind == MODREL                  # at x_j, or what it has become
         return applyTerms!(T, ((find!(T, basis(T, j)), c, word)
-                               for (j, c, word) in T.modrels[r]))
+          for (j, c, word) in T.modrels[r]))
     else                                   # the dead row e_i.s = w
         (i, s, w) = T.dead[x]
         return settle!(T, [(basis(T, i), s)], -w)
@@ -310,7 +310,7 @@ function retry!(T::VectorTable)
     end
     again() && return true
     length(T.pending) > 1 && commutes(T.one) &&
-        echelon!(T.parent, T.pending) > 0 || return false
+      echelon!(T.parent, T.pending) > 0 || return false
     return again()
 end
 
@@ -357,8 +357,8 @@ end
 
 """
     vector_enum(genrel, q, J, Jcoef;
-                defs = [], relators = nothing, modrels = [], invr = nothing,
-                ngens = 1)
+      defs = [], relators = nothing, modrels = [], invr = nothing,
+      ngens = 1)
 
 Enumerate a basis of the module ``H \\otimes_{H_J} M`` of the Hecke algebra
 ``H`` with parameter `q` of the presentation `genrel` (with fields `gens` and
@@ -498,8 +498,8 @@ julia> print(V.start, " ", V.words)
 ```
 """
 function vector_enum(genrel, q, J, Jcoef;
-                     defs = Vector{Int}[], relators = nothing, modrels = [],
-                     invr = nothing, ngens = 1)
+  defs = Vector{Int}[], relators = nothing, modrels = [],
+  invr = nothing, ngens = 1)
     n = length(genrel.gens)
     m = ngens
     errGens() = ArgumentError("ngens must be positive, not $m")
@@ -507,18 +507,18 @@ function vector_enum(genrel, q, J, Jcoef;
     errJ() = ArgumentError("J and Jcoef need a cyclic module, ngens = 1")
     m == 1 || isempty(J) || throw(errJ())
     errJcoef() = ArgumentError("J needs distinct generators, and Jcoef " *
-        "one coefficient for each, of one type")
+      "one coefficient for each, of one type")
     allunique(J) && length(J) == length(Jcoef) &&
-        all(h -> h isa typeof(first(Jcoef)), Jcoef) || throw(errJcoef())
+      all(h -> h isa typeof(first(Jcoef)), Jcoef) || throw(errJcoef())
     errInvr() = ArgumentError("invr must pair the generators 1:$n, or 0")
     isnothing(invr) || isInvolution(invr, n) || throw(errInvr())
     errQ() = ArgumentError("invr with a Hecke algebra needs q = 1 and " *
-        "invr[s] = s, or 0")
+      "invr[s] = s, or 0")
     isnothing(invr) || relators !== nothing || all(iszero, invr) ||
-        isone(q) && all(s -> invr[s] in (0, s), 1:n) || throw(errQ())
+      isone(q) && all(s -> invr[s] in (0, s), 1:n) || throw(errQ())
     # the coefficient 1, of the type of Jcoef, or of q and the relators
     c = !isempty(Jcoef) ? one(first(Jcoef)) : isnothing(relators) ? one(q) :
-        one(sum(one(a) for rel in relators for (a, _) in rel; init = one(q)))
+      one(sum(one(a) for rel in relators for (a, _) in rel; init = one(q)))
     errField() = ArgumentError("coefficients need a field, not $(typeof(c))")
     inv(c) isa typeof(c) || throw(errField())
     errExact() = ArgumentError("coefficients have to be exact")
@@ -529,20 +529,20 @@ function vector_enum(genrel, q, J, Jcoef;
     conv(rel) = [(a * c, word(w)) for (a, w) in rel]
     rels = isnothing(relators) ? heckeRelators((gens = genrel.gens,
         rels = [(word(l), word(r)) for (l, r) in genrel.rels]), q, c) :
-        map(conv, relators)
+      map(conv, relators)
     # a module relator term c x_j.w, as (j, c, w): (c, w) is c x_1.w
     mterm(t) = length(t) == 2 ? (1, t[1] * c, word(t[2])) :
-        (Int(t[1]), t[2] * c, word(t[3]))
+      (Int(t[1]), t[2] * c, word(t[3]))
     mrels = [map(mterm, rel) for rel in modrels]
     errMod() = ArgumentError("module generators 1:$m in modrels")
     all(1 <= j <= m for rel in mrels for (j, _, _) in rel) ||
-        throw(errMod())
+      throw(errMod())
     defs = map(word, defs)
     errWords() = ArgumentError("words in the generators 1:$n (-t: invr[t])")
     all(1 <= s <= n for rel in rels for (_, w) in rel for s in w) &&
-        all(1 <= s <= n for rel in mrels for (_, _, w) in rel for s in w) &&
-        all(w -> !isempty(w) && all(s -> 1 <= s <= n, w), defs) &&
-        all(t -> 1 <= t <= n, J) || throw(errWords())
+      all(1 <= s <= n for rel in mrels for (_, _, w) in rel for s in w) &&
+      all(w -> !isempty(w) && all(s -> 1 <= s <= n, w), defs) &&
+      all(t -> 1 <= t <= n, J) || throw(errWords())
     isnothing(invr) || (rels = variantsRelators(rels, invr, c))
     T = VectorTable(c, rels, n, mrels)
     for j in 1:m                       # the module generators x_1, ..., x_m
@@ -592,7 +592,7 @@ end
 function Base.show(io::IO, ::MIME"text/plain", T::VectorTable)
     acti = active_cosets(T)
     print(io, "VectorTable: ", length(acti), " active of ", length(T.next),
-          " cosets")
+      " cosets")
     function vstr(v)
         isnothing(v) && return "?"
         v = find!(T, v)
@@ -600,7 +600,7 @@ function Base.show(io::IO, ::MIME"text/plain", T::VectorTable)
     end
     for x in first(acti, 8)
         print(io, "\nx", x, isempty(T.words[x]) ? "" :
-              " = x$(T.start[x])." * join(T.words[x], "."))
+          " = x$(T.start[x])." * join(T.words[x], "."))
         for s in 1:T.nletters
             print(io, "\n    .", s, " = ", vstr(T.next[x][s]))
         end

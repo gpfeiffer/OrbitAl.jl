@@ -85,7 +85,7 @@ function mn!(vals::Dict{K, T}, beta, pi, i) where {K, T}
     i > length(pi) && return one(T)
     return get!(vals, (beta, i)) do
         sum((sign * mn!(vals, gamma, pi, i + 1)
-             for (sign, gamma) in rimHooks(beta, pi[i])); init = zero(T))
+          for (sign, gamma) in rimHooks(beta, pi[i])); init = zero(T))
     end
 end
 
@@ -108,7 +108,7 @@ label(p) = all(<(10), p) ? join(p) : join(p, ",")
 ##  a label for a tuple of partitions, as CHEVIE's: e.g. "21..1", with
 ##  brackets around a partition with a part of two digits: "(11).11"
 tupleLabel(tup) =
-    join([all(<(10), p) ? label(p) : "($(label(p)))" for p in tup], ".")
+  join([all(<(10), p) ? label(p) : "($(label(p)))" for p in tup], ".")
 
 ##  the position of each entry of a list
 positions(list) = Dict(x => i for (i, x) in enumerate(list))
@@ -128,7 +128,7 @@ end
 
 ##  the centralizer order prod_k k^a_k a_k! of a permutation of cycle type pi
 zOrder(pi) = prod(big(k)^a * factorial(big(a))
-                  for (k, a) in enumerate(histogram(pi)); init = big(1))
+  for (k, a) in enumerate(histogram(pi)); init = big(1))
 
 ##  the columns of the character table of G wr S_n for the given classes
 ##  (r-tuples of partitions of n), from the table phi of G, the rows in the
@@ -184,7 +184,7 @@ function wreathColumn!(cols, acc::Vector{T}, kHooks, phi, pi) where T
             acc[s] = sign == 1 ? acc[s] + tc[j] : acc[s] - tc[j]
         end
         sum(phi[s, t] * acc[s] for s in 1:r if !iszero(acc[s]);
-            init = zero(T))
+          init = zero(T))
     end
     return cols[pi] = col
 end
@@ -192,7 +192,7 @@ end
 ##  the columns of the table of S_n for the given classes (partitions of n),
 ##  the rows in the order of partitions(n): the case of the trivial group
 symmetricColumns(n, classes) =
-    wreathColumns(ones(valueType(n), 1, 1), n, [[pi] for pi in classes])
+  wreathColumns(ones(valueType(n), 1, 1), n, [[pi] for pi in classes])
 
 """
     charTableSymmetric(n)
@@ -232,12 +232,12 @@ function charTableSymmetric(n::Int)
     lens = fitInt(N, [N ÷ zOrder(pi) for pi in classes])
     reps = [cycleTypePerm(n, pi) for pi in classes]
     return CharTable(PermGp(gens, one), reps, lens, lcm.(classes), irrs,
-                     label.(classes), label.(reverse(classes)))
+      label.(classes), label.(reverse(classes)))
 end
 
 ##  the diagonal hook lengths of alpha, decreasing
 diagonalHooks(alpha) =
-    [2 * (alpha[i] - i) + 1 for i in eachindex(alpha) if alpha[i] >= i]
+  [2 * (alpha[i] - i) + 1 for i in eachindex(alpha) if alpha[i] >= i]
 
 """
     charTableAlternating(n)
@@ -309,7 +309,7 @@ function charTableAlternating(n::Int)
                 row = map(cols) do (pi, j, s)
                     x = X[i, j]
                     s == 0 || pi != h ? Cyc{Int}(x ÷ 2) :
-                        r == s ? -x * b : x * (1 + b)
+                      r == s ? -x * b : x * (1 + b)
                 end
                 push!(rows, row)
                 push!(names, label(alpha) * name)
@@ -322,15 +322,15 @@ function charTableAlternating(n::Int)
     cycle = collect(isodd(n) ? (1:n) : (2:n))
     gens = n == 2 ? [one] : [Perm(n, [[1, 2, 3]]), Perm(n, [cycle])]
     reps = [cycleTypePerm(n, pi)^(s == -1 ? tau : one)
-            for (pi, _, s) in cols]
+      for (pi, _, s) in cols]
     N = factorial(big(n)) ÷ 2
     lens = fitInt(N, [2N ÷ zOrder(pi) ÷ (s == 0 ? 1 : 2)
-                      for (pi, _, s) in cols])
+      for (pi, _, s) in cols])
     cnames = [label(pi) * (s == 0 ? "" : s == 1 ? "+" : "-")
-              for (pi, _, s) in cols]
+      for (pi, _, s) in cols]
     return CharTable(PermGp(gens, one), reps, lens,
-                     [lcm(pi) for (pi, _, _) in cols],
-                     permutedims(reduce(hcat, rows)), cnames, names)
+      [lcm(pi) for (pi, _, _) in cols],
+      permutedims(reduce(hcat, rows)), cnames, names)
 end
 
 """
@@ -379,10 +379,10 @@ function charTableWreathSymmetric(t::CharTable, n::Int)
     NG = sum(t.lens)
     N = big(NG)^n * factorial(big(n))
     cent(pi) = prod(zOrder(pi[i]) * big(NG ÷ t.lens[i])^length(pi[i])
-                    for i in 1:r)
+      for i in 1:r)
     lens = fitInt(N, [N ÷ cent(pi) for pi in classes])
     ords = [lcm([k * t.ords[i] for i in 1:r for k in pi[i]])
-            for pi in classes]
+      for pi in classes]
 
     # class representatives: a cycle of length k on the blocks moves each
     # block to the next, and the last back to the first by the class
@@ -394,7 +394,7 @@ function charTableWreathSymmetric(t::CharTable, n::Int)
         for i in 1:r, k in pi[i]
             for j in 0:k-1, x in 1:m
                 img[point(b + j, x)] =
-                    j < k - 1 ? point(b + j + 1, x) : point(b, x^t.reps[i])
+                  j < k - 1 ? point(b + j + 1, x) : point(b, x^t.reps[i])
             end
             b += k
         end
@@ -408,7 +408,7 @@ function charTableWreathSymmetric(t::CharTable, n::Int)
     n >= 2 && append!(gens, [blocks([1, 2]), blocks(collect(1:n))])
     names = tupleLabel.(classes)
     return CharTable(PermGp(gens, Perm(m * n)), rep.(classes), lens, ords,
-                     irrs, names, names)
+      irrs, names, names)
 end
 
 """
@@ -437,7 +437,7 @@ function charTableCyclic(r::Int)
     C = cyclicGroup(r)
     js = 0:r-1                  # elements(C) are the c^j, in this order
     return CharTable(C, elements(C), ones(Int, r), r .÷ gcd.(js, r),
-                     E(r) .^ (js .* js'))
+      E(r) .^ (js .* js'))
 end
 
 """
@@ -479,7 +479,7 @@ B = 2*E(3)
 ```
 """
 charTableImprimitive(r::Int, n::Int) =
-    charTableWreathSymmetric(charTableCyclic(r), n)
+  charTableWreathSymmetric(charTableCyclic(r), n)
 
 ##  E(a)^k as CHEVIE writes it at the end of a label: +, -, E3, E3^2, I, -I
 function rootName(a, k)
@@ -559,7 +559,7 @@ function charTableImprimitive(r::Int, p::Int, n::Int)
     for (c, mu) in enumerate(tuples)
         sum((i - 1) * length(mu[i]) for i in 1:r) % p == 0 || continue
         a = foldl(gcd, (x for i in 1:r for k in mu[i] for x in (k, i - 1));
-                  init = p)
+          init = p)
         append!(cols, (c, a, k) for k in 0:a-1)
     end
 
@@ -617,12 +617,12 @@ function charTableImprimitive(r::Int, p::Int, n::Int)
     lens = [t1.lens[c] ÷ a for (c, a, _) in cols]
     ords = [t1.ords[c] for (c, _, _) in cols]
     cnames = [a == 1 ? t1.classnames[c] : t1.classnames[c] * rootName(a, k)
-              for (c, a, k) in cols]
+      for (c, a, k) in cols]
     xnames = [m == 1 ? t1.charnames[c] :
-                       tupleLabel(tuples[c][1:r÷m]) * rootName(m, j)
-              for (c, m, j) in rows]
+      tupleLabel(tuples[c][1:r÷m]) * rootName(m, j)
+      for (c, m, j) in rows]
     return CharTable(PermGp(gens, Perm(r * n)), reps, lens, ords, irrs,
-                     cnames, xnames)
+      cnames, xnames)
 end
 
 end # module charsym

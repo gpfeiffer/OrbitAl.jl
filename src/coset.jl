@@ -58,7 +58,7 @@ struct Coset{G <: APermGp}
     element::Perm                       # the smallest one
     chain::Union{Nothing, Link{Perm}}   # of subgp, its base the moved points
     Coset(subgp::G, a::Perm, chain) where {G <: APermGp} =
-        new{G}(subgp, lexMin(chain, a), chain)
+      new{G}(subgp, lexMin(chain, a), chain)
 end
 
 ##  the points fixed by H are no base points: all of H g agrees on them
@@ -77,12 +77,12 @@ end
 isContained(c, d) = all(a -> memberOfGroup(d.chain, a), c.subgp.gens)
 
 ==(c::Coset, d::Coset) = c.element == d.element &&
-    (c.subgp === d.subgp || isContained(c, d) && isContained(d, c))
+  (c.subgp === d.subgp || isContained(c, d) && isContained(d, c))
 
 hash(c::Coset, h::UInt) = hash(c.element, h)
 
 show(io::IO, c::Coset) =
-    print(io, "Coset(", c.subgp, ", ", c.element, ")")
+  print(io, "Coset(", c.subgp, ", ", c.element, ")")
 
 """
     cosets(group, subgp)

@@ -27,7 +27,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
         @test !isequal(a, x) && !isequal(x, a)
     end
     @test length(Set(Any[m(k) for m in (Zn{101}, Zn{103})
-                         for k in 0:100])) == 202
+      for k in 0:100])) == 202
     @test isempty(detect_ambiguities(OrbitAl.modn))
     A = F[1 2; 3 4]
     @test A' == transpose(A) && [a, 1] isa Vector{F} && F(a) === a
@@ -35,7 +35,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test a^typemin(Int) == inv(a)^(big(2)^63)
     @test sprint(show, a) == "3 mod 7"
     @test sprint(show, [a b]; context = :module => @__MODULE__) ==
-        "Zn{7}[3 5]"   # the bare residues in a Matrix{Zn{7}}
+      "Zn{7}[3 5]"   # the bare residues in a Matrix{Zn{7}}
     @test sprint(show, a; context = :typeinfo => Zn{5}) == "3 mod 7"
     @test isunit(a) && !isunit(zero(F))
 
@@ -61,7 +61,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
         reached = orbitl(M.unitGens(n), 1 % n, (x, g) -> mod(x * g, n))
         @test length(reached) == length(units) == M.totient(n)
         @test M.mobius(n) == (any(n % d^2 == 0 for d in 2:n) ? 0 :
-                              (-1)^length(M.primePowers(n)))
+          (-1)^length(M.primePowers(n)))
         s, m = M.squarePart(-n)
         @test s^2 * m == -n && M.mobius(abs(m)) != 0
     end
@@ -101,7 +101,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     E = [Int(i == j) for i in 1:4, j in 1:4]
     pm = [F.(E[g.list, :]) for g in transpositions(4)]
     @test [length(spinning(pm, F.(v), onRight))
-           for v in ([1 0 0 0], [1 1 1 1], [1 -1 0 0])] == [4, 1, 3]
+      for v in ([1 0 0 0], [1 1 1 1], [1 -1 0 0])] == [4, 1, 3]
     # mod 2, the vector (1 1 1 1) lies in the 3-dimensional submodule
     # spanned by (1 -1 0 0)
     G = Zn{2}

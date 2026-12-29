@@ -40,7 +40,7 @@ without(p, x) = deleteat!(copy(p), findfirst(==(x), p))
 
 ##  the distinct rearrangements of the parts of p
 rearrangements(p) = isempty(p) ? [Int8[]] :
-    [[Int8(x); w] for x in unique(p) for w in rearrangements(without(p, x))]
+  [[Int8(x); w] for x in unique(p) for w in rearrangements(without(p, x))]
 
 ##  D_{a b}: each letter a + b of each word replaced by ab - ba
 function splitWords(v::Dict{Word,Int}, a, b)
@@ -132,7 +132,7 @@ function symmetricPresentation(n::Integer)
     starts = [Dict(w => 1 for w in rearrangements(p)) for p in vertices]
     act(v, i) = splitWords(v, arrows[i][1]...)
     return (vertices = vertices, arrows = arrows,
-            pathRelations(arrows, act, starts)...)
+      pathRelations(arrows, act, starts)...)
 end
 
 end # module forests

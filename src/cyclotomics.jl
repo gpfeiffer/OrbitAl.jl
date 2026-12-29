@@ -30,7 +30,7 @@ export conductor, isrational, galois, galoisOrbit, zumbroichBase
 export coefficients
 
 import Base: +, -, *, /, //, ^, ==, inv, zero, one, iszero, isone, conj,
-    hash, show
+  hash, show
 
 using ..orbits: orbitl
 using ..modn: primePowers, squarePart, unitGens
@@ -81,11 +81,11 @@ const NOEXPS = Int[]
 const EXPS0 = [0]
 const SMALLINTS = 1024
 const SMALLCYCS = [k == 0 ? Cyc(1, NOEXPS, Int[]) : Cyc(1, EXPS0, [k])
-                   for k in -SMALLINTS:SMALLINTS]
+  for k in -SMALLINTS:SMALLINTS]
 
 Cyc(x::Rat) = iszero(x) ? Cyc(1, NOEXPS, typeof(x)[]) : Cyc(1, EXPS0, [x])
 Cyc(x::Int) = -SMALLINTS <= x <= SMALLINTS ?
-    SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
+  SMALLCYCS[x+SMALLINTS+1] : Cyc(1, EXPS0, [x])
 Cyc(x::Bool) = Cyc(Int(x))             # the sums of Bools are Ints
 Cyc{T}(x::Rat) where T = Cyc(T(x))
 Cyc{T}(x::Cyc) where T = Cyc(x.n, x.exps, T.(x.cofs))
@@ -124,9 +124,9 @@ function hash(x::Cyc, h::UInt)
 end
 
 Base.promote_rule(::Type{Cyc{S}}, ::Type{Cyc{T}}) where {S, T} =
-    Cyc{promote_type(S, T)}
+  Cyc{promote_type(S, T)}
 Base.promote_rule(::Type{Cyc{S}}, ::Type{T}) where {S, T <: Rat} =
-    Cyc{promote_type(S, T)}
+  Cyc{promote_type(S, T)}
 Base.convert(::Type{Cyc{T}}, x::Rat) where T = Cyc(T(x))
 Base.convert(::Type{Cyc{T}}, x::Cyc) where T = Cyc{T}(x)
 
@@ -391,7 +391,7 @@ function collapse(n, p, exps, cofs)
             (s == s0 || r + m * s == e) && continue
             j = searchsortedfirst(exps, r + m * s)
             j <= length(exps) && exps[j] == r + m * s && cofs[j] == c ||
-                return nothing
+              return nothing
         end
         push!(es, (r + m * s0) ÷ p)
         push!(cs, neg(c))
@@ -436,7 +436,7 @@ end
 function +(x::Cyc, y::Cyc)
     T = promote_type(eltype(x.cofs), eltype(y.cofs))
     x.n == y.n &&
-        return lower(x.n, merge2(T, x.exps, x.cofs, y.exps, y.cofs)...)
+      return lower(x.n, merge2(T, x.exps, x.cofs, y.exps, y.cofs)...)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
     xs = ((e * fx, T(c)) for (e, c) in zip(x.exps, x.cofs))
@@ -455,8 +455,8 @@ function *(x::Cyc, y::Cyc)
     n = lcm(x.n, y.n)
     fx, fy = n ÷ x.n, n ÷ y.n
     terms = ((mod(e * fx + f * fy, n), mul(T(c), T(d)))
-             for (e, c) in zip(x.exps, x.cofs)
-             for (f, d) in zip(y.exps, y.cofs))
+      for (e, c) in zip(x.exps, x.cofs)
+      for (f, d) in zip(y.exps, y.cofs))
     return cyclotomic(T, n, terms, length(x.exps) * length(y.exps))
 end
 
@@ -515,7 +515,7 @@ true
 ```
 """
 Base.ComplexF64(x::Cyc) = ComplexF64(
-    sum(c * cispi(2e / x.n) for (e, c) in zip(x.exps, x.cofs); init = 0.0im))
+  sum(c * cispi(2e / x.n) for (e, c) in zip(x.exps, x.cofs); init = 0.0im))
 
 ##  Q(E(n)) contains Q(E(m)): an error unless n is a multiple of m
 function checkMultiple(n, m)
@@ -752,7 +752,7 @@ function ER(n::Integer)
 end
 
 ER(n::Rational) =
-    ER(numerator(n)) * ER(denominator(n)) / denominator(n)
+  ER(numerator(n)) * ER(denominator(n)) / denominator(n)
 
 """
     EI(n)
@@ -846,7 +846,7 @@ function quadratic(x::Cyc)
     if x.n == 1
         a = Integer(x)
         return (a = a, b = 0, root = 1, d = 1, atlas = string(a),
-                display = string(a))
+          display = string(a))
     end
     y = starCyc(x)
     y === nothing && return nothing
@@ -903,7 +903,7 @@ end
 
 ##  as GAP prints it
 cf(c::Rational) = isone(denominator(c)) ? string(numerator(c)) :
-    string(numerator(c), "/", denominator(c))
+  string(numerator(c), "/", denominator(c))
 cf(c) = string(c)
 
 function show(io::IO, x::Cyc)
@@ -911,7 +911,7 @@ function show(io::IO, x::Cyc)
     for (i, (e, c)) in enumerate(zip(x.exps, x.cofs))
         root = e == 0 ? "" : e == 1 ? "E($(x.n))" : "E($(x.n))^$e"
         s = isempty(root) ? cf(c) : isone(c) ? root :
-            c == -1 ? "-" * root : cf(c) * "*" * root
+          c == -1 ? "-" * root : cf(c) * "*" * root
         i > 1 && !startswith(s, "-") && print(io, "+")
         print(io, s)
     end

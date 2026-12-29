@@ -23,10 +23,10 @@ export spinning, spinning_with_images, left_nullspace, inverse, meataxe
 ##  (BigInt, as norms grow fast), and T itself otherwise
 fieldOf(::Type{T}) where T = T
 fieldOf(::Type{T}) where T <: Integer =
-    Rational{promote_type(Int, signed(T))}
+  Rational{promote_type(Int, signed(T))}
 fieldOf(::Type{<:Cyc}) = Cyc{Rational{BigInt}}
 fieldOf(::Type{<:AbstractFloat}) =
-    throw(ArgumentError("linear algebra needs exact entries, not floats"))
+  throw(ArgumentError("linear algebra needs exact entries, not floats"))
 
 ##  the array A with its entries in that field; an array such as
 ##  Rational[1 2] has no concrete type, so its entries give the type

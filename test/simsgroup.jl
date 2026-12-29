@@ -22,7 +22,7 @@ end
 OrbitAl.permutation.isidentity(x::OnPairings) = all(i^x == i for i in 1:3)
 # for a base that grows
 OrbitAl.permutation.last_moved(x::OnPairings) =
-    something(findlast(i -> i^x != i, 1:3), 0)
+  something(findlast(i -> i^x != i, 1:3), 0)
 Base.one(::OnPairings) = OnPairings(Perm(4))
 
 # permutations of 1:6 acting on the blocks 1:2, 3:4, 5:6
@@ -38,7 +38,7 @@ OrbitAl.permutation.isidentity(x::OnBlocks) = all(i^x == i for i in 1:3)
     gens = OnPairings.([Perm([2, 1, 3, 4]), Perm([2, 3, 4, 1])])
     residues = OnPairings[]
     chain = schreier_sims(gens, OnPairings(Perm(4)); base = [1, 2],
-                          residues)
+      residues)
     @test chain isa Link{OnPairings} && sizeOfGroup(chain) == 6
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
     h, rest = liftBase(chain, [3, 1], OnPairings(Perm(4)))
@@ -59,7 +59,7 @@ end
         k = lexMin(rest, h)
         K = elements(SimsGp(strong_gens(rest), Perm(12)))
         @test [i^k for i in 1:3] == imgs && length(K) == 72 &&
-              k.list == minimum((x * h).list for x in K)
+          k.list == minimum((x * h).list for x in K)
     end
     @test_throws ArgumentError liftBase(nothing, [1], Perm(12))
 end
@@ -69,8 +69,8 @@ end
     W = CoxeterGp("E", 6)
     Random.seed!(11)
     for (gens, id, bs) in [(permgroups.m12, Perm(12), 1:12),
-                           (permgroups.m24, Perm(24), Int[]),
-                           (W.gens, W.one, Int[])]
+      (permgroups.m24, Perm(24), Int[]),
+      (W.gens, W.one, Int[])]
         ra, rb = Perm[], Perm[]
         a = schreier_sims(gens, id; base = bs, residues = ra)
         b = schreier_sims(gens, id; base = bs, residues = rb, tree = true)
@@ -78,9 +78,9 @@ end
         same, la, lb = true, a, b
         while !isnothing(la) && !isnothing(lb)
             same &= la.point == lb.point && la.orbit == lb.orbit &&
-                la.gens == lb.gens && lb.tree && length(lb.reps) == 1 &&
-                all(transversal(la, y) == transversal(lb, y)
-                    for y in la.orbit)
+              la.gens == lb.gens && lb.tree && length(lb.reps) == 1 &&
+              all(transversal(la, y) == transversal(lb, y)
+                for y in la.orbit)
             la, lb = la.next, lb.next
         end
         @test same && isnothing(la) && isnothing(lb)
@@ -102,12 +102,12 @@ end
     @test length(backtrack(ch, Perm(6), g -> x^g == x).found) == 16
     @test size(SimsGp(subgp_gens(ch, g -> x^g == x), Perm(6))) == 16
     @test ChainIndex(ch, 6).reps ==
-        ChainIndex(schreier_sims(S6, Perm(6)), 6).reps
+      ChainIndex(schreier_sims(S6, Perm(6)), 6).reps
     # other elements: the residues still generate the kernel
     gens = OnPairings.([Perm([2, 1, 3, 4]), Perm([2, 3, 4, 1])])
     residues = OnPairings[]
     chain = schreier_sims(gens, OnPairings(Perm(4)); base = [1, 2],
-                          residues, tree = true)
+      residues, tree = true)
     @test chain.tree && sizeOfGroup(chain) == 6
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
 end
@@ -117,7 +117,7 @@ end
     id = OnPairings(Perm(4))
     for (bs, random) in [([1], 0), (Int[], 0), ([1], 20)]
         chain = schreier_sims(gens, id; base = bs, random,
-                              rng = Random.Xoshiro(1))
+          rng = Random.Xoshiro(1))
         @test sizeOfGroup(chain) == 6 && length(base(chain)) == 2
         @test strong_gens(chain) isa Vector{OnPairings}
         found, _ = backtrack(chain, id, x -> true)
@@ -132,7 +132,7 @@ end
     gens = [Perm([4, 3, 1, 2, 5, 6]), Perm([5, 6, 3, 4, 1, 2])]
     residues = OnBlocks[]
     chain = schreier_sims(OnBlocks.(gens), OnBlocks(Perm(6)); base = 1:3,
-                          residues)
+      residues)
     K = [x.p for x in residues]
     @test size(PermGp(gens, Perm(6))) == 48 && sizeOfGroup(chain) == 6
     @test size(PermGp(K, Perm(6))) == 4
@@ -174,25 +174,25 @@ end
     # randomized Schreier-Sims, against the deterministic chains
     W = CoxeterGp("E", 8)
     for (gens, id, bs) in [(permgroups.m12, Perm(12), 1:12),
-                           (permgroups.m24, Perm(24), Int[]),
-                           (W.gens, W.one, Int[])]
+      (permgroups.m24, Perm(24), Int[]),
+      (W.gens, W.one, Int[])]
         a = schreier_sims(gens, id; base = bs)
         N = sizeOfGroup(a)
         b = schreier_sims(gens, id; base = bs, random = 10^6, order = N,
-                          rng = Random.Xoshiro(1))
+          rng = Random.Xoshiro(1))
         c = schreier_sims(gens, id; base = bs, random = 10^6, order = N,
-                          rng = Random.Xoshiro(1), tree = true)
+          rng = Random.Xoshiro(1), tree = true)
         d = schreier_sims(gens, id; base = bs, random = 30,
-                          rng = Random.Xoshiro(2))
+          rng = Random.Xoshiro(2))
         e = schreier_sims(gens, id; base = bs, random = 30, order = 2N,
-                          rng = Random.Xoshiro(3))
+          rng = Random.Xoshiro(3))
         @test sizeOfGroup(b) == N && sizeOfGroup(d) == N &&
-            sizeOfGroup(e) == N
+          sizeOfGroup(e) == N
         @test base(b) == base(c) && c.tree && !b.tree
         @test base(b)[1:length(bs)] == bs
         n = length(id.list)
         @test all(memberOfGroup(b, randomGroupElement(a, id)) &&
-                  !memberOfGroup(b, rand(Perm, n)) for _ in 1:20)
+          !memberOfGroup(b, rand(Perm, n)) for _ in 1:20)
     end
     # without `order`: an (n-1)-cycle and a transposition, whose chains
     # are incomplete if a residue is added only where it stopped
@@ -200,14 +200,14 @@ end
     gens = [Perm([2:n-1; 1; n]), Perm([n; 2:n-1; 1])]
     @test all(1:100) do seed
         chain = schreier_sims(gens, Perm(n); random = 20,
-                              rng = Random.Xoshiro(seed))
+          rng = Random.Xoshiro(seed))
         sizeOfGroup(chain) == factorial(n)
     end
     @test isnothing(schreier_sims([Perm(4)], Perm(4); random = 5))
     @test_throws ArgumentError schreier_sims(permgroups.m24, Perm(24);
-                                             order = 10)
+      order = 10)
     @test_throws ArgumentError schreier_sims(permgroups.m24, Perm(24);
-                                             random = 5, residues = Perm[])
+      random = 5, residues = Perm[])
 end
 
 @testset "Schreier-Sims" begin
@@ -277,20 +277,20 @@ end
         # each transversal element takes the base point to its point, and all
         # Schreier generators sift, not only those of the last step
         for chain in (schreier_sims(M12, Perm(12); tree),
-                      schreier_sims(M12, Perm(12); tree, random = 20, rng = Random.Xoshiro(3)))
+          schreier_sims(M12, Perm(12); tree, random = 20, rng = Random.Xoshiro(3)))
             @test sizeOfGroup(chain) == 95040
             for l in links(chain)
                 @test l.tree == tree && length(l.reps) == (tree ? 1 : length(l.orbit))
                 @test all(l.point^transversal(l, y) == y for y in l.orbit)
                 @test all(isidentity(sift(l.next, transversal(l, y) * a / transversal(l, y^a)))
-                          for y in l.orbit, a in l.gens)
+                  for y in l.orbit, a in l.gens)
             end
         end
     end
     # random elements give the same chain with and without trees
     a, b = (schreier_sims(M12, Perm(12); tree, random = 20, rng = Random.Xoshiro(3)) for tree in (false, true))
     @test all(la.orbit == lb.orbit && la.gens == lb.gens && all(la.reps[y] == transversal(lb, y) for y in la.orbit)
-              for (la, lb) in zip(links(a), links(b)))
+      for (la, lb) in zip(links(a), links(b)))
 end
 
 @testset "Chains of Known Order" begin
@@ -362,7 +362,7 @@ end
         @test all(minimum(x -> coxeterLength(W, x), cls[class[w]]) == coxeterLength(W, w) for w in c.reps)
     end
     groups = [SimsGp(transpositions(8), Perm(8)), M11, SimsGp(permgroups.m24, Perm(24)),
-              SimsGp(permgroups.cube, Perm(48)), CoxeterGp(cartanMat("E", 8))]
+      SimsGp(permgroups.cube, Perm(48)), CoxeterGp(cartanMat("E", 8))]
     for G in groups, p in [2, 3, 5, 7, 11]
         P = sylowSubgroup(G, p)
         @test P isa SimsGp && size(P) == pp(size(G), p) && all(g -> g in G, P.gens)

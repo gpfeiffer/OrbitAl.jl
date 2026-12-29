@@ -52,7 +52,7 @@ end
     @test iszero(SparseVec(4 => 1, 4 => -1)) && iszero(SparseVec(1 => 0))
     # positions of any integer type, but positive
     @test SparseVec(Int32(2) => 1) == unitVec(Int, Int32(2)) ==
-          SparseVec(2 => 1)
+      SparseVec(2 => 1)
     @test v[Int32(2)] == 1//2 && drop(v, Int32(2)) == SparseVec(1 => 1)
     for i in (0, -1)
         @test_throws ArgumentError SparseVec(1 => 1, i => 1)

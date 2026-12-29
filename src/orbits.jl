@@ -449,7 +449,7 @@ function orbit_with_schreier(aaa, x, under::Function)
     index = Dict(x => 1)
     reps = [one(aaa[1])]  # identity maps x to x
     Row = NamedTuple{(:poss, :vals),
-                     Tuple{Vector{Int}, Vector{eltype(reps)}}}
+      Tuple{Vector{Int}, Vector{eltype(reps)}}}
     images = [Row[] for a in aaa]
     for (i, y) in enumerate(list), (k, a) in enumerate(aaa)
         z = under(y, a)
@@ -490,7 +490,7 @@ julia> print(sort(o.edges))
 ```
 """
 orbit_with_edges(aaa, x, under::Function) =
-    orbitx_with_edges(aaa, [x], under)
+  orbitx_with_edges(aaa, [x], under)
 
 """
     orbit_with_images(aaa, x, under)
@@ -581,7 +581,7 @@ function orbit_with_kids(aaa, x, kids::Function)
 end
 
 orbit_with_kids(x, kids::Function) =
-    orbit_with_kids([kids], x, (y, a) -> a(y))
+  orbit_with_kids([kids], x, (y, a) -> a(y))
 
 ## edges from images
 """
@@ -609,8 +609,8 @@ julia> print(edges_from_images(o.images))
 """
 function edges_from_images(images)
     return [
-        (i, j, k) for (k,img) in enumerate(images)
-        for (i,j) in enumerate(img) if i != j
+      (i, j, k) for (k,img) in enumerate(images)
+      for (i,j) in enumerate(img) if i != j
     ]
 end
 

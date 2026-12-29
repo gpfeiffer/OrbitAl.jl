@@ -470,8 +470,8 @@ true
 function hookFormula(lambda)
     cols = conjugatePartition(lambda)
     hooks = prod((lambda[i] - j + cols[j] - i + 1
-                  for i in eachindex(lambda) for j in 1:lambda[i]);
-                 init = big(1))
+        for i in eachindex(lambda) for j in 1:lambda[i]);
+      init = big(1))
     f = factorial(big(sum(lambda))) ÷ hooks
     return f <= typemax(Int) ? Int(f) : f
 end

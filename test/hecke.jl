@@ -13,8 +13,8 @@ Random.seed!(20261205)          # the random tests below are reproducible
 @testset "Hecke Algebras" begin
     let W = CoxeterGp("B", 3), len(w) = coxeterLength(W, w)
         @test all(OrbitAl.hecke.isRightDescent(W, w, s) ==
-                  (len(w * W.gens[s]) < len(w))
-                  for w in elements(W), s in 1:3)
+          (len(w * W.gens[s]) < len(w))
+          for w in elements(W), s in 1:3)
     end
     for q in (2//1, 1//1, -1//1, 1//3)
         H = HeckeAlg(CoxeterGp(cartanMat("A", 2)), q)
@@ -37,7 +37,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     w = Tw(H, 1, 2, 3, 2, 1, 2, 3, 2, 3)                # a long element
     @test inv(w) * w == one(H) == w * inv(w)
     @test (Tw(H, 1) * Tw(H, 2)) * Tw(H, 3) ==
-          Tw(H, 1) * (Tw(H, 2) * Tw(H, 3))
+      Tw(H, 1) * (Tw(H, 2) * Tw(H, 3))
     @test sprint(show, Tw(H, 1) - 2 * one(H)) == "-2 + T1"
     G = HeckeAlg(CoxeterGp(cartanMat("A", 2)), 2//1)
     @test_throws ErrorException Tw(H, 1) + Tw(G, 1)
@@ -79,7 +79,7 @@ Base.isone(a::Quot) = isone(a.x)
     end
     # integral cyclotomics become elements of a field
     for q in (2 * E(1), E(3), 1 + E(4), Cyc{BigInt}(E(3)), Complex(2//1, 1),
-              big(2)//1, Zn{7}(3), Quot(2))
+      big(2)//1, Zn{7}(3), Quot(2))
         H = HeckeAlg(W, q)
         T1, h = Tw(H, 1), (q + q) * Tw(H, 1, 2)
         @test T1 * T1 == (q - 1) * T1 + q * one(H)

@@ -89,7 +89,7 @@ Base.:-(x::Zn{n}, y::Zn{n}) where n = Zn{n}(x.val - y.val)
 # residues below 2^31 have products below 2^62, so the Int64 multiply is
 # exact; the Int128 of the wide case costs a library division
 Base.:*(x::Zn{n}, y::Zn{n}) where n = n < (1 << 31) ?
-    Zn{n}(x.val * y.val) : Zn{n}(widemul(x.val, y.val))
+  Zn{n}(x.val * y.val) : Zn{n}(widemul(x.val, y.val))
 
 # by the extended Euclidean algorithm: a DivideError if x is 0, a DomainError
 # if x is any other non-unit
@@ -194,7 +194,7 @@ totient(n) = prod(q - q ÷ p for (p, q) in primePowers(n); init = 1)
 function primitiveRoot(p)
     rs = [r for (r, _) in primePowers(p - 1)]
     return first(g for g in 1:p-1
-                 if all(powermod(g, (p - 1) ÷ r, p) != 1 for r in rs))
+      if all(powermod(g, (p - 1) ÷ r, p) != 1 for r in rs))
 end
 
 ##  generators of the unit group (Z/n)^*, the Galois group of Q(E(n)): for

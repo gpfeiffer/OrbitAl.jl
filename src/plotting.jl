@@ -17,7 +17,7 @@ export D3Graph, write_d3, write_d3_edges, write_d3_col_edges
 
 """
     D3Graph(edges; labels, tips, groups, rank, names, directed,
-            width = 800, height = 600, layout = :force)
+      width = 800, height = 600, layout = :force)
 
 A graph to be drawn by d3, with the `edges` `(i, j)` or `(i, j, label)`,
 such as the `edges` of [`orbit_with_edges`](@ref
@@ -88,16 +88,16 @@ struct D3Graph
 end
 
 function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
-                 rank = nothing, names = nothing,
-                 directed = isnothing(rank), width = 800, height = 600,
-                 layout = :force)
+  rank = nothing, names = nothing,
+  directed = isnothing(rank), width = 800, height = 600,
+  layout = :force)
     errLayout() = ArgumentError("layout must be :force or :stress")
     layout in (:force, :stress) || throw(errLayout())
     edges = collect(edges)
     ends = Any[e[k] for e in edges for k in 1:2]
     nodes, index = if all(isInt, ends)
         m = isnothing(labels) || labels isa Function ?
-            maximum(ends; init = 0) : length(labels)
+          maximum(ends; init = 0) : length(labels)
         (collect(1:m), x -> Int(x))
     else
         xs = unique(ends)
@@ -132,7 +132,7 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
         all(>(0), num) || throw(errPos())
         m = maximum(num; init = 1)
         nms = isnothing(names) ? (m == 1 ? [""] : string.(1:m)) :
-              collect(names)
+          collect(names)
     else
         num = classIndices(ks)
         nms = isnothing(names) ? string.(unique(ks)) : collect(names)
@@ -140,7 +140,7 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
     errNames() = ArgumentError("names needs one entry for each edge label")
     length(nms) >= maximum(num; init = 1) || throw(errNames())
     arcs = unique((index(e[1]), index(e[2]), k)
-                  for (e, k) in zip(edges, num) if e[1] != e[2])
+      for (e, k) in zip(edges, num) if e[1] != e[2])
     has = Set(arcs)
     links = NTuple{4, Int}[]
     for (i, j, k) in arcs
@@ -149,7 +149,7 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
         back && i > j || push!(links, (i, j, k, Int(back)))
     end
     return D3Graph(labs, tps, grp, rnk, links, string.(nms), directed,
-                   width, height, layout)
+      width, height, layout)
 end
 
 ##  a Bool is a value like others here, not a number
@@ -162,8 +162,8 @@ function classIndices(xs)
 end
 
 Base.show(io::IO, g::D3Graph) =
-    print(io, "D3Graph with ", length(g.labels), " nodes and ",
-          length(g.links), " links")
+  print(io, "D3Graph with ", length(g.labels), " nodes and ",
+    length(g.links), " links")
 
 #############################################################################
 ##
@@ -210,13 +210,13 @@ function graphJSON(g::D3Graph)
     none = zeros(Int, length(g.labels))
     cx, cy = layered ? layeredLayout(g.rank, neighbours(g)) : (none, none)
     nodes = [(id = k, label = g.labels[k], tip = g.tips[k],
-              group = g.groups[k], cx = cx[k], cy = cy[k])
-             for k in eachindex(g.labels)]
+        group = g.groups[k], cx = cx[k], cy = cy[k])
+      for k in eachindex(g.labels)]
     links = [(source = i, target = j, label = k, both = b == 1, bend = c)
-             for ((i, j, k, b), c) in zip(g.links, bends(g.links))]
+      for ((i, j, k, b), c) in zip(g.links, bends(g.links))]
     data = (nodes = nodes, links = links, names = g.names,
-            directed = g.directed, layered = layered,
-            width = g.width, height = g.height)
+      directed = g.directed, layered = layered,
+      width = g.width, height = g.height)
     return sprint(json, data)
 end
 
@@ -244,11 +244,11 @@ end
 ##  node groups; beyond ten, hues 137.508 degrees (the golden angle) apart,
 ##  as on the page
 const CATEGORY10 = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
-                    "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"]
+  "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"]
 const TABLEAU10 = ["#4e79a7", "#f28e2c", "#e15759", "#76b7b2", "#59a14f",
-                   "#edc949", "#af7aa1", "#ff9da7", "#9c755f", "#bab0ab"]
+  "#edc949", "#af7aa1", "#ff9da7", "#9c755f", "#bab0ab"]
 wheelColor(k) = "hsl($(round(mod((k - 11) * 137.508 + 20, 360),
-                                digits = 1)), 55%, 50%)"
+  digits = 1)), 55%, 50%)"
 linkColor(k) = k <= 10 ? CATEGORY10[k] : wheelColor(k)
 nodeColor(k) = k <= 0 ? "steelblue" : k <= 10 ? TABLEAU10[k] : wheelColor(k)
 
@@ -297,7 +297,7 @@ end
 
 ##  n places on a spiral, a golden angle (2.39996) apart
 spiral(n) = [sqrt(k + 0.5) * cos(2.39996 * k) for k in 1:n],
-            [sqrt(k + 0.5) * sin(2.39996 * k) for k in 1:n]
+  [sqrt(k + 0.5) * sin(2.39996 * k) for k in 1:n]
 
 ##  a force layout (Fruchterman-Reingold), from places on a spiral, so that
 ##  the result does not depend on chance; places in units of the length of
@@ -389,7 +389,7 @@ end
 ##  XML has no control characters, except for white space
 isBad(c) = !isvalid(c) || iscntrl(c) && c ∉ "\t\n\r"
 xmlEscape(s) = replace(s, '&' => "&amp;", '<' => "&lt;", '>' => "&gt;",
-                       '"' => "&quot;", isBad => "\ufffd")
+  '"' => "&quot;", isBad => "\ufffd")
 
 ##  the gap between nodes on a level (levels 3/4 of it apart), and the
 ##  length of a link, in the picture
@@ -406,8 +406,8 @@ svgPoint(p) = svgNum(p[1]) * " " * svgNum(p[2])
 ##  touches the node of radius r at t
 function svgLink(io::IO, s, c, t, r, colour, arrow)
     println(io, "<path d=\"M", svgPoint(s), " Q", svgPoint(c), " ",
-            svgPoint(t), "\" fill=\"none\" stroke=\"$colour\" ",
-            "stroke-width=\"1\"/>")
+      svgPoint(t), "\" fill=\"none\" stroke=\"$colour\" ",
+      "stroke-width=\"1\"/>")
     arrow || return
     u = (t .- c) ./ max(hypot((t .- c)...), 1e-9)       # the direction at t
     a = max(4, 1.2r)
@@ -416,19 +416,19 @@ function svgLink(io::IO, s, c, t, r, colour, arrow)
     side = a / 2 .* (-u[2], u[1])
     corners = svgPoint.((tip, base .+ side, base .- side))
     println(io, "<polygon points=\"", join(corners, " "),
-            "\" fill=\"$colour\"/>")
+      "\" fill=\"$colour\"/>")
 end
 
 svgText(io::IO, x, y, colour, s) =
-    println(io, "<text x=\"", svgNum(x), "\" y=\"", svgNum(y),
-            "\" fill=\"$colour\">", xmlEscape(s), "</text>")
+  println(io, "<text x=\"", svgNum(x), "\" y=\"", svgNum(y),
+    "\" fill=\"$colour\">", xmlEscape(s), "</text>")
 
 ##  the names of the edge labels, left to right from (x, y)
 legendWidth(names) = 8 + sum(24 + svgWidth(name) for name in names)
 function svgLegend(io::IO, names, x, y)
     for (k, name) in enumerate(names)
         println(io, "<circle cx=\"", svgNum(x + 4), "\" cy=\"", svgNum(y),
-                "\" r=\"3\" fill=\"", linkColor(k), "\"/>")
+          "\" r=\"3\" fill=\"", linkColor(k), "\"/>")
         svgText(io, x + 12, y + 4, "black", name)
         x += 24 + svgWidth(name)
     end
@@ -452,8 +452,8 @@ function svg(io::IO, g::D3Graph)
     x, y = svgLayout(g)
     # the control points of the links, and the middles of their curves
     controls = [((x[i] + x[j]) / 2 - (y[j] - y[i]) * bend,
-                 (y[i] + y[j]) / 2 + (x[j] - x[i]) * bend)
-                for ((i, j, _, _), bend) in zip(g.links, bends(g.links))]
+        (y[i] + y[j]) / 2 + (x[j] - x[i]) * bend)
+      for ((i, j, _, _), bend) in zip(g.links, bends(g.links))]
     middle((i, j, _, _), c) = ((x[i], y[i]) .+ 2 .* c .+ (x[j], y[j])) ./ 4
     points = [collect(zip(x, y)); map(middle, g.links, controls)]
     n > 0 || push!(points, (0.0, 0.0))
@@ -470,7 +470,7 @@ function svg(io::IO, g::D3Graph)
     # the scale, for a drawing of at least the size of one gap
     scale(room, size) = max(room, SVG_GAP) / max(SVG_GAP * size, 1)
     shrink = min(1.0, scale(g.width - margin - right, x1 - x0),
-                 scale(g.height - top - margin, y1 - y0))
+      scale(g.height - top - margin, y1 - y0))
     # nodes half as large as on the page, smaller if shrunk
     r = min(nodeRadius(n) / 2, max(2, round(shrink * SVG_GAP / 8)))
     k = shrink * SVG_GAP
@@ -482,17 +482,17 @@ function svg(io::IO, g::D3Graph)
     nodes = place.(zip(x, y))
 
     println(io, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$W\" ",
-            "height=\"$H\" viewBox=\"0 0 $W $H\" ",
-            "font-family=\"sans-serif\" font-size=\"12\">")
+      "height=\"$H\" viewBox=\"0 0 $W $H\" ",
+      "font-family=\"sans-serif\" font-size=\"12\">")
     println(io, "<rect width=\"$W\" height=\"$H\" fill=\"white\"/>")
     for ((i, j, label, both), c) in zip(g.links, controls)
         svgLink(io, nodes[i], place(c), nodes[j], r,
-                legend ? linkColor(label) : "#999", g.directed && both == 0)
+          legend ? linkColor(label) : "#999", g.directed && both == 0)
     end
     for ((u, v), group) in zip(nodes, g.groups)
         println(io, "<circle class=\"node\" cx=\"", svgNum(u), "\" cy=\"",
-                svgNum(v), "\" r=\"", svgNum(r), "\" fill=\"",
-                nodeColor(group), "\" stroke=\"white\" stroke-width=\"1\"/>")
+          svgNum(v), "\" r=\"", svgNum(r), "\" fill=\"",
+          nodeColor(group), "\" stroke=\"white\" stroke-width=\"1\"/>")
     end
     if named
         for ((u, v), label) in zip(nodes, g.labels)
@@ -761,15 +761,15 @@ page(g::D3Graph) = PAGE_HEAD * graphJSON(g) * PAGE_TAIL
 function Base.show(io::IO, ::MIME"text/html", g::D3Graph)
     doc = replace(page(g), '&' => "&amp;", '"' => "&quot;")
     print(io, "<iframe srcdoc=\"", doc, "\" width=\"", g.width + 4,
-          "\" height=\"", g.height + 4, "\" style=\"border: none\">",
-          "</iframe>")
+      "\" height=\"", g.height + 4, "\" style=\"border: none\">",
+      "</iframe>")
 end
 
 ##  a picture, for what cannot show the page, such as a notebook exported
 ##  to LaTeX or PDF; up to SVG_LIMIT nodes
 Base.show(io::IO, ::MIME"image/svg+xml", g::D3Graph) = svg(io, g)
 Base.showable(::MIME"image/svg+xml", g::D3Graph) =
-    length(g.labels) <= SVG_LIMIT
+  length(g.labels) <= SVG_LIMIT
 
 """
     write_d3(g::D3Graph, filename = "graph.html")
@@ -792,7 +792,7 @@ Write a page `filename` with the d3 graph of the `edges` `(i, j)` or
 filename)`.
 """
 write_d3_edges(edges, filename::AbstractString = "graph.html") =
-    write_d3(D3Graph(edges), filename)
+  write_d3(D3Graph(edges), filename)
 
 """
     write_d3_col_edges(edges, filename = "graph.html")
@@ -802,6 +802,6 @@ The same as [`write_d3_edges`](@ref), an older name for edges
 of an edge.
 """
 write_d3_col_edges(edges, filename::AbstractString = "graph.html") =
-    write_d3_edges(edges, filename)
+  write_d3_edges(edges, filename)
 
 end # module

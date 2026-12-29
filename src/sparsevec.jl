@@ -196,7 +196,7 @@ Base.:/(v::SparseVec, c::NoScalar) = throw(errScalar())
 Base.:(==)(v::SparseVec, w::SparseVec) = v.poss == w.poss && v.vals == w.vals
 ##  isequal(Zn{5}(1), 1) is false, unlike ==, and hash follows isequal
 Base.isequal(v::SparseVec, w::SparseVec) =
-    isequal(v.poss, w.poss) && isequal(v.vals, w.vals)
+  isequal(v.poss, w.poss) && isequal(v.vals, w.vals)
 Base.hash(v::SparseVec, h::UInt) = hash(v.poss, hash(v.vals, h))
 
 ##  a linear combination, such as e1 + (2)e3 for the letter "e"; without the
@@ -204,7 +204,7 @@ Base.hash(v::SparseVec, h::UInt) = hash(v.poss, hash(v.vals, h))
 function showTerms(io::IO, poss, vals, letter)
     isempty(poss) && return print(io, "0")
     cf(c) = isone(c) ? "" :
-        "(" * sprint(show, c; context = :typeinfo => typeof(c)) * ")"
+      "(" * sprint(show, c; context = :typeinfo => typeof(c)) * ")"
     terms = [cf(c) * "$letter$i" for (i, c) in zip(poss, vals)]
     print(io, join(terms, " + "))
 end

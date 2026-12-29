@@ -145,7 +145,7 @@ end
     @test [x.key for x in orbit_with_data(gens, Item(x), onSets)] == list
     e = orbit_with_edges(gens, x, onSets).edges
     @test allunique(e) && Set(e) == Set((i, j) for (i, j, k) in
-        edges_from_images(orbit_with_images(gens, x, onSets).images))
+      edges_from_images(orbit_with_images(gens, x, onSets).images))
     xxx = [x, Set([3, 4])]
     @test orbitx_with_dist(gens, xxx, onSets).list == orbitx(gens, xxx, onSets)
 end

@@ -9,9 +9,9 @@ Random.seed!(20261205)          # the random tests below are reproducible
 @testset "Cosets" begin
     # S7, with subgroups A5 and one fixing 1
     G = PermGp([Perm([2, 3, 4, 5, 6, 7, 1]), Perm([2, 1, 3, 4, 5, 6, 7])],
-               Perm(7))
+      Perm(7))
     A5 = PermGp([Perm([2, 3, 4, 5, 1, 6, 7]), Perm([2, 3, 1, 4, 5, 6, 7])],
-                Perm(7))
+      Perm(7))
     for H in [A5, PermGp([Perm([1, 2, 3, 4, 5, 7, 6])], Perm(7))]
         C = cosets(G, H)
         @test length(C) == sizeOfGroup(G) ÷ sizeOfGroup(H) && allunique(C)
@@ -20,12 +20,12 @@ Random.seed!(20261205)          # the random tests below are reproducible
         # equal hashes
         H2 = PermGp(reverse(H.gens), H.one)
         @test all(Coset(H2, h * c.element) == c &&
-                  hash(Coset(H2, h * c.element)) == hash(c)
-                  for c in C[1:20] for h in H.gens)
+          hash(Coset(H2, h * c.element)) == hash(c)
+          for c in C[1:20] for h in H.gens)
         # the element is the lexicographically smallest one of H g
         hs = elements(H)
         @test all(c.element.list == minimum((h * c.element).list for h in hs)
-                  for c in C[1:20])
+          for c in C[1:20])
     end
     # M12 over a cyclic subgroup with an orbit of length 11 and a fixed
     # point: hashing by the images of the orbits would have only 12 values
@@ -47,7 +47,7 @@ end
         for _ in 1:5
             a, b = rand(G), rand(G)
             @test (Coset(H, a) == Coset(H, b)) ==
-                (rightCoset(a) == rightCoset(b))
+              (rightCoset(a) == rightCoset(b))
             @test Coset(H, a) * b == Coset(H, a * b)
         end
     end

@@ -17,7 +17,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     # every relator acts as 0 on every active coset
     e(V, x) = SparseVec([x], [V.one])
     holds(V) = all(iszero(sum(c * knownact(V, e(V, x), word) for (c, word) in rel))
-                   for x in active_cosets(V) for rel in V.relators)
+      for x in active_cosets(V) for rel in V.relators)
     parabolic(series, n, J, q) = HeckeAlg(CoxeterGp(cartanMat(series, n)[J, J]), q)
 
     # A_3, J = {1, 2}: the table of Part 4, over Q and over H_J
@@ -63,9 +63,9 @@ Random.seed!(20261205)          # the random tests below are reproducible
     t0p, c = inv(t0), one(H)
     @test entry(2, 2) == ((q - 1) * c) * x[4] + ((1 - q) * c) * x[5] + x[7]
     @test entry(8, 2) == ((q - 1) * t2) * x[6] + (q * (q - 1) * (t2 * t0p)) * x[4] + t0 * x[9] +
-                         ((1 - q) * (t0 * t2)) * x[5] + (q * (1 - q) * t1) * x[2]
+      ((1 - q) * (t0 * t2)) * x[5] + (q * (1 - q) * t1) * x[2]
     @test entry(8, 3) == (q * (q - 1) * c) * x[4] + ((q - 1) * t0) * x[6] + t1 * x[9] +
-                         ((1 - q) * t1) * x[7] + (q * (1 - q) * (t1 * t0p)) * x[3]
+      ((1 - q) * t1) * x[7] + (q * (1 - q) * (t1 * t0p)) * x[3]
     V = vector_enum(G, q, [1, 2, 3], [t0, t1, t2])
     @test length(active_cosets(V)) == 9 && holds(V)
 
@@ -75,7 +75,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test_throws ArgumentError vector_enum(presentations.A2, 2, Int[], Int[])
     @test_throws ArgumentError vector_enum(presentations.A2, q, [3], [q])
     @test_throws ArgumentError vector_enum((gens = [1, 2],), q, Int[], Rational{Int}[];
-                                           relators = [[(1//1, [3])]])
+      relators = [[(1//1, [3])]])
     V = VectorTable(q, OrbitAl.vecenum.heckeRelators(presentations.A2, q, q), 2)
     OrbitAl.vecenum.newcoset!(V, Int[])
     @test_throws ArgumentError matrices(V)
@@ -107,7 +107,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     V = vector_enum((gens = [1, 2],), 0//1, Int[], Rational{Int}[]; relators = nil)
     @test length(active_cosets(V)) == 6 && holds(V)
     @test_throws ArgumentError vector_enum((gens = [1, 2],), 0//1, Int[], Rational{Int}[];
-                                           relators = [[(1//1, [1, -2])]])
+      relators = [[(1//1, [1, -2])]])
 
     # module relators, at x_1 only
     x1(V) = find(V.parent, e(V, 1))
@@ -122,14 +122,14 @@ Random.seed!(20261205)          # the random tests below are reproducible
     q = 2//1
     V = vector_enum(presentations.A3, q, [1, 2], [q, q])
     W = vector_enum(presentations.A3, q, Int[], Rational{Int}[];
-                    modrels = [[(1//1, [t]), (-q, Int[])] for t in [1, 2]])
+      modrels = [[(1//1, [t]), (-q, Int[])] for t in [1, 2]])
     @test length(active_cosets(W)) == 4 && holds(W) && holds1(W) && matrices(W) == matrices(V)
     # x_1 = 0: the zero module
     V = vector_enum((gens = [1, 2],), 2//1, Int[], Rational{Int}[]; relators = tl(3, 2//1),
-                    modrels = [[(1//1, Int[])]])
+      modrels = [[(1//1, Int[])]])
     @test isempty(active_cosets(V))
     @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
-                                           modrels = [[(1//1, [-1])]])
+      modrels = [[(1//1, [-1])]])
 
     # group algebras, with the relation variants from invr: the permutation module on the
     # cosets of sbgp, with exactly the index defined (without variants: 61 for G7, 1011 for M12)
@@ -137,7 +137,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
         rels = [[(1//1, l), (-1//1, r)] for (l, r) in G.rels]     # signed letters
         mods = [[(1//1, w), (-1//1, Int[])] for w in G.sbgp]
         V = vector_enum(G, 1//1, Int[], Rational{Int}[]; relators = rels, modrels = mods,
-                        invr = G.invr)
+          invr = G.invr)
         @test length(active_cosets(V)) == index == coset_table(G, G.sbgp).active && holds(V)
         index < 100 && @test length(V.next) == index
         M = matrices(V)
@@ -148,26 +148,26 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test length(active_cosets(V)) == length(V.next) == 4 && holds(V)
     # invr must be an involution on the generators, and -t needs an inverse
     @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
-                                           invr = [2, 3, 1])
+      invr = [2, 3, 1])
     @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
-                                           modrels = [[(1//1, [-1])]], invr = [0, 2, 3])
+      modrels = [[(1//1, [-1])]], invr = [0, 2, 3])
     # for q != 1 the T_s are not involutions: invr would collapse the module
     @test_throws ArgumentError vector_enum(presentations.A3, 2//1, Int[], Rational{Int}[];
-                                           invr = [1, 2, 3])
+      invr = [1, 2, 3])
     # defs: nonempty words in the generators, -t translated by invr
     @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
-                                           defs = [Int[]])
+      defs = [Int[]])
     @test_throws ArgumentError vector_enum(presentations.A3, q, Int[], Rational{Int}[];
-                                           defs = [[4]])
+      defs = [[4]])
     V = vector_enum(presentations.A3, 1//1, Int[], Rational{Int}[]; invr = [1, 2, 3],
-                    defs = [[-2]])
+      defs = [[-2]])
     @test V.words[2] == [2] && length(active_cosets(V)) == 24
     # several module generators (ngens): S3 = <a, b>, b^-1 = 3
     s3 = [[(1//1, [2, 2, 2]), (-1//1, Int[])],
-          [(1//1, [1, 2, 1, 2]), (-1//1, Int[])]]
+      [(1//1, [1, 2, 1, 2]), (-1//1, Int[])]]
     s3enum(mods, m) = vector_enum((gens = [1, 2, 3],), 1//1, Int[],
-        Rational{Int}[]; relators = s3, modrels = mods, invr = [1, 3, 2],
-        ngens = m)
+      Rational{Int}[]; relators = s3, modrels = mods, invr = [1, 3, 2],
+      ngens = m)
     # the free module of rank 2, and two permutation modules on 3 points
     # with their fixed vectors identified (VE's s3b)
     @test length(active_cosets(s3enum([], 2))) == 12
@@ -176,19 +176,19 @@ Random.seed!(20261205)          # the random tests below are reproducible
     V = s3enum([fix(1), fix(2), [sum3(1, 1//1); sum3(2, -1//1)]], 2)
     a, b, _ = matrices(V)
     @test length(active_cosets(V)) == 5 == length(V.next) &&
-          a^2 == b^3 == (a * b)^2 == one(a)
+      a^2 == b^3 == (a * b)^2 == one(a)
     # pairs (c, w) are terms at x_1; x_3 = x_1 + x_2 adds nothing
     V = s3enum([fix(1), fix(2), fix(3),
-                [(1//1, Int[]), (2, 1//1, Int[]), (3, -1//1, Int[])]], 3)
+      [(1//1, Int[]), (2, 1//1, Int[]), (3, -1//1, Int[])]], 3)
     @test length(active_cosets(V)) == 6
     @test_throws ArgumentError s3enum([], 0)
     @test_throws ArgumentError s3enum([[(3, 1//1, Int[])]], 2)
     @test_throws ArgumentError vector_enum(presentations.A3, q, [1], [q];
-                                           ngens = 2)
+      ngens = 2)
     # J: distinct generators, one coefficient for each, of one type
     A3, none = presentations.A3, Rational{Int}[]
     for (J, Jcoef) in [([1, 2], [q]), (Int[], [q]), ([1, 1], [q, -1//1]),
-                       ([3, 1], [q, Tw(parabolic("A", 1, [1], q), 1)])]
+      ([3, 1], [q, Tw(parabolic("A", 1, [1], q), 1)])]
         @test_throws ArgumentError vector_enum(A3, q, J, Jcoef)
     end
     # inexact coefficients, and cyclotomic integers, which are no field
@@ -202,22 +202,22 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test length(active_cosets(V)) == 2 && holds(V) && V isa VectorTable{Cyc{Rational{Int}}}
     # q = 1: each T_s is its own inverse
     @test_throws ArgumentError vector_enum(A3, 1//1, Int[], none;
-                                           invr = [2, 1, 3])
+      invr = [2, 1, 3])
     # with relators, q only takes part in the coefficient type
     cyc(a) = [[(a, [1, 1]), (-a, Int[])]]
     for (a, o, C) in [(big(1)//1, 1//1, Rational{BigInt}), (1//1, 1, Rational{Int}),
-                      (1, 1//1, Rational{Int})]
+      (1, 1//1, Rational{Int})]
         V = vector_enum((gens = [1],), o, Int[], []; relators = cyc(a))
         @test V isa VectorTable{C} && length(active_cosets(V)) == 2
     end
     # module relators without generators of the algebra
     point(m, mods) = active_cosets(vector_enum((gens = Int[],), 1//1, Int[],
-        none; relators = [], modrels = mods, ngens = m))
+      none; relators = [], modrels = mods, ngens = m))
     @test point(1, [[(1//1, Int[])]]) == []
     @test point(2, [[(1, 1//1, Int[]), (2, -1//1, Int[])]]) == [1]
     # the cosets are shown with their original numbers: C_2, x_1 = 0
     V = vector_enum((gens = [1],), 1//1, Int[], none; relators = cyc(1//1),
-                    modrels = [[(1//1, Int[])]], ngens = 2)
+      modrels = [[(1//1, Int[])]], ngens = 2)
     x = active_cosets(V)
     @test x == [2, last(x)] && repr("text/plain", V) == """
         VectorTable: 2 active of $(length(V.next)) cosets
@@ -228,12 +228,12 @@ Random.seed!(20261205)          # the random tests below are reproducible
     # over a ring, a relation without a unit coefficient can be left
     z = OrbitAl.modn.Zn{6}
     V = @test_logs (:warn,) vector_enum((gens = [1],), z(1), Int[], z[];
-        relators = [[(z(1), [1]), (z(-1), Int[])]], modrels = [[(z(2), Int[])]])
+      relators = [[(z(1), [1]), (z(-1), Int[])]], modrels = [[(z(2), Int[])]])
     @test active_cosets(V) == [1] && length(V.pending) == 1
     # a relator a l - a r gives no variants unless a is a unit
     @test OrbitAl.vecenum.variantsRelators([[(0//1, [1]), (0//1, [2])]], [1, 2], 1//1) ==
-          [[(0//1, [1]), (0//1, [2])], [(1//1, [1, 1]), (-1//1, Int[])],
-           [(1//1, [2, 2]), (-1//1, Int[])]]
+      [[(0//1, [1]), (0//1, [2])], [(1//1, [1, 1]), (-1//1, Int[])],
+        [(1//1, [2, 2]), (-1//1, Int[])]]
 
     # Funar's algebra K_n over GF(p): s_i^3 = 1, braid relations, far commutation and
     # c(x, y) = yx^2y + xy^2x + x^2yx + xyx^2 + x^2y^2 + y^2x^2 + x + y at (s_i, s_{i+1});
@@ -246,11 +246,11 @@ Random.seed!(20261205)          # the random tests below are reproducible
             y = x + 1
             push!(rels, [(o, [x, y, x]), (-o, [y, x, y])])
             push!(rels, [(o, w) for w in ([y, x, x, y], [x, y, y, x], [x, x, y, x],
-                                          [x, y, x, x], [x, x, y, y], [y, y, x, x], [x], [y])])
+              [x, y, x, x], [x, x, y, y], [y, y, x, x], [x], [y])])
         end
         append!(rels, [[(o, [i, j]), (-o, [j, i])] for i in 1:m for j in i+2:m])
         return vector_enum((gens = 1:2m,), o, Int[], F[]; relators = rels,
-                           invr = [m+1:2m; 1:m])
+          invr = [m+1:2m; 1:m])
     end
     for (p, n, dim) in [(2, 3, 21), (5, 4, 183)]
         V = funar(OrbitAl.modn.Zn{p}, n)

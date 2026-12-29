@@ -29,13 +29,13 @@ import Base.Checked: checked_mul, checked_add
 using Base.GMP: MPZ
 using ..permutation
 using ..cyclotomics: Cyc, E, conductor, coefficients, galoisOrbit,
-    zumbroichBase
+  zumbroichBase
 using ..modn: mobius, totient, primePowers
 using ..chartab: CharTable
 using ..syt: partitions
 using ..charsym: charTableSymmetric
 using ..coxeter: CoxeterGp, coxeterWord, permCoxeterWord, coxeterMinRep,
-    reflections
+  reflections
 using ..simsgroup: classReps
 
 const Q = Rational{BigInt}
@@ -87,7 +87,7 @@ julia> scalarProduct(h, [2, 0, -1], [2, 0, -1])
 ```
 """
 function scalarProduct(h::ClassHead, f::AbstractVector{<:Integer},
-                       g::AbstractVector{<:Integer})
+  g::AbstractVector{<:Integer})
     s = 0
     for k in eachindex(h.lens)
         s = checked_add(s, checked_mul(checked_mul(h.lens[k], f[k]), g[k]))
@@ -96,7 +96,7 @@ function scalarProduct(h::ClassHead, f::AbstractVector{<:Integer},
 end
 
 function scalarProduct(h::ClassHead, f::AbstractVector{<:Cyc},
-                       g::AbstractVector{<:Cyc})
+  g::AbstractVector{<:Cyc})
     s = sum(h.lens[k] * f[k] * conj(g[k]) for k in eachindex(h.lens))
     return Q(Rational(s)) / h.N
 end
@@ -200,7 +200,7 @@ function symmetrizations(h::ClassHead, chi)
     # the pairs chi(g)^2, chi(g^2)
     vals = [(checked_mul(x, x), chi[k]) for (x, k) in zip(chi, p2)]
     all(iseven(s + t) for (s, t) in vals) ||
-        error("symmetrizations: not a character")
+      error("symmetrizations: not a character")
     return [(s + t) ÷ 2 for (s, t) in vals], [(s - t) ÷ 2 for (s, t) in vals]
 end
 
@@ -289,14 +289,14 @@ end
 ##  A is block diagonal, with the blocks
 ##  lens[k] / totient(e_k) * c_e(a - b) for the basis exponents a, b.
 function latticeCoordinates(h,
-                            vs::AbstractVector{<:AbstractVector{<:Integer}})
+  vs::AbstractVector{<:AbstractVector{<:Integer}})
     xs = [BigInt.(v) for v in vs]
     back(x) = eltype(eltype(vs)).(x)
     return xs, [h.lens .* x for x in xs], h.N, back
 end
 
 function latticeCoordinates(h,
-                            vs::AbstractVector{<:AbstractVector{<:Cyc}})
+  vs::AbstractVector{<:AbstractVector{<:Cyc}})
     r = length(h.lens)
     es = [lcm([conductor(v[k]) for v in vs]) for k in 1:r]
     bases = [zumbroichBase(e) for e in es]
@@ -306,15 +306,15 @@ function latticeCoordinates(h,
         [f * ramanujan(e, mod(a - b, e)) for a in bases[k], b in bases[k]]
     end
     ranges = [sum(length, bases[1:k-1]; init = 0) .+ eachindex(bases[k])
-              for k in 1:r]
+      for k in 1:r]
     coeffs(v, k) = BigInt.(coefficients(v[k], es[k])[bases[k] .+ 1])
     coords(v) = reduce(vcat, [coeffs(v, k) for k in 1:r])
     image(x) = reduce(vcat, [G * x[rg] for (rg, G) in zip(ranges, blocks)])
     function back(x)
         T = eltype(eltype(vs))
         return [T(sum(Cyc(x[rg[a]]) * E(es[k])^e
-                      for (a, e) in enumerate(bases[k])))
-                for (k, rg) in enumerate(ranges)]
+            for (a, e) in enumerate(bases[k])))
+          for (k, rg) in enumerate(ranges)]
     end
     xs = coords.(vs)
     return xs, image.(xs), h.N * L, back
@@ -374,7 +374,7 @@ function lll(vs, avs, den)
             u = scalar(b[j], ab[k])
             for i in 1:j-1
                 u = div(D(i) * u - row[i] * (j < k ? lam[j][i] : row[i]),
-                        D(i - 1))
+                  D(i - 1))
             end
             j < k && (row[j] = u)
         end
@@ -429,7 +429,10 @@ function lll(vs, avs, den)
                     red!(k, l)
                 end
                 j = findlast(!iszero, lam[k])
-                isnothing(j) && (drop!(k); break)
+                if isnothing(j)
+                    drop!(k)
+                    break
+                end
                 prepend!(queue, zip(b[j+1:k-1], ab[j+1:k-1]))
                 drop!(j+1:k-1)
                 resize!(lam[end], j)
@@ -471,7 +474,7 @@ end
 
 ##  v / q, or nothing if the values are not integral
 divideExact(v::AbstractVector{<:Integer}, q) =
-    all(x -> iszero(x % q), v) ? v .÷ q : nothing
+  all(x -> iszero(x % q), v) ? v .÷ q : nothing
 function divideExact(v::AbstractVector{<:Cyc}, q)
     all(x -> all(c -> iszero(c % q), x.cofs), v) || return nothing
     return [Cyc(x.n, x.exps, x.cofs .÷ q) for x in v]
@@ -556,18 +559,21 @@ function completions(h, irr, cands; limit = 30)
     den = lcm(denominator.(A))
     adj = numerator.(den .* A)
     decomposes(x, chars) = all(chi -> (c = scalarProduct(h, x, chi);
-                                       isinteger(c) && c >= 0), chars)
+      isinteger(c) && c >= 0), chars)
     found = eltype(irr)[]
     for c in shortVectors(A, 1)
         a = adj * c
         chi = divideExact(sum(a[i] .* cands[i] for i in 1:m), den)
         isnothing(chi) && continue
         d = Integer(chi[1])
-        d < 0 && (chi = -chi; d = -d)
+        if d < 0
+            chi = -chi
+            d = -d
+        end
         d > 0 && iszero(h.N % d) || continue
         sq = squares(h, chi)
         !isnothing(sq) && all(x -> decomposes(x, irr), sq) &&
-            push!(found, chi)
+          push!(found, chi)
     end
     orth = [iszero(scalarProduct(h, x, y)) for x in found, y in found]
     sets = typeof(irr)[]
@@ -580,7 +586,7 @@ function completions(h, irr, cands; limit = 30)
     pick(Int[])
     return filter(sets) do new
         all(x -> decomposes(x, new), sq for chi in new
-                                         for sq in squares(h, chi))
+          for sq in squares(h, chi))
     end
 end
 
@@ -612,7 +618,7 @@ julia> irreducibles(h, [[1, 1, 1], [3, 1, 0]])
 ```
 """
 function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
-                      verbose = false)
+  verbose = false)
     err() = ArgumentError("the first class is not that of the identity")
     h.lens[1] == 1 && length(h.pw[1]) == 1 || throw(err())
     r = length(h.lens)
@@ -631,7 +637,7 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
         done = length(irr)
         isempty(new) || begin
             append!(cands,
-                    unique([chi .* psi for chi in new for psi in irr]))
+              unique([chi .* psi for chi in new for psi in irr]))
             for chi in new
                 append!(cands, collect(symmetrizations(h, chi)))
             end
@@ -646,7 +652,7 @@ function irreducibles(h::ClassHead, chars; extra = Vector{Int}[],
             adamsDone = true
             ps = [p for (p, _) in primePowers(h.N)]
             append!(cands, unique([adams(h, chi, p)
-                                   for chi in [irr; cands] for p in ps]))
+              for chi in [irr; cands] for p in ps]))
             sweep!(h, irr, cands)
             say("with Adams operations")
         elseif !isempty(extra)
@@ -776,7 +782,7 @@ intRows(t) = [Int.(t.irrs[i, :]) for i in axes(t.irrs, 1)]
 ##  the classes of K x <s> for an involution s centralizing K
 function timesA1(elts, cents, chars, s)
     return vcat(elts, [x * s for x in elts]), 2 .* vcat(cents, cents),
-           [vcat(chi, eps .* chi) for chi in chars for eps in (1, -1)]
+      [vcat(chi, eps .* chi) for chi in chars for eps in (1, -1)]
 end
 
 """

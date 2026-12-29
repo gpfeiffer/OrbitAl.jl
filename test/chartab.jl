@@ -10,15 +10,15 @@ Random.seed!(20261205)          # the random tests below are reproducible
 @testset "Character Tables" begin
     # the characteristic polynomial mod p, against determinants by Laplace
     detmod(A, p) = size(A, 1) == 1 ? mod(A[1, 1], p) :
-        mod(sum((-1)^(j+1) * A[1, j] * detmod(A[2:end, setdiff(1:size(A, 1), j)], p)
-                for j in axes(A, 1)), p)
+      mod(sum((-1)^(j+1) * A[1, j] * detmod(A[2:end, setdiff(1:size(A, 1), j)], p)
+        for j in axes(A, 1)), p)
     let p = 13, I = OrbitAl.chartab.I
         for n in 1:5, _ in 1:20
             A = rand(0:p-1, n, n)
             rand(Bool) && (A[rand(1:n), :] .= 0)
             c = OrbitAl.chartab.charpoly_mod(A, p)
             @test length(c) == n + 1 &&
-                all(OrbitAl.chartab.evalpoly_mod(c, x, p) == detmod(x * I(n) - A, p) for x in 0:p-1)
+              all(OrbitAl.chartab.evalpoly_mod(c, x, p) == detmod(x * I(n) - A, p) for x in 0:p-1)
         end
     end
 
@@ -42,9 +42,9 @@ Random.seed!(20261205)          # the random tests below are reproducible
         @test issorted(Int.(X[:, 1]))
         # both orthogonality relations, exactly
         @test all(sum(h[k] * X[i, k] * conj(X[j, k]) for k in 1:r) == (i == j ? N : 0)
-                  for i in 1:r, j in 1:r)
+          for i in 1:r, j in 1:r)
         @test all(sum(X[i, k] * conj(X[i, l]) for i in 1:r) == (k == l ? N ÷ h[k] : 0)
-                  for k in 1:r, l in 1:r)
+          for k in 1:r, l in 1:r)
     end
 
     # Galois classes: C5 x C8 has 40 linear characters, in classes by the order
@@ -102,7 +102,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
         A = -E(5)-E(5)^4
           = (1-Sqrt(5))/2 = -b5"""
     @test endswith(repr(charTable(cyclicGroup(5))),
-                   "\n\nA = E(5)^4\nB = E(5)^3")
+      "\n\nA = E(5)^4\nB = E(5)^3")
 
     # the degrees of S6 and M11
     @test sort(Int.(charTable(sym(6)).irrs[:, 1])) == [1, 1, 5, 5, 5, 5, 9, 9, 10, 10, 16]
@@ -129,6 +129,6 @@ Random.seed!(20261205)          # the random tests below are reproducible
         t, u = charTable(G), charTable(Q)
         @test sort(t.lens) == sort(u.lens) && sort(t.ords) == sort(u.ords)
         @test sort([sort(string.(t.irrs[i, :])) for i in axes(t.irrs, 1)]) ==
-              sort([sort(string.(u.irrs[i, :])) for i in axes(u.irrs, 1)])
+          sort([sort(string.(u.irrs[i, :])) for i in axes(u.irrs, 1)])
     end
 end

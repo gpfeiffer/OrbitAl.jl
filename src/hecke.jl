@@ -54,7 +54,7 @@ end
 
 ##  types without exact inverses: inv(2) = 0.5
 const NoField = Union{Integer, AbstractFloat,
-                      Complex{<:Integer}, Complex{<:AbstractFloat}}
+  Complex{<:Integer}, Complex{<:AbstractFloat}}
 
 function HeckeAlg(W::CoxeterGp, q::NoField)
     err() = ArgumentError("q = $q must lie in an exact field, such as 2//1")
@@ -62,16 +62,16 @@ function HeckeAlg(W::CoxeterGp, q::NoField)
 end
 
 HeckeAlg(W::CoxeterGp, q::Cyc{T}) where T <: Integer =
-    HeckeAlg(W, Cyc{Rational{T}}(q))
+  HeckeAlg(W, Cyc{Rational{T}}(q))
 
 ##  === on q would tell equal BigInts and Cycs apart
 Base.:(==)(H::HeckeAlg, K::HeckeAlg) = false
 Base.:(==)(H::HeckeAlg{C}, K::HeckeAlg{C}) where C =
-    H.W === K.W && H.q == K.q
+  H.W === K.W && H.q == K.q
 Base.hash(H::HeckeAlg, x::UInt) = hash(H.q, hash(objectid(H.W), x))
 
 Base.show(io::IO, H::HeckeAlg) =
-    print(io, "HeckeAlg(rank ", length(H.W.gens), ", q = ", H.q, ")")
+  print(io, "HeckeAlg(rank ", length(H.W.gens), ", q = ", H.q, ")")
 
 """
     HElt
@@ -114,7 +114,7 @@ julia> Tw(H, 1, 1), Tw(H, 1) * Tw(H, 1)
 ```
 """
 Tw(H::HeckeAlg, word::Int...) =
-    HElt(H, Dict(permCoxeterWord(H.W, [word...]) => one(H.q)))
+  HElt(H, Dict(permCoxeterWord(H.W, [word...]) => one(H.q)))
 
 Base.zero(H::HeckeAlg{C}) where C = HElt(H, Dict{Perm, C}())
 Base.one(H::HeckeAlg) = Tw(H)
@@ -135,12 +135,12 @@ function algebra(h::HElt, g::HElt)
 end
 
 Base.:+(h::HElt, g::HElt) =
-    clean(algebra(h, g), mergewith(+, h.coeffs, g.coeffs))
+  clean(algebra(h, g), mergewith(+, h.coeffs, g.coeffs))
 Base.:-(h::HElt, g::HElt) = h + (-g)
 
 ##  f applied to the coefficients of h
 mapcoeffs(f, h::HElt{C}) where C =
-    clean(h.H, Dict{Perm, C}(w => f(a) for (w, a) in h.coeffs))
+  clean(h.H, Dict{Perm, C}(w => f(a) for (w, a) in h.coeffs))
 
 ##  the elements of a field C need not be Numbers
 Base.:-(h::HElt) = mapcoeffs(-, h)
@@ -227,7 +227,7 @@ function Base.show(io::IO, h::HElt)
     prefix(c) = isone(c) ? "" : isone(-c) ? "-" : paren(cf(c))
     sep = length(h.H.W.gens) > 9 ? "," : ""
     term(word, c) =
-        isempty(word) ? cf(c) : prefix(c) * "T" * join(word, sep)
+      isempty(word) ? cf(c) : prefix(c) * "T" * join(word, sep)
     print(io, join([term(word, c) for (word, c) in terms], " + "))
 end
 

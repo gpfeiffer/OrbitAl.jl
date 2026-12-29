@@ -55,7 +55,7 @@ its vertices labelled `1, 2, ...`.  It needs the packages Graphs and
 GraphPlot: `using Graphs, GraphPlot`, and an error otherwise.
 """
 plot_edges(args...) =
-    error("plot_edges needs Graphs and GraphPlot: `using Graphs, GraphPlot`")
+  error("plot_edges needs Graphs and GraphPlot: `using Graphs, GraphPlot`")
 
 using .plotting
 export plot_edges, D3Graph, write_d3, write_d3_edges, write_d3_col_edges

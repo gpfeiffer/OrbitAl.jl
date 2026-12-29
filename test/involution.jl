@@ -17,8 +17,8 @@ Random.seed!(20261225)          # the random tests below are reproducible
         # with and without a table of classes
         classOf = Dict()
         @test all(onInvolutionClasses(c, a, classOf).elts ==
-                  onInvolutionClasses(c, a).elts
-                  for c in C for a in reflections(W)[1:4])
+          onInvolutionClasses(c, a).elts
+          for c in C for a in reflections(W)[1:4])
         @test all(u in c for (u, c) in classOf)
     end
     # an action of words in s and t, not of the group
@@ -54,7 +54,7 @@ end
         u = longestInvolutionPrefix(W, w)
         @test u == leftRightMeet(W, w^-1, w)
         @test isone(u * u) && coxeterLength(W, u) +
-            coxeterLength(W, u * w) == coxeterLength(W, w)
+          coxeterLength(W, u * w) == coxeterLength(W, w)
     end
     # -1 on the roots of A2 is not in W
     W = CoxeterGp("A", 2)

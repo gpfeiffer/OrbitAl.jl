@@ -59,7 +59,7 @@ end
     end
     # cycles that are not disjoint, also if they give a permutation
     for cs in ([[1, 2], [2, 3]], [[1, 2], [1, 2]], [[1, 2], [1, 2, 3]],
-               [[1, 2, 3], [1, 3, 2]], [[1, 2], [1], [2]], [[1, 1]])
+      [[1, 2, 3], [1, 3, 2]], [[1, 2], [1], [2]], [[1, 1]])
         @test_throws ArgumentError Perm(3, cs)
     end
     @test_throws BoundsError Perm(3, [[3, 4]])

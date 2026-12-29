@@ -78,9 +78,9 @@ end
 
 function Base.show(io::IO, P::ModulePresentation)
     print(io, "ModulePresentation(p = $(P.p), ", join(P.names, ","),
-          "; $(length(P.relators)) relators, ", P.ngens == 1 ? "" :
-          "$(P.ngens) module generators, ",
-          "$(length(P.modrels)) module relators)")
+      "; $(length(P.relators)) relators, ", P.ngens == 1 ? "" :
+      "$(P.ngens) module generators, ",
+      "$(length(P.modrels)) module relators)")
 end
 
 #############################################################################
@@ -108,14 +108,14 @@ end
 function tokens(s, names)
     order = sort(eachindex(names); by = k -> length(names[k]), rev = true)
     gens = isempty(names) ? "(?!)" :
-        join(("\\Q" * names[k] * "\\E" for k in order), "|")
+      join(("\\Q" * names[k] * "\\E" for k in order), "|")
     index = Dict(name => k for (k, name) in enumerate(names))
     toks = Tuple{Symbol, Any}[]
     for m in eachmatch(Regex("(\\d+)|($gens)|(\\S)"), s)
         num, gen, sym = m.captures
         if !isnothing(num)
             push!(toks, (:num, something(tryparse(Int, num),
-                                         parse(BigInt, num))))
+              parse(BigInt, num))))
         elseif !isnothing(gen)
             push!(toks, (:gen, index[gen]))
         elseif isletter(first(sym))
@@ -185,7 +185,7 @@ function mul(x::Elt{C}, y::Elt{C}) where C
     return filter!(t -> !iszero(t.second), z)
 end
 power(x::Elt{C}, n) where C =
-    foldl((y, _) -> mul(y, x), 1:n; init = scalar(C, 1))
+  foldl((y, _) -> mul(y, x), 1:n; init = scalar(C, 1))
 
 ##  the inverse of a single term c w, letter by letter
 function inverse(P::Parser{C}, x::Elt{C}) where C
@@ -274,7 +274,7 @@ end
 ##  symbol stop or the end of the section: an equation l = r gives l - r,
 ##  and a single item x gives x - 1 (x = 1), or x itself if not minus1
 function parseList(P::Parser{C}, stop = nothing;
-                   item = parseSum, minus1 = true) where C
+  item = parseSum, minus1 = true) where C
     out = Elt{C}[]
     while !(atEnd(P) || issym(P, stop))
         skip!(P, ',', ';') && continue
@@ -413,7 +413,7 @@ function parsePres(text::AbstractString; commute = false, big = false)
             inv[s] = length(names)
             push!(inv, s)
             push!(rels, [(-one(C), Int[]), (one(C), [s, inv[s]])],
-                  [(-one(C), Int[]), (one(C), [inv[s], s])])
+              [(-one(C), Int[]), (one(C), [inv[s], s])])
         else
             push!(rels, [(-one(C), Int[]), (one(C), [s, s])])
         end
@@ -427,7 +427,7 @@ function parsePres(text::AbstractString; commute = false, big = false)
     m, sub = parseSubmodule(parser(parts[5]))
     append!(rels, terms.(parseRelations(parser(parts[6]))))
     mrels = [[(j, c, w) for j in 1:m for (c, w) in terms(x[j])]
-             for x in sub]
+      for x in sub]
     return ModulePresentation{C}(p, names, unique!(rels), m, mrels, inv)
 end
 
@@ -441,9 +441,9 @@ end
 ##  the vector enumeration of the module presented by P, with the relation
 ##  variants of the group relators (invr)
 enumeratePres(P::ModulePresentation{C}; defs = Vector{Int}[]) where C =
-    vector_enum((gens = collect(eachindex(P.names)),), one(C), Int[], C[];
-                defs, relators = P.relators, modrels = P.modrels,
-                invr = P.invr, ngens = P.ngens)
+  vector_enum((gens = collect(eachindex(P.names)),), one(C), Int[], C[];
+    defs, relators = P.relators, modrels = P.modrels,
+    invr = P.invr, ngens = P.ngens)
 
 end # module VEPres
 
@@ -457,7 +457,7 @@ function main(args)
     commute, big = "-A" in args, "--big" in args
     bad = filter(a -> startswith(a, "-") && !(a in options), args)
     errOpt() = ArgumentError("unknown option $(first(bad)); " *
-                             "options are -A and --big")
+      "options are -A and --big")
     isempty(bad) || throw(errOpt())
     overflow(e) = e isa OverflowError || e isa InexactError
     for file in filter(a -> !(a in options), args)
@@ -479,10 +479,10 @@ function main(args)
             continue
         end
         pending = isempty(V.pending) ? "" :
-            ", $(length(V.pending)) relations pending"
+          ", $(length(V.pending)) relations pending"
         println(file, ": ", P)
         println("  ", length(active_cosets(V)), " dimensions", pending,
-                ", ", round(t; digits = 2), " s")
+          ", ", round(t; digits = 2), " s")
     end
 end
 

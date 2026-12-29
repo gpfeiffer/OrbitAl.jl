@@ -105,7 +105,7 @@ end
 Return all elements of `group` as a sorted vector.
 """
 elements(group::APermGp) =
-    sort(orbitl(group.gens, copy(group.one), onRight))
+  sort(orbitl(group.gens, copy(group.one), onRight))
 
 ## equality, comparison
 """
@@ -117,8 +117,8 @@ Equal groups have the same `hash`, so groups can be the points of an orbit
 algorithm, e.g., under conjugation.
 """
 ==(group::APermGp, other::APermGp) =
-    degree(group) == degree(other) &&
-    all(in(other), group.gens) && all(in(group), other.gens)
+  degree(group) == degree(other) &&
+  all(in(other), group.gens) && all(in(group), other.gens)
 
 ##  equal groups have the same orbits on points: cheap to hash, and different
 ##  for most conjugates
@@ -170,9 +170,9 @@ class(group::APermGp, a::Perm) = orbitl(group.gens, copy(a), onPoints)
 
 ##  conjugates are of type PermGp, so the orbit starts from a PermGp, too
 subgpClass(gp::APermGp, subgp::APermGp) =
-    orbitl(gp.gens, PermGp(subgp.gens, subgp.one), onPoints)
+  orbitl(gp.gens, PermGp(subgp.gens, subgp.one), onPoints)
 ^(subgp::APermGp, group::APermGp) =
-    Orbit(group, sort(subgpClass(group, subgp)))
+  Orbit(group, sort(subgpClass(group, subgp)))
 
 ## conjugacy classes
 
@@ -253,7 +253,7 @@ julia> print([(size(c), order(c.elts[1])) for c in conjClasses(S4)])
 ```
 """
 conjClasses(gp::APermGp) =
-    [Orbit(gp, sort(c)) for c in first(elementClasses(gp))]
+  [Orbit(gp, sort(c)) for c in first(elementClasses(gp))]
 
 onSubgpClasses(x, a) = onGroups(x.elts[1], a)^(x.group)
 
@@ -463,7 +463,7 @@ function orbit_with_stabilizer_words(aaa, words, x)
         end
     end
     return (list = list, index = index, reps = reps, words = reps_words,
-            stab = stab)
+      stab = stab)
 end
 
 """
@@ -493,7 +493,7 @@ true
 ```
 """
 function wordOfElement(group::APermGp, a::Perm,
-                       words = [[k] for k in eachindex(group.gens)])
+  words = [[k] for k in eachindex(group.gens)])
     degree(a) == degree(group) || return nothing
     is_trivial(group) && return a == group.one ? Int[] : nothing
     x = last_moved(group)

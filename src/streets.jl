@@ -27,7 +27,7 @@ module streets
 using ..coxeter: ACoxeterGp, longestElt
 using ..sparsevec: SparseVec, unitVec
 using ..unionfind: unite!, classNumbers, Eliminator, kernel, reducedRows,
-    spanDim
+  spanDim
 import ..unionfind
 
 export StreetSystem, nrAlleys, nrStreets, nrShapes, shapeReps
@@ -218,7 +218,7 @@ function StreetSystem(W::ACoxeterGp)
         len[g] = l
     end
     return StreetSystem(n, opp, off, street, rep, src, tgt, len,
-                        shapeOf, shapeRep, ranges, starts)
+      shapeOf, shapeRep, ranges, starts)
 end
 
 """
@@ -271,8 +271,8 @@ julia> for (lam, mu) in sort(collect(keys(descentQuiver(X).arrows)))
 shapeReps(X::StreetSystem) = [elements(J, X.n) for J in X.shapeRep]
 
 Base.show(io::IO, X::StreetSystem) =
-    print(io, "StreetSystem of rank $(X.n): $(nrAlleys(X)) alleys, ",
-          "$(nrStreets(X)) streets, $(nrShapes(X)) shapes")
+  print(io, "StreetSystem of rank $(X.n): $(nrAlleys(X)) alleys, ",
+    "$(nrStreets(X)) streets, $(nrShapes(X)) shapes")
 
 #############################################################################
 ##
@@ -295,7 +295,7 @@ todict(v::SparseVec) = Dict{Int,Q}(zip(v.poss, v.vals))
 ##  SparseVecs, Dicts or lists of pairs: a relation among the inputs if v
 ##  reduces to 0, and nothing otherwise
 eliminate!(E::Eliminator{Q}, v, c = zero(SparseVec{Q})) =
-    unionfind.eliminate!(E, tosparse(v), tosparse(c))
+  unionfind.eliminate!(E, tosparse(v), tosparse(c))
 
 ##  the span of a list of vectors, and its dimension
 function spanOf(vs)
@@ -359,7 +359,7 @@ function path_counts(X::StreetSystem, A)
         for mu in order
             mu == lam && continue
             cnt[lam, mu] =
-                sum(cnt[lam, nu] * get(A, (nu, mu), 0) for nu in 1:m)
+              sum(cnt[lam, nu] * get(A, (nu, mu), 0) for nu in 1:m)
         end
     end
     return cnt
@@ -401,7 +401,7 @@ function xiQuiver(X::StreetSystem)
     cnt = path_counts(X, arrows)
     m = nrShapes(X)
     ispath = all(cnt[lam, mu] == get(cartan, (lam, mu), 0)
-                 for lam in 1:m, mu in 1:m)
+      for lam in 1:m, mu in 1:m)
     return (arrows = arrows, cartan = cartan, ispath = ispath)
 end
 
@@ -518,7 +518,7 @@ function spread(X::StreetSystem, L, v)
             M = K | bit(s);  K2 = conj_set(X.opp, K, M, K, X.n)
             haskey(rows, K2 + 1) && continue
             rows[K2 + 1] = Dict(conj_set(X.opp, K, M, j - 1, X.n) + 1 => x
-                                for (j, x) in rows[K + 1])
+              for (j, x) in rows[K + 1])
             push!(todo, K2)
         end
     end
@@ -530,13 +530,13 @@ dot(v::SparseVec, w) = sum(x * w[k] for (k, x) in zip(v.poss, v.vals))
 
 ##  the positions 1:N in reverse order
 reversed(v::SparseVec, N) =
-    SparseVec(reverse(N + 1 .- v.poss), reverse(v.vals))
+  SparseVec(reverse(N + 1 .- v.poss), reverse(v.vals))
 
 ##  the arrows of a block with streets gs, as combinations of streets with
 ##  their images Delta(L o arrow), for the span U of Delta(rad^2): the first
 ##  streets that are independent modulo U
 streetArrows(D, gs, U) = [(Dict{Int32,Q}(g => 1), tosparse(D[g]))
-                          for g in gs if isnothing(eliminate!(U, D[g]))]
+  for g in gs if isnothing(eliminate!(U, D[g]))]
 
 ##  or a basis of the orthogonal complement of U in Delta(block), in reduced
 ##  echelon form with pivots at the smallest of the N subsets
@@ -549,7 +549,7 @@ function orthogonalArrows(D, gs, U, N)
     us = first.(reducedRows(U))
     # the combinations of the bs orthogonal to all us
     gram = SparseVec{Q}[tosparse(j => dot(b, u) for (j, u) in enumerate(us))
-                        for (b, _) in bs]
+      for (b, _) in bs]
     perp = kernel(gram)
     C = Eliminator{Q}()
     for c in perp
@@ -560,7 +560,7 @@ function orthogonalArrows(D, gs, U, N)
         eliminate!(C, reversed(w, N), comb)
     end
     return [(Dict{Int32,Q}(zip(comb.poss, comb.vals)), reversed(w, N))
-            for (w, comb) in reverse(reducedRows(C))]
+      for (w, comb) in reverse(reducedRows(C))]
 end
 
 """
@@ -620,7 +620,7 @@ function descentPresentation(X::StreetSystem; arrows = :orthogonal)
     for (key, gs) in sort(collect(blocks(X)))
         U = spanOf(addup(D, s) for s in rad2_generators(X, gs))
         new = arrows == :streets ? streetArrows(D, gs, U) :
-              orthogonalArrows(D, gs, U, 1 << X.n)
+          orthogonalArrows(D, gs, U, 1 << X.n)
         for (comb, v) in new
             push!(quiver, (comb, key...))
             push!(images, todict(v))
@@ -672,7 +672,7 @@ function pathKernel(images)
     pos = Dict{keytype(eltype(images)), Int}()
     number(k) = get!(() -> length(pos) + 1, pos, k)
     vs = SparseVec{Q}[tosparse(number(k) => x for (k, x) in v)
-                      for v in images]
+      for v in images]
     return todict.(kernel(vs))
 end
 
@@ -697,7 +697,7 @@ function pathRelations(arrows, act, starts::Vector{V}) where V
     end
     relations, allrelations = minimalRelations(arrows, paths, kernels)
     return (paths = paths, relations = relations,
-            allrelations = allrelations)
+      allrelations = allrelations)
 end
 
 ##  the minimal relations: in each block (lam, mu), a complement of the
@@ -717,14 +717,14 @@ function minimalRelations(arrows, paths, kernels)
             key = (Int(arrows[i][3]), mu)
             for rho in get(kernels, key, [])
                 push!(cons, Dict(index[[i; paths[key][j]]] => x
-                                 for (j, x) in rho))
+                  for (j, x) in rho))
             end
         end
         for i in get(inn, mu, Int[])             # rho . e
             key = (lam, Int(arrows[i][2]))
             for rho in get(kernels, key, [])
                 push!(cons, Dict(index[[paths[key][j]; i]] => x
-                                 for (j, x) in rho))
+                  for (j, x) in rho))
             end
         end
         E = spanOf(cons)

@@ -51,7 +51,7 @@ end
 
 # the partitions of n with parts at most m, by recursion
 parts(n, m = n) = n == 0 ? [Int[]] :
-    [[k; p] for k in 1:min(n, m) for p in parts(n - k, k)]
+  [[k; p] for k in 1:min(n, m) for p in parts(n - k, k)]
 
 @testset "Partitions" begin
     @test partitions(0) == [[]] && partitions(1) == [[1]]
@@ -63,18 +63,18 @@ parts(n, m = n) = n == 0 ? [Int[]] :
     for n in 0:5, r in 1:3
         tuples = partitionTuples(n, r)
         sizes = Iterators.filter(s -> sum(s) == n,
-                                 Iterators.product(fill(0:n, r)...))
+          Iterators.product(fill(0:n, r)...))
         @test allunique(tuples)
         @test all(t -> length(t) == r && sum(sum, t) == n, tuples)
         @test all(t -> all(p -> p in parts(sum(p)), t), tuples)
         @test length(tuples) ==
-            sum(prod(length(parts(k)) for k in s) for s in sizes)
+          sum(prod(length(parts(k)) for k in s) for s in sizes)
     end
     @test partitionTuples(4, 1) == [[p] for p in partitions(4)]
     @test partitionTuples(3, 2) == [
-        [[1, 1, 1], []], [[1, 1], [1]], [[1], [1, 1]], [[], [1, 1, 1]],
-        [[2, 1], []], [[1], [2]], [[2], [1]], [[], [2, 1]],
-        [[3], []], [[], [3]]]
+      [[1, 1, 1], []], [[1, 1], [1]], [[1], [1, 1]], [[], [1, 1, 1]],
+      [[2, 1], []], [[1], [2]], [[2], [1]], [[], [2, 1]],
+      [[3], []], [[], [3]]]
     @test partitionTuples(0, 2) == [[[], []]]
     @test isempty(partitionTuples(2, 0))
     @test_throws ArgumentError partitionTuples(-1, 2)
@@ -82,7 +82,7 @@ parts(n, m = n) = n == 0 ? [Int[]] :
 
     @test histogram([3, 1, 1]) == [2, 0, 1, 0, 0] && histogram(Int[]) == []
     @test all(sum(k * a for (k, a) in pairs(histogram(p)); init = 0) == n
-              for n in 0:7 for p in partitions(n))
+      for n in 0:7 for p in partitions(n))
 
     conj = conjugatePartition
     @test conj([4, 2, 1]) == [3, 2, 1, 1] && conj(Int[]) == []
@@ -94,7 +94,7 @@ function isStandard(tab, lambda)
     length.(tab) == lambda && all(issorted, tab) || return false
     sort(reduce(vcat, tab; init = Int[])) == 1:sum(lambda) || return false
     return all(all(tab[r][c] < tab[r+1][c] for c in eachindex(tab[r+1]))
-               for r in 1:length(tab)-1)
+      for r in 1:length(tab)-1)
 end
 
 @testset "Standard Young Tableaux" begin
@@ -118,7 +118,7 @@ end
     # beyond typemax(Int): a BigInt, still sum f^2 = n!
     @test hookFormula(fill(6, 7)) isa BigInt && hookFormula([3, 2]) isa Int
     @test sum(big(hookFormula(λ))^2 for λ in partitions(36)) ==
-        factorial(big(36))
+      factorial(big(36))
     # the Young lattice below the staircase (5, 4, 3, 2, 1): Catalan(6) = 132
     @test length(OrbitAl.syt.youngLattice(5:-1:1).list) == 132
 end

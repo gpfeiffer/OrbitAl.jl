@@ -49,7 +49,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     m = 30
     for _ in 1:20
         rels = [(SparseVec(rand(1:m) => rand([-2, -1, 1, 2])//1, rand(1:m) => 1//1),
-                 SparseVec(rand(1:m) => rand(1:3)//1)) for _ in 1:20]
+          SparseVec(rand(1:m) => rand(1:3)//1)) for _ in 1:20]
         parent = Dict{Int, SparseVec{Rational{Int}}}()
         for (u, w) in rels
             unite!(parent, u, w)
@@ -161,7 +161,7 @@ end
 
     ##  the span stays the same
     span(rels, T) = Set(sum(T(a) * r for (a, r) in zip(as, rels); init = zero(rels[1]))
-                        for as in Iterators.product(fill(0:modulus(T(1))-1, length(rels))...))
+      for as in Iterators.product(fill(0:modulus(T(1))-1, length(rels))...))
     for T in (Zn{6}, Zn{8}), _ in 1:50
         old = [SparseVec(T.(rand(0:7, 2))) for _ in 1:3]
         rels = copy(old)

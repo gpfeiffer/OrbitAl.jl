@@ -9,10 +9,10 @@ Random.seed!(20261205)          # the random tests below are reproducible
 
 @testset "Coset Enumeration" begin
     for (name, index, order) in [(:A2, 3, 6), (:A3, 4, 24), (:G4, 8, 24),
-            (:G5, 24, 72), (:G6, 16, 48), (:G7, 48, 144), (:G8, 24, 96),
-            (:G9, 48, 192), (:G10, 72, 288), (:G11, 144, 576),
-            (:G12, 24, 48), (:G13, 48, 96), (:G17, 240, 1200),
-            (:G24, 42, 336), (:G29, 160, 7680), (:G333, 9, 54)]
+      (:G5, 24, 72), (:G6, 16, 48), (:G7, 48, 144), (:G8, 24, 96),
+      (:G9, 48, 192), (:G10, 72, 288), (:G11, 144, 576),
+      (:G12, 24, 48), (:G13, 48, 96), (:G17, 240, 1200),
+      (:G24, 42, 336), (:G29, 160, 7680), (:G333, 9, 54)]
         G = getfield(presentations, name)
         T = coset_table(G, G.sbgp)
         @test T.active == index == length(active_cosets(T))
@@ -45,20 +45,20 @@ function isCosetTable(T, G, H)
     P = perms(T)
     act(x, w) = foldl((y, s) -> y^P[s < 0 ? G.invr[-s] : s], w; init = x)
     return all(act(x, l) == act(x, r) for x in 1:T.active for (l, r) in G.rels) &&
-        all(act(1, w) == 1 for w in H)
+      all(act(1, w) == 1 for w in H)
 end
 
 @testset "Collapsing presentations" begin
     # relations that close only after a coincidence
     G = (gens = 1:3, invr = [1, 2, 3], rels = [[[3], Int[]], [[1, 3], Int[]],
-         [[2, 1, 2, 1, 2, 1], Int[]]])             # s3 = s1 = 1, s2^3 = 1
+      [[2, 1, 2, 1, 2, 1], Int[]]])             # s3 = s1 = 1, s2^3 = 1
     @test coset_table(G, []).active == 1
     G = (gens = 1:4, invr = [3, 4, 1, 2], rels = [[repeat([4, 1, 1], 3), Int[]],
-         [[3, 3], Int[]], [fill(4, 5), Int[]], [fill(2, 5), Int[]]])
+      [[3, 3], Int[]], [fill(4, 5), Int[]], [fill(2, 5), Int[]]])
     @test coset_table(G, []).active == 2           # did not stop
     # relators with a letter next to its inverse, and trivial ones
     G = (gens = 1:2, invr = [1, 2], rels = [[[1, 1, 2, 1, 2, 1, 2], [2]],
-         [[1, 1], Int[]], [[2, 1, 2, 2, 1, 2], Int[]]])
+      [[1, 1], Int[]], [[2, 1, 2, 2, 1, 2], Int[]]])
     @test isCosetTable(coset_table(G, [[1]]), G, [[1]])
     # quotients of finite groups by random relators
     for name in (:A2, :A3, :G4, :G8, :G12, :G333, :G24), _ in 1:40

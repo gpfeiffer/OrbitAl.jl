@@ -30,7 +30,7 @@ letter(genrel, s::Int) = s < 0 ? genrel.invr[-s] : s
 
 ##  whether invr pairs each of the generators 1:n with its inverse, or 0
 isInvolution(invr, n) = length(invr) == n &&
-    all(s -> invr[s] == 0 || 1 <= invr[s] <= n && invr[invr[s]] == s, 1:n)
+  all(s -> invr[s] == 0 || 1 <= invr[s] <= n && invr[invr[s]] == s, 1:n)
 
 ##  w freely and cyclically reduced: no letter next to its inverse, nor at
 ##  the end and its inverse at the start
@@ -49,8 +49,8 @@ end
 ##  the relators l r^-1 of the relations l = r, in generator numbers,
 ##  cyclically reduced
 relators(genrel) =
-    [cyclicReduce([letter(genrel, s) for s in [l; -reverse(r)]], genrel.invr)
-     for (l, r) in genrel.rels]
+  [cyclicReduce([letter(genrel, s) for s in [l; -reverse(r)]], genrel.invr)
+    for (l, r) in genrel.rels]
 
 """
     variantsRelations(genrel)
@@ -117,7 +117,7 @@ mutable struct CosetTable
 end
 
 CosetTable(genrel) =
-    CosetTable([], [], [], [], [], genrel.invr, variantsRelations(genrel), 0)
+  CosetTable([], [], [], [], [], genrel.invr, variantsRelations(genrel), 0)
 
 ##  Union-Find: the active coset that x has been merged into
 find(T::CosetTable, x) = find(T.parent, x)
@@ -136,7 +136,7 @@ The list of active cosets of `T`.  Once the enumeration is complete, these
 are the cosets of the subgroup, and their number is `T.active`.
 """
 active_cosets(T::CosetTable) =
-    filter(x -> is_active(T, x), eachindex(T.parent))
+  filter(x -> is_active(T, x), eachindex(T.parent))
 
 ##  x.s as an active coset, or 0 if not yet known
 image(T::CosetTable, x, s) = (y = T.next[x][s]; y > 0 ? find(T, y) : 0)
@@ -170,11 +170,11 @@ end
 
 function Base.show(io::IO, ::MIME"text/plain", T::CosetTable)
     print(io, "CosetTable: ", T.active, " active of ", length(T.parent),
-          " cosets")
+      " cosets")
     for x in first(active_cosets(T), 12)
         print(io, "\n", lpad(x, 4), ": ",
-              rpad(join(definingWord(T, x), "."), 10), " ",
-              [image(T, x, s) for s in eachindex(T.invr)])
+          rpad(join(definingWord(T, x), "."), 10), " ",
+          [image(T, x, s) for s in eachindex(T.invr)])
     end
     T.active > 12 && print(io, "\n   ...")
 end
@@ -241,7 +241,10 @@ function checkEdges!(T::CosetTable)
     for (x, s) in T.fresh, variant in T.variants[s]
         is_active(T, x) || continue          # its edges have been moved
         y, z = image(T, x, s), underWordPartial(T, x, variant)
-        z == 0 || z == y || (push!(T.queue, (y, z)); coincidences!(T))
+        z == 0 || z == y || begin
+            push!(T.queue, (y, z))
+            coincidences!(T)
+        end
     end
     empty!(T.fresh)
 end
@@ -303,7 +306,7 @@ function coset_table(genrel, sbgp)
     errGens() = ArgumentError("gens must be 1:k, and invr their inverses")
     errSbgp() = ArgumentError("sbgp must be a list of words")
     gens == eachindex(invr) && isInvolution(invr, length(gens)) &&
-        all(>(0), invr) || throw(errGens())
+      all(>(0), invr) || throw(errGens())
     all(word -> word isa AbstractVector, sbgp) || throw(errSbgp())
 
     T = CosetTable(genrel)
@@ -327,7 +330,7 @@ function perms(T::CosetTable)
     acti = active_cosets(T)
     idx = Dict(x => i for (i, x) in enumerate(acti))
     return Perm[Perm([idx[image(T, x, s)] for x in acti])
-                for s in eachindex(T.invr)]
+      for s in eachindex(T.invr)]
 end
 
 ##  how to convert a coset table into a permutation group
@@ -423,7 +426,7 @@ function reidemeister_schreier(genrel, sbgp)
         isempty(rel) || push!(rels, rel)
     end
     return (index = length(tvl.list), word = Dict(zip(tvl.list, tvl.words)),
-            edges = edges, rels = unique!(rels), perms = P)
+      edges = edges, rels = unique!(rels), perms = P)
 end
 
 end # module

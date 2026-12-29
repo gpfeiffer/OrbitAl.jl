@@ -51,9 +51,9 @@ julia> print(coxeterGraph("A", 3))
 """
 function coxeterGraph(series::String, rank::Int)
     ok = series == "A" ? rank >= 0 : series == "B" ? rank >= 1 :
-         series in ("C", "D") ? rank >= 2 : series == "E" ? 4 <= rank <= 8 :
-         series == "F" ? rank == 4 : series == "H" ? rank in (2, 3, 4) :
-         series == "I" ? rank == 2 : false
+      series in ("C", "D") ? rank >= 2 : series == "E" ? 4 <= rank <= 8 :
+      series == "F" ? rank == 4 : series == "H" ? rank in (2, 3, 4) :
+      series == "I" ? rank == 2 : false
     err() = ArgumentError("no finite Coxeter group of type $series$rank")
     ok || throw(err())
     edges = [(j-1,j) for j in 2:rank]     # type A: chain
@@ -92,7 +92,7 @@ julia> coxeterMat("B", 3)
 ```
 """
 coxeterMat(series::String, n::Int, m::Int...) =
-    coxeterMat(cartanMat(series, n, m...))
+  coxeterMat(cartanMat(series, n, m...))
 
 ##  roots and products of reflections are compared, so C has to be exact
 function checkExact(C)
@@ -221,7 +221,7 @@ struct CoxeterGp <: ACoxeterGp
 end
 
 Base.show(io::IO, W::CoxeterGp) = print(io, "CoxeterGp(rank ",
-    W.data[:rank], ", ", W.data[:N], " reflections)")
+  W.data[:rank], ", ", W.data[:N], " reflections)")
 
 function reflection(C::AbstractMatrix, s::Int)
     mat = one(C)
@@ -283,7 +283,7 @@ julia> sizeOfGroup(CoxeterGp("H", 4)), sizeOfGroup(CoxeterGp("I", 2, 7))
 ```
 """
 CoxeterGp(series::String, rank::Int, m::Int...) =
-    CoxeterGp(cartanMat(series, rank, m...))
+  CoxeterGp(cartanMat(series, rank, m...))
 
 """
     stabChain(W::CoxeterGp)
@@ -292,7 +292,7 @@ The stabilizer chain of `W`, computed by `schreier_sims` on first use, and
 kept in `W.data[:chain]`.
 """
 stabChain(W::CoxeterGp) =
-    get!(() -> schreier_sims(W.gens, W.one), W.data, :chain)
+  get!(() -> schreier_sims(W.gens, W.one), W.data, :chain)
 
 """
     reflections(W)
@@ -465,7 +465,7 @@ weak order interval below `w` as well: a named tuple `(list, edges)`, with an
 edge `(i, j)` where `list[j]` is `list[i]` without a last letter.
 """
 prefixes_with_edges(W, w) =
-    orbit_with_edges(1:W.data[:rank], w, weakQuo(W))
+  orbit_with_edges(1:W.data[:rank], w, weakQuo(W))
 
 longestCosetElt(W, J, L) = longestElt(W, J) * longestElt(W, L)
 
@@ -487,7 +487,7 @@ julia> print([coxeterWord(W, x) for x in parabolicTransversal(W, [1, 2])])
 ```
 """
 parabolicTransversal(W, J) =
-    prefixes(W, longestCosetElt(W, J, 1:W.data[:rank]))
+  prefixes(W, longestCosetElt(W, J, 1:W.data[:rank]))
 
 #############################################################################
 ##
@@ -688,7 +688,7 @@ subset(J) = sort!(unique(collect(Int, J)))
 ##  the action of s on parabolic subsets K: conjugation by the longest coset
 ##  element of K in K + s, the identity for s in K
 onParabolics(W) = (K, s) ->
-    onSortedTuples(K, longestCosetElt(W, K, tackOn(K, s)))
+  onSortedTuples(K, longestCosetElt(W, K, tackOn(K, s)))
 
 """
     shape(W, J)
@@ -706,7 +706,7 @@ julia> print(shape(CoxeterGp("A", 3), [1, 2]))
 ```
 """
 shape(W::ACoxeterGp, J::AbstractVector{<:Integer}) =
-    sort(orbitl(1:W.data[:rank], subset(J), onParabolics(W)))
+  sort(orbitl(1:W.data[:rank], subset(J), onParabolics(W)))
 
 """
     shapes(W)
@@ -752,7 +752,7 @@ julia> print(o.list, " ", sort(o.edges))
 ```
 """
 shape_with_edges(W, J) =
-    orbit_with_edges(1:W.data[:rank], subset(J), onParabolics(W))
+  orbit_with_edges(1:W.data[:rank], subset(J), onParabolics(W))
 
 """
     shape_with_transversal(W, J)
@@ -826,7 +826,7 @@ function parabolicComplement(W, J)
         l = index[onSortedTuples(K, a)]
         t = reps[i] * a
         t == reps[l] ||
-            push!(i == l ? gens.ears : gens.eyes, t / reps[l])
+          push!(i == l ? gens.ears : gens.eyes, t / reps[l])
     end
     return gens
 end
@@ -857,7 +857,7 @@ julia> [coxeterWord(W, x) for x in cyclic_shifts(W, s[1] * s[2] * s[3])]
 ```
 """
 cyclic_shifts(W, w) =
-    orbitl(W.gens, w, byCyclicShift(W, coxeterLength(W, w)))
+  orbitl(W.gens, w, byCyclicShift(W, coxeterLength(W, w)))
 
 """
     cyclic_shifts_with_edges(W, w)
@@ -866,7 +866,7 @@ cyclic_shifts(W, w) =
 action graph as well, by `orbit_with_edges`: a named tuple `(list, edges)`.
 """
 cyclic_shifts_with_edges(W, w) =
-    orbit_with_edges(W.gens, w, byCyclicShift(W, coxeterLength(W, w)))
+  orbit_with_edges(W.gens, w, byCyclicShift(W, coxeterLength(W, w)))
 
 ##  the conjugates of x by cyclic shifts that do not increase the length,
 ##  after first going down to a shorter conjugate where there is one.  The
@@ -885,7 +885,7 @@ function minLenCons(W, x)
         yi = invs[i]
         for (s, g) in enumerate(W.gens)  # first a shorter conjugate, if any
             isDescent(y, s) && isDescent(yi, s) && s^y != s + N &&
-                return minLenCons(W, y^g)   # recurse!
+              return minLenCons(W, y^g)   # recurse!
         end
         for (s, g) in enumerate(W.gens)  # then conjugates of equal length
             if isDescent(y, s) != isDescent(yi, s)

@@ -27,7 +27,7 @@ Random.seed!(20261205)          # the random tests below are reproducible
     @test adams(h, [2, 0, -1], 3) == [2, 0, 2]
     # the vectors of norm 2 of the hexagonal lattice, up to sign
     @test sort(OrbitAl.charweyl.shortVectors([2 1; 1 2], 2)) ==
-          [[-1, 1], [0, 1], [1, 0]]
+      [[-1, 1], [0, 1], [1, 0]]
     @test irreducibles(h, vcat([[1, 1, 1]], inducedCyclic(h))) == [[1, 1, 1], [1, -1, 1], [2, 0, -1]]
     # the rows of a matrix; the identity must come first; lengths, integrality
     @test irreducibles(h, eachrow([1 1 1; 3 1 0])) == [[1, 1, 1], [1, -1, 1], [2, 0, -1]]
@@ -82,23 +82,23 @@ Random.seed!(20261205)          # the random tests below are reproducible
     triv = [[1, 1, 1]]
     irr, out = steps(h, triv; extra = [[3, 1, 0]])
     @test irr == X3 && out == [
-        "from the characters given: 1 irreducibles",
-        "with tensor products and symmetrizations: 1 irreducibles",
-        "with Adams operations: 1 irreducibles",
-        "with the extra characters: 2 irreducibles",
-        "with tensor products and symmetrizations: 3 irreducibles"]
+      "from the characters given: 1 irreducibles",
+      "with tensor products and symmetrizations: 1 irreducibles",
+      "with Adams operations: 1 irreducibles",
+      "with the extra characters: 2 irreducibles",
+      "with tensor products and symmetrizations: 3 irreducibles"]
     irr, out = steps(h, inducedCyclic(h))
     @test irr == X3 && out[end] == "with LLL: 3 irreducibles"
     irr, out = steps(h, triv)          # not enough: two are missing
     @test irr == triv &&
-          out[end] == "from the dual lattice, 0 ways: 1 irreducibles"
+      out[end] == "from the dual lattice, 0 ways: 1 irreducibles"
 
     # LLL with dependent vectors: the even sublattice of Z^2, from five
     # vectors, one of them 0; the Gram matrix is reduced, of determinant 4
     vs = [big.(v) for v in ([2, 0], [0, 2], [1, 1], [3, 3], [0, 0])]
     b = OrbitAl.charweyl.lll(vs, vs, 1)
     @test length(b) == 2 && sort([sum(x .* x) for x in b]) == [2, 2] &&
-          abs(b[1][1] * b[2][2] - b[1][2] * b[2][1]) == 2
+      abs(b[1][1] * b[2][2] - b[1][2] * b[2][1]) == 2
     @test_throws ErrorException OrbitAl.charweyl.lll(vs, vs, 3)
 
     # E6 against Dixon, with the classes matched by coxeterMinRep
@@ -115,5 +115,5 @@ Random.seed!(20261205)          # the random tests below are reproducible
     X = Int.(t.irrs)
     @test all(scalarProduct(hd, X[i, :], X[j, :]) == (i == j) for i in 1:60, j in 1:60)
     @test sort(X[:, 1]) == sort(repeat([1, 7, 15, 21, 21, 27, 35, 35, 56, 70, 84, 105, 105, 105, 120, 168, 189, 189, 189,
-                                        210, 210, 216, 280, 280, 315, 336, 378, 405, 420, 512], 2))
+      210, 210, 216, 280, 280, 315, 336, 378, 405, 420, 512], 2))
 end

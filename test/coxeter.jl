@@ -63,13 +63,13 @@ end
             @test all(x -> isidentity(x * x), c.ears)
             WJ = PermGp(W.gens[J], W.one)
             @test size(WJ) * size(PermGp(gens, W.one)) ==
-                  size(normalizer(W, WJ))
+              size(normalizer(W, WJ))
         end
     end
     # eyes: in D4 only for the shape of type A2, one eye and no ears
     W = CoxeterGp("D", 4)
     eyed(W) = [J for J in first.(shapes(W))
-               if !isempty(parabolicComplement(W, J).eyes)]
+      if !isempty(parabolicComplement(W, J).eyes)]
     @test eyed(W) == [[1, 3]]
     c = parabolicComplement(W, [1, 3])
     @test isempty(c.ears) && order(only(c.eyes)) == 2
@@ -97,7 +97,7 @@ end
         word = coxeterWord(W, w)
         @test length(word) == coxeterLength(W, w) && permCoxeterWord(W, word) == w
         @test all(OrbitAl.coxeter.isRightDescent(W, w, s) ==
-                  (coxeterLength(W, w * W.gens[s]) < length(word)) for s in 1:4)
+          (coxeterLength(W, w * W.gens[s]) < length(word)) for s in 1:4)
     end
     # not in W: of the right degree, but no product of generators
     A = CoxeterGp("A", 3)
@@ -164,13 +164,13 @@ end
 @testset "Poincaré Polynomials" begin
     a, b = [1, -2, 3], [4, 0, 5, 1]                  # conv against expansion
     @test conv(a, b) == [sum(a[i] * b[k-i+1] for i in eachindex(a)
-                             if 1 <= k-i+1 <= length(b)) for k in 1:6]
+      if 1 <= k-i+1 <= length(b)) for k in 1:6]
     @test conv([1//2], [2, 4]) == [1, 2] && conv([1], Int[]) == Int[]
     @test conv(Int[], Int[]) == Int[] == lengthPoly(CoxeterGp("A", 2), Perm[])
     P = poincareByChain(CoxeterGp("A", 21))          # |W| = 22! is not an Int
     @test P == foldl(conv, qint.(2:22); init = [big(1)]) && sum(P) == factorial(big(22))
     for (series, n, degrees) in [("A", 4, [2, 3, 4, 5]), ("B", 4, [2, 4, 6, 8]), ("D", 4, [2, 4, 4, 6]),
-                                 ("F", 4, [2, 6, 8, 12]), ("E", 6, [2, 5, 6, 8, 9, 12])]
+      ("F", 4, [2, 6, 8, 12]), ("E", 6, [2, 5, 6, 8, 9, 12])]
         W = CoxeterGp(cartanMat(series, n))
         P = poincareByChain(W)
         @test P == foldl(conv, qint.(degrees))

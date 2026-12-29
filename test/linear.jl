@@ -29,10 +29,10 @@ Random.seed!(20261205)          # the random tests below are reproducible
 
     # spinning with images: the same basis, and the images express the action
     acts(res, aaa) = all(onRight(res.list[j], a) ==
-                         sum(c * res.list[l] for (l, c) in zip(res.images[k][j].poss, res.images[k][j].vals))
-                         for (k, a) in enumerate(aaa) for j in eachindex(res.list))
+      sum(c * res.list[l] for (l, c) in zip(res.images[k][j].poss, res.images[k][j].vals))
+      for (k, a) in enumerate(aaa) for j in eachindex(res.list))
     for v in (Rational{Int}[0 0 1 0 0], Rational{Int}[1 1 0 1 1],
-              Rational{Int}[1 0 1 0 1], Rational{Int}[0 0 0 0 0])   # 0: empty
+      Rational{Int}[1 0 1 0 1], Rational{Int}[0 0 0 0 0])   # 0: empty
         res = spinning_with_images([A], v, onRight)
         @test res.list == spinning([A], v, onRight)
         @test acts(res, [A])

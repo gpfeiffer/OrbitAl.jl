@@ -65,7 +65,7 @@ The inverse of the coefficient `c` of `Lambda`: `inv(c)`, except that an
 integer is a unit only at `±1` (an `ArgumentError` otherwise).
 """
 inverse(x::Integer) =
-    abs(x) == 1 ? x : throw(ArgumentError("$x is not a unit"))
+  abs(x) == 1 ? x : throw(ArgumentError("$x is not a unit"))
 inverse(x) = inv(x)
 
 ##  append the term v b_i, unless v is zero in T
@@ -253,7 +253,7 @@ tau(A::PAlg{T}, h::PElt{T}) where T = coefficient(h, 1, zeroc(A))
 The coefficient of `b_i` in `h`, with the zero taken from `A`.
 """
 coefficient(A::PAlg{T}, h::PElt{T}, i::Integer) where T =
-    coefficient(h, i, zeroc(A))
+  coefficient(h, i, zeroc(A))
 
 """
     iscyclic(A)
@@ -305,7 +305,7 @@ julia> mul(A, basis(A, 2), basis(A, 3)), mul(A, basis(A, 3), basis(A, 2))
 ```
 """
 function PAlg(name::AbstractString, params::Vector{Vector{T}},
-              words::Vector{Vector{Int}}, right, left) where T
+  words::Vector{Vector{Int}}, right, left) where T
     d = length(words)
     d >= 1 || throw(ArgumentError("the basis is empty"))
     err() = ArgumentError("the first basis element is not 1")
@@ -314,8 +314,8 @@ function PAlg(name::AbstractString, params::Vector{Vector{T}},
     length(index) == d || throw(ArgumentError("the basis repeats a word"))
     notclosed(w) = ArgumentError("basis not closed under prefixes: $w")
     parent = [isempty(w) ? 0 :
-              get(() -> throw(notclosed(w)), index, w[1:end-1])
-              for w in words]
+      get(() -> throw(notclosed(w)), index, w[1:end-1])
+      for w in words]
     letter = [isempty(w) ? 0 : w[end] for w in words]
     errTree() = ArgumentError("the basis is not ordered along its tree")
     all(x -> x == 1 || parent[x] < x, 1:d) || throw(errTree())
@@ -345,8 +345,8 @@ function PAlg(name::AbstractString, params::Vector{Vector{T}},
     suf = [sufNode!(node, sufnext, sufletter, w) for w in words]
 
     return PAlg{T}(name, d, n, params, words, parent, letter, right, left,
-                   suf, sufnext, sufletter, sortperm(length.(words)),
-                   [Acc{T}(d, zero(params[1][1]))], 0)
+      suf, sufnext, sufletter, sortperm(length.(words)),
+      [Acc{T}(d, zero(params[1][1]))], 0)
 end
 
 """
@@ -427,7 +427,7 @@ end
 
 ##  x T_j with mats = A.right[j], or T_j x with mats = A.left[j]
 mulgen(A::PAlg, x::PElt, mats) =
-    addall(A, ((c, mats[i]) for (i, c) in zip(x.idx, x.val)))
+  addall(A, ((c, mats[i]) for (i, c) in zip(x.idx, x.val)))
 
 """
     rmulgen(A, x, j)
@@ -466,9 +466,9 @@ end
 ##  multiplies on the right letter by letter from the left, and on the left
 ##  letter by letter from the right, so both read in the order written.
 rmulletter(A::PAlg, x::PElt, s::Integer) =
-    s > 0 ? rmulgen(A, x, s) : mulinv(A, x, A.right[-s], -s)
+  s > 0 ? rmulgen(A, x, s) : mulinv(A, x, A.right[-s], -s)
 lmulletter(A::PAlg, s::Integer, x::PElt) =
-    s > 0 ? lmulgen(A, s, x) : mulinv(A, x, A.left[-s], -s)
+  s > 0 ? lmulgen(A, s, x) : mulinv(A, x, A.left[-s], -s)
 
 """
     rmulword(A, x, w)
@@ -476,7 +476,7 @@ lmulletter(A::PAlg, s::Integer, x::PElt) =
 `x T_w` for a word `w` in the signed labels `±1 .. ±ngens`.
 """
 rmulword(A::PAlg, x::PElt, w) =
-    foldl((h, s) -> rmulletter(A, h, s), w; init = x)
+  foldl((h, s) -> rmulletter(A, h, s), w; init = x)
 
 """
     lmulword(A, w, x)
@@ -484,7 +484,7 @@ rmulword(A::PAlg, x::PElt, w) =
 `T_w x` for a word `w` in the signed labels `±1 .. ±ngens`.
 """
 lmulword(A::PAlg, w, x::PElt) =
-    foldr((s, h) -> lmulletter(A, s, h), w; init = x)
+  foldr((s, h) -> lmulletter(A, s, h), w; init = x)
 
 """
     element(A, w)
@@ -582,9 +582,9 @@ function mul(A::PAlg{T}, x::PElt{T}, y::PElt{T}) where T
     costR = length(need) * min(A.d, 8 * length(x.idx))
     costL = length(sufs) * min(A.d, 8 * length(y.idx))
     costR <= costL && return expand(A, x, A.right, A.parent, A.letter, need,
-                                    zip(y.idx, y.val))
+      zip(y.idx, y.val))
     return expand(A, y, A.left, A.sufnext, A.sufletter, sufs,
-                  zip(nodes, x.val))
+      zip(nodes, x.val))
 end
 
 #############################################################################
@@ -670,10 +670,10 @@ function unitSearch(A::PAlg, h::PElt, isunitcoeff, limit)
         b = basis(A, x)
         m = monomialOf(mul(A, b, h), isunitcoeff)
         m === nothing ||
-            return scale(inverse(m[1]), mul(A, basisInverse(A, m[2]), b))
+          return scale(inverse(m[1]), mul(A, basisInverse(A, m[2]), b))
         m = monomialOf(mul(A, h, b), isunitcoeff)
         m === nothing ||
-            return scale(inverse(m[1]), mul(A, b, basisInverse(A, m[2])))
+          return scale(inverse(m[1]), mul(A, b, basisInverse(A, m[2])))
     end
     nothing
 end
@@ -704,14 +704,14 @@ true
 ```
 """
 function findUnitInverse(A::PAlg{T}, h::PElt{T}, isunitcoeff = isunit;
-                         limit::Integer = 64) where T
+  limit::Integer = 64) where T
     iszero(h) && return nothing
     m = monomialOf(h, isunitcoeff)
     m === nothing || return scale(inverse(m[1]), basisInverse(A, m[2]))
     y = unitSearch(A, h, isunitcoeff, min(limit, A.d))
     err() = ErrorException("findUnitInverse: a wrong inverse for $h")
     y === nothing ||
-        (mul(A, h, y) == one(A) && mul(A, y, h) == one(A)) || throw(err())
+      (mul(A, h, y) == one(A) && mul(A, y, h) == one(A)) || throw(err())
     y
 end
 
@@ -792,7 +792,7 @@ function squareParams(params::AbstractVector)
     a = [[-c for c in params]; one(params[1])]
     ##  the coefficient of x^(2k) in m(x) m(-x)
     coef(k) = sum((-1)^j * a[2k-j+1] * a[j+1]
-                  for j in max(0, 2k - d):min(d, 2k))
+      for j in max(0, 2k - d):min(d, 2k))
     return [(-1)^(d + 1) * coef(k) for k in 0:d-1]
 end
 

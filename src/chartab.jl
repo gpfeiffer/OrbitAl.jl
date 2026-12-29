@@ -79,8 +79,8 @@ end
 
 ##  by default, the classes are named as in GAP, the characters X.1, X.2, ...
 CharTable(group, reps, lens, ords, irrs) =
-    CharTable(group, reps, lens, ords, irrs, gapClassNames(ords),
-              ["X.$i" for i in axes(irrs, 1)])
+  CharTable(group, reps, lens, ords, irrs, gapClassNames(ords),
+    ["X.$i" for i in axes(irrs, 1)])
 
 """
     charTable(G)
@@ -174,7 +174,7 @@ function charTable(G)
     end
     err() = ErrorException("Galois orbits do not match characters mod $p")
     length(rows) == r && all(haskey(rows, chi) for chi in chis) ||
-        throw(err())
+      throw(err())
     irrs = permutedims(reduce(hcat, [rows[chi] for chi in chis]))
     return CharTable(G, reps, lens, ords, irrs)
 end
@@ -206,15 +206,15 @@ function lift(chi, pw, m, g, p)
     zs = [powermod(z, k, p) for k in 0:m-1]          # zs[k+1] = z^k
     im = invmod(m, p)
     mult = [mod(im * sum(chi[pw[l+1]] * zs[mod(-a * l, m) + 1]
-                         for l in 0:m-1), p)
-            for a in 0:m-1]
+        for l in 0:m-1), p)
+      for a in 0:m-1]
     return cyclotomic(Int, m, zip(0:m-1, mult), m)
 end
 
 ##  the image mod p of a cyclotomic, with E(c) = g^((p-1)/c)
 modp(x::Cyc, g, p) =
-    mod(sum(c * powermod(g, (p - 1) ÷ conductor(x) * e, p)
-            for (e, c) in zip(x.exps, x.cofs); init = 0), p)
+  mod(sum(c * powermod(g, (p - 1) ÷ conductor(x) * e, p)
+    for (e, c) in zip(x.exps, x.cofs); init = 0), p)
 
 """
     galoisClasses(t::CharTable)
@@ -293,7 +293,7 @@ function eigenspaces(A, p)
     d = size(A, 1)
     c = charpoly_mod(A, p)
     return [nullspace_mod(A - λ * I(d), p)
-            for λ in 0:p-1 if iszero(evalpoly_mod(c, λ, p))]
+      for λ in 0:p-1 if iszero(evalpoly_mod(c, λ, p))]
 end
 
 ##  reduce A mod p to reduced row echelon form, in place; the pivot columns
@@ -311,7 +311,7 @@ function rref_mod!(A, p)
         A[row, :] = mod.(A[row, :] * invmod(A[row, j], p), p)
         for k in 1:r
             k == row || iszero(A[k, j]) ||
-                (A[k, :] = mod.(A[k, :] - A[k, j] * A[row, :], p))
+              (A[k, :] = mod.(A[k, :] - A[k, j] * A[row, :], p))
         end
         push!(piv, j)
         row += 1

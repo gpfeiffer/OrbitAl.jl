@@ -87,7 +87,7 @@ function yPresentation(arms)
     end
     for i in 1:n, j in i+1:n
         push!(rels, (i, j) in edges ? [[i, j, i], [j, i, j]] :
-                                      [[i, j], [j, i]])
+          [[i, j], [j, i]])
     end
     push!(rels, [repeat(spider, 10), Int[]])
     Y = (gens = collect(1:n), invr = collect(1:n), rels = rels)
@@ -208,7 +208,7 @@ function classLengths(a)
         push!(queue, k)
     end
     all(lens[j] * a[j, k] == lens[k] * a[k, j]
-        for j in axes(a, 1), k in axes(a, 2)) || error("not balanced")
+      for j in axes(a, 1), k in axes(a, 2)) || error("not balanced")
     return Integer.(lens)
 end
 
@@ -274,7 +274,7 @@ function Marked(T, g, o)
     ps, col = powers(g, o), colours!(zeros(UInt64, length(g)), T, g)
     places = sort([findall(==(c), col) for c in unique(col)], by = length)
     cands = [xs[i] for xs in places
-             for i in unique([1, (length(xs) + 1) ÷ 2, length(xs)])]
+      for i in unique([1, (length(xs) + 1) ÷ 2, length(xs)])]
     pts, size = Int[], 0
     while size < length(g)
         sizes = [closureSize(T, imagesOf([pts; x], ps)) for x in cands]
@@ -306,7 +306,7 @@ function conjugators(T, m::Marked, h; inner = f -> true, first = false)
         rels = [relation(T, m.powers, x, m.pts[k]) for x in m.pts[1:k-1]]
         for y in findall(==(m.colours[m.pts[k]]), col)
             all(relation(T, ps, e, y) == r for (e, r) in zip(es, rels)) &&
-                search([es; y])
+              search([es; y])
             first && !isempty(found) && return
         end
     end
@@ -334,19 +334,19 @@ function separate(T, merged, number, lens, inner)
         ms = Marked[]
         for h in hs
             any(m -> !isempty(conjugators(T, m, h; inner, first = true)),
-                ms) || push!(ms, Marked(T, h, o))
+              ms) || push!(ms, Marked(T, h, o))
         end
         length(ms) // c == lens[j] // N ||
-            error("a merged class is not separated")
+          error("a merged class is not separated")
         parts[j] = [(m.powers[2], c // 1) for m in ms]
     end
 
     list = [(ord(g), -c, j, i) for (j, p) in enumerate(parts)
-            for (i, (g, c)) in enumerate(p)]
+      for (i, (g, c)) in enumerate(p)]
     sort!(list)
     place = Dict((j, i) => k for (k, (_, _, j, i)) in enumerate(list))
     tests = Dict(j => [Marked(T, g, ord(g)) for (g, _) in p]
-                 for (j, p) in enumerate(parts) if length(p) > 1)
+      for (j, p) in enumerate(parts) if length(p) > 1)
     function classOf(h)
         j = number[invariant(T, h)]
         haskey(tests, j) || return place[j, 1]
@@ -508,15 +508,15 @@ function checkTable(t)
     h = BigHead(N, t.lens, N .÷ t.lens, Vector{Int}[])
     rows = [X[i, :] for i in 1:r]
     @assert all(scalarProduct(h, rows[i], rows[j]) == (i == j)
-                for i in 1:r for j in 1:i)
+      for i in 1:r for j in 1:i)
     @assert all(sum(X[:, i] .* conj.(X[:, j])) == C(i == j ? h.cents[i] : 0)
-                for i in 1:r for j in 1:i)
+      for i in 1:r for j in 1:i)
     return true
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
     groups = [g for (opt, g) in (("--fi22", FI22), ("--fi23", FI23))
-              if opt in ARGS]
+      if opt in ARGS]
     for g in (isempty(groups) ? [FI22] : groups)
         t = chartabFi(g)
         checkTable(t) && println("orthogonality relations: ok\n")

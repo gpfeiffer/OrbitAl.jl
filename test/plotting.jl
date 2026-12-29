@@ -6,16 +6,16 @@ using OrbitAl
     P = OrbitAl.plotting
     # labelled edges: a pair (i, j, k), (j, i, k) is one link, loops go
     g = D3Graph([(1, 2, 1), (2, 1, 1), (2, 3, 2), (3, 3, 1)];
-                names = ["s", "t"])
+      names = ["s", "t"])
     @test g.labels == ["1", "2", "3"] && g.directed &&
-          g.links == [(1, 2, 1, 1), (2, 3, 2, 0)] && g.names == ["s", "t"]
+      g.links == [(1, 2, 1, 1), (2, 3, 2, 0)] && g.names == ["s", "t"]
     @test D3Graph([(1, 2)]).names == [""]                  # no legend
     @test D3Graph([(1, 2, 1), (2, 3, 3)]).names == ["1", "2", "3"]
     # other nodes, in order of appearance; labels, tips, groups by function
     g = D3Graph([("b", "a"), ("a", "c")];
-                tips = uppercase, groups = x -> x == "a")
+      tips = uppercase, groups = x -> x == "a")
     @test g.labels == ["b", "a", "c"] && g.tips == ["B", "A", "C"] &&
-          g.groups == [1, 2, 1] && g.links == [(1, 2, 1, 0), (2, 3, 1, 0)]
+      g.groups == [1, 2, 1] && g.links == [(1, 2, 1, 0), (2, 3, 1, 0)]
     # integer groups are the colours, 0 the default; Bools are classes
     @test D3Graph([(1, 2), (2, 3)]; groups = [0, 2, 0]).groups == [0, 2, 0]
     @test D3Graph([(1, 2)]; groups = [false, true]).groups == [1, 2]
@@ -25,7 +25,7 @@ using OrbitAl
     # and so are Bools, as nodes and as labels
     g = D3Graph([(true, false, false), (true, true, true)])
     @test g.labels == ["true", "false"] && g.names == ["false", "true"] &&
-          g.links == [(1, 2, 1, 0)]
+      g.links == [(1, 2, 1, 0)]
     # edges that can be read only once, and names as a tuple
     edges = Iterators.Stateful([(1, 2, 1), (2, 3, 2)])
     g = D3Graph(edges; names = ("s", "t"))
@@ -43,7 +43,7 @@ using OrbitAl
     # the JSON: escaped, and no "</script>" from a label
     js = P.graphJSON(D3Graph([(1, 2)]; labels = ["a\"b", "</script>"]))
     @test occursin("a\\\"b", js) && !occursin("</", js) &&
-          occursin("\\u003c", js)
+      occursin("\\u003c", js)
     # in a notebook, an iframe with the page; to a file, the page
     html = sprint(show, MIME"text/html"(), D3Graph([(1, 2)]))
     @test startswith(html, "<iframe srcdoc=\"") && occursin("&quot;", html)
@@ -52,20 +52,20 @@ using OrbitAl
     g = D3Graph([(1, 2, 1), (2, 1, 1), (2, 3, 2)]; names = ["s", "t"])
     pic = sprint(show, MIME"image/svg+xml"(), g)
     @test startswith(pic, "<svg") && count("class=\"node\"", pic) == 3 &&
-          count("<polygon", pic) == 1 && occursin(">s</text>", pic)
+      count("<polygon", pic) == 1 && occursin(">s</text>", pic)
     x, y = P.layeredLayout([0, 1, 1, 2], [[2, 3], [1, 4], [1, 4], [2, 3]])
     @test y == [0, -1, -1, -2] && x[2] + x[3] == 0 && x[1] == x[4] == 0
     # evenly spaced, whatever the gaps between the ranks, on the page, too
     @test P.layeredLayout([1, 168, 7], [[3], [3], [1, 2]])[2] == [0, -2, -1]
     js = P.graphJSON(D3Graph([(1, 2), (1, 3)]; rank = [5, 9, 9]))
     @test occursin("\"cx\":-0.5,\"cy\":-1.0", js) &&
-          occursin("\"cx\":0.5,\"cy\":-1.0", js)
+      occursin("\"cx\":0.5,\"cy\":-1.0", js)
     big = D3Graph([(k, k + 1) for k in 1:1000])
     @test showable(MIME"image/svg+xml"(), g) &&
-          !showable(MIME"image/svg+xml"(), big)
+      !showable(MIME"image/svg+xml"(), big)
     # parallel links bend apart
     @test P.bends([(1, 2, 1, 0), (2, 1, 2, 0), (2, 3, 1, 0)]) ==
-          [-0.15, -0.15, 0]
+      [-0.15, -0.15, 0]
     # the stress layout: links of nearly one length on a 3 x 3 grid (a
     # little over 1, as the diagonals are 2 apart in the graph), the same
     # places each time, and finite places for nodes out of reach
@@ -112,11 +112,11 @@ end
     label = "(1,2,3)(4,5,6)"
     s = svg(D3Graph([(1, 2)]; rank = [0, 1], labels = ["a", label]))
     @test maximum(nums(r"<text x=\"([^\"]*)\"", s)) + 7 * length(label) <
-          width(s)
+      width(s)
     # however small the box, higher ranks are higher up
     for size in (1, 50, 90, 100, 600), names in (["s"], [""])
         g = D3Graph([(1, 2), (2, 3)]; rank = [0, 1, 2], names,
-                    width = size, height = size)
+          width = size, height = size)
         ys = heights(svg(g))
         @test issorted(ys; rev = true) && allunique(ys)
     end

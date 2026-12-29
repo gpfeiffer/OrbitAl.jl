@@ -22,8 +22,8 @@ function companion(params::Vector{T}) where T
 end
 
 matmul(A::Matrix{T}, B::Matrix{T}) where T =
-    [sum(A[i, k] * B[k, j] for k in axes(A, 2))
-     for i in axes(A, 1), j in axes(B, 2)]
+  [sum(A[i, k] * B[k, j] for k in axes(A, 2))
+    for i in axes(A, 1), j in axes(B, 2)]
 
 function refmul(params::Vector{T}, xl::Vector{T}, yl::Vector{T}) where T
     d = length(params)
@@ -118,7 +118,7 @@ function testcyclic(params::Vector{T}) where T
         @test coeffs(A, mul(A, x, y)) == refmul(params, xl, yl)
         # row i of the multiplication matrix is u^(i-1) x
         @test all(multMatrix(A, x)[i, :] ==
-                  refmul(params, coeffs(A, upow(A, i - 1)), xl) for i in 1:d)
+          refmul(params, coeffs(A, upow(A, i - 1)), xl) for i in 1:d)
     end
 end
 
@@ -152,7 +152,7 @@ end
     # THE CONTROL: without it every test of a side below is consistent with a
     # commutative algebra and says nothing
     @test mul(A, basis(A, 2), basis(A, 3)) !=
-        mul(A, basis(A, 3), basis(A, 2))
+      mul(A, basis(A, 3), basis(A, 2))
     @test mul(A, basis(A, 2), basis(A, 3)) == basis(A, 4)       # s t = st
     @test mul(A, basis(A, 3), basis(A, 2)) == basis(A, 5)       # t s = ts
     @test tau(A, basis(A, 1)) == 1 && iszero(tau(A, basis(A, 4)))
@@ -164,8 +164,8 @@ end
         @test all(mul(A, mul(A, b, T(j)), T(j)) == b for j in 1:2)
         @test mul(A, b, T(1, 2, 1)) == mul(A, b, T(2, 1, 2))
         @test all(mul(A, T(j), mul(A, b, T(k))) ==
-                  mul(A, mul(A, T(j), b), T(k))
-                  for j in 1:2, k in 1:2)
+          mul(A, mul(A, T(j), b), T(k))
+          for j in 1:2, k in 1:2)
         @test mul(A, basis(A, x), basisInverse(A, x)) == one(A)
         @test mul(A, basisInverse(A, x), basis(A, x)) == one(A)
     end
@@ -189,7 +189,7 @@ end
     x = fromcoeffs(A, 1:6)
     @test sumall(A, mul(A, x, y) for y in b) == mul(A, x, sumall(A, b))
     @test addall(A, ((k, mul(A, y, x)) for (k, y) in enumerate(b))) ==
-        mul(A, x, x)
+      mul(A, x, x)
     @test iszero(sumall(A, PElt{Zn{65521}}[]))
 end
 
@@ -286,7 +286,7 @@ end
         end
     end
     @test mul(H, basis(H, 2), basisInverse(H, 3)) !=
-        mul(H, basisInverse(H, 3), basis(H, 2))
+      mul(H, basisInverse(H, 3), basis(H, 2))
 end
 
 @testset "Prefix Algebras: squareParams" begin
@@ -333,7 +333,7 @@ end
     @test iscyclic(PAlg("good", good...))
     bad(i, x) = PAlg("bad", [k == i ? x : good[k] for k in 1:4]...)
     for x in (Vector{Int}[], [[1]], [[1], Int[]], [Int[], [1, 1]],
-              [Int[], [1], [1]], [Int[], [2]], [Int[], [0]], [Int[]])
+      [Int[], [1], [1]], [Int[], [2]], [Int[], [0]], [Int[]])
         @test_throws ArgumentError bad(2, x)
     end
     for x in (Vector{Z}[], [Z[]], [[Z(0), Z(1)]], [[Z(1)]], [c, c])
