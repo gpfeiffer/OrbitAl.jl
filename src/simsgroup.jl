@@ -117,8 +117,7 @@ end
 function multiplyOut!(chain)
     link = chain
     while !isnothing(link)
-        for y in link.orbit
-            y == link.point && continue
+        for y in Iterators.drop(link.orbit, 1)      # skip the base point
             z, i = link.parent[y], link.label[y]
             link.reps[y] = link.reps[z] * link.gens[i]
         end
@@ -263,6 +262,12 @@ function addSchreier!(link, s, residues)
     return
 end
 
+# is the edge from y to z = y^gens[i] in the Schreier tree?  (The root has
+# no label.)
+function isTreeEdge(link, y, i, z)
+    return get(link.label, z, 0) == i && link.parent[z] == y
+end
+
 """
     add!(link, h; residues = nothing)
 
@@ -285,10 +290,9 @@ function add!(link::Link, h; residues = nothing)
         for i in (j <= n ? k + 1 : 1):length(link.gens)
             a = link.gens[i]
             z = y^a
-            # skip the edges of the Schreier tree, which give the identity
-            # (the root has no label)
-            get(link.label, z, 0) == i && link.parent[z] == y && continue
-            addSchreier!(link, u * a / transversal(link, z), residues)
+            # the edges of the Schreier tree give the identity
+            isTreeEdge(link, y, i, z) ||
+                addSchreier!(link, u * a / transversal(link, z), residues)
         end
     end
     return link
@@ -460,7 +464,7 @@ function schreier_sims(gens, id; base = Int[], residues = nothing,
     errOrder() = ArgumentError("`order` needs `random = k > 0`")
     errResidues() = ArgumentError("no `residues` with `random`")
     isnothing(order) || random > 0 || throw(errOrder())
-    random > 0 && !isnothing(residues) && throw(errResidues())
+    isnothing(residues) || random <= 0 || throw(errResidues())
     isnothing(residues) || append!(residues, filter(isidentity, gens))
     gens = filter(!isidentity, gens)
     isempty(base) && !isempty(gens) && (base = [last_moved(gens[1])])
@@ -469,7 +473,7 @@ function schreier_sims(gens, id; base = Int[], residues = nothing,
         # random elements need few transversal elements until the end
         chain = Link(b, id, chain; tree = tree || random > 0)
     end
-    random > 0 && begin
+    random <= 0 || begin
         randomSchreierSims!(chain, gens, id, random, order, rng)
         return tree ? chain : multiplyOut!(chain)
     end
@@ -690,20 +694,21 @@ function searchSubgp(link, accept, prune, i = 1, forced = (g, i) -> 0)
     end
     foreach(adjoin!, gens)
 
-    # the roots of the orbits of points that are not images of the base point
-    failed = Set{Int}()
+    # the roots of the orbits already settled: that of the base point, and
+    # those of points that are not images of it
+    settled = Set([find(parent, link.point)])
     for y in link.orbit
         r = find(parent, y)
-        (r == find(parent, link.point) || r in failed) && continue
+        r in settled && continue
         t = transversal(link, y)
         g = prune(t, i) ?
             first_leaf(link.next, t, i + 1, accept, prune, forced) : nothing
         if isnothing(g)
-            push!(failed, r)
+            push!(settled, r)
         else
             push!(gens, g)
             adjoin!(g)
-            failed = Set(find(parent, x) for x in failed)
+            settled = Set(find(parent, x) for x in settled)
         end
     end
     r = find(parent, link.point)
