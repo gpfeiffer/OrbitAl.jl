@@ -38,20 +38,23 @@ export centralizer, conjugator, classReps
 
 A link of a stabilizer chain: the base `point`, the generators `gens` of the
 stabilizer of the earlier base points, the `orbit` of `point` under them, a
-transversal `reps`, which maps each point `y` of the orbit to an element
-taking `point` to `y`, and the `next` link, for the stabilizer of `point`, or
-`nothing` at the end of the chain.  A new link has no generators yet.
+Schreier tree on the orbit, and the `next` link, for the stabilizer of
+`point`, or `nothing` at the end of the chain.  A new link has no
+generators yet.
 
-With `tree = true` the link keeps a Schreier tree instead, classically a
-Schreier vector with its back pointers: a labelled forest in the sense of
-[`find_with_labels`](@ref OrbitAl.unionfind.find_with_labels), with root
-`point`.  For each point `y ≠ point` of the orbit, `parent[y] = z` and
-`label[y] = i` with `y = z^gens[i]`, and `reps` holds only the identity,
-at `point`.  The transversal element for `y` is the product of the labels
-on the path from `point` to `y`.  A link then stores its generators and
-two integers per point, but each transversal element costs a product along
-its path, a shortest one in the action graph.  Some paths are long if the
-generators are few: up to `n - 1` steps on `n` points for a single cycle.
+The Schreier tree, classically a Schreier vector with its back pointers, is
+a labelled forest in the sense of [`find_with_labels`](@ref
+OrbitAl.unionfind.find_with_labels), with root `point`: `parent[y] = z` and
+`label[y] = i` with `y = z^gens[i]`, for each point `y ≠ point` of the
+orbit.  The transversal element for `y`, which takes `point` to `y`, is the
+product of the labels on the path from `point` to `y`.
+
+The transversal `reps` is the tree multiplied out: it maps each point of the
+orbit to its transversal element.  With `tree = true` it holds only the
+identity, at `point`.  A link then stores its generators and two integers
+per point, but each transversal element costs a product along its path, a
+shortest one in the action graph.  Some paths are long if the generators
+are few: up to `n - 1` steps on `n` points for a single cycle.
 
 The elements, of the type of `id`, are permutations, or anything that acts
 on the points (integers) by `^` and has `*`, `/` and `isidentity`.  To
@@ -71,31 +74,24 @@ mutable struct Link{T}
 end
 
 # is `y` in the orbit of the base point of `link`?
-inOrbit(link::Link, y) =
-    link.tree ? haskey(link.parent, y) : haskey(link.reps, y)
+inOrbit(link::Link, y) = haskey(link.parent, y)
 
-# append the new point z = y^gens[i] to the orbit of `link`
+# append the new point z = y^gens[i] to the orbit of `link`, attached below y
 function addPoint!(link::Link, z, y, i)
     push!(link.orbit, z)
-    if link.tree
-        link.parent[z] = y
-        link.label[z] = i
-    else
-        link.reps[z] = link.reps[y] * link.gens[i]
-    end
+    link.parent[z] = y
+    link.label[z] = i
+    link.tree || (link.reps[z] = link.reps[y] * link.gens[i])
 end
 
-# recompute the orbit and the transversal, after a change of `link.gens`;
-# in a Schreier tree, each new point z is a singleton attached below y, by
-# breadth-first search, so the paths need no compression
+# recompute the orbit, its tree and the transversal, after a change of
+# `link.gens`, by breadth-first search, so the paths need no compression
 function extend!(link::Link)
     id = link.reps[link.point]
     link.orbit = [link.point]
     link.reps = Dict(link.point => id)
-    if link.tree
-        link.parent = Dict(link.point => link.point)
-        link.label = Dict{Int, Int}()
-    end
+    link.parent = Dict(link.point => link.point)
+    link.label = Dict{Int, Int}()
     return extend!(link, 0, 0)
 end
 
@@ -111,8 +107,8 @@ function extend!(link::Link, n, k)
     return link
 end
 
-# replace the Schreier trees of a chain by transversals, with the same
-# elements: in the orbit, the parent of a point comes before it
+# add the transversals to a chain of links with `tree = true`: in the orbit,
+# the parent of a point comes before it
 function multiplyOut!(chain)
     link = chain
     while !isnothing(link)
@@ -122,17 +118,14 @@ function multiplyOut!(chain)
             link.reps[y] = link.reps[z] * link.gens[i]
         end
         link.tree = false
-        empty!(link.parent)
-        empty!(link.label)
         link = link.next
     end
     return chain
 end
 
 function Link(point, id::T, next = nothing; tree = false) where T
-    parent = tree ? Dict(point => point) : Dict{Int, Int}()
-    return Link{T}(point, T[], [point], Dict(point => id), tree, parent,
-                   Dict{Int, Int}(), next)
+    return Link{T}(point, T[], [point], Dict(point => id), tree,
+                   Dict(point => point), Dict{Int, Int}(), next)
 end
 
 # a link to follow `link` at the end of its chain, for an element `r` that
@@ -274,10 +267,9 @@ function add!(link::Link, h; residues = nothing)
         for i in (j <= n ? k + 1 : 1):length(link.gens)
             a = link.gens[i]
             z = y^a
-            # with a Schreier tree, skip its edges, which give the
-            # identity (the root has no label)
-            link.tree && get(link.label, z, 0) == i &&
-                link.parent[z] == y && continue
+            # skip the edges of the Schreier tree, which give the identity
+            # (the root has no label)
+            get(link.label, z, 0) == i && link.parent[z] == y && continue
             addSchreier!(link, u * a / transversal(link, z), residues)
         end
     end
@@ -367,8 +359,8 @@ A stabilizer chain of the group generated by `gens`, by the Schreier-Sims
 algorithm: its first `Link`, or `nothing` for the trivial group.  The base
 starts with the points in `base`.  The residues of the generators and
 Schreier generators that sift to an identity are pushed to `residues`, if
-given (see [`add!`](@ref)).  With `tree = true` the links keep Schreier
-trees instead of transversals (see [`Link`](@ref)): far less memory for
+given (see [`add!`](@ref)).  With `tree = true` the links keep only their
+Schreier trees, no transversals (see [`Link`](@ref)): far less memory for
 long orbits, at the cost of a product of generators for each transversal
 element used.  The chain is the same, with the same strong generators.
 

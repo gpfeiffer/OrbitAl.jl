@@ -84,7 +84,7 @@ end
             la, lb = la.next, lb.next
         end
         @test same && isnothing(la) && isnothing(lb)
-        @test all(isidentity, rb) && length(rb) < length(ra)
+        @test all(isidentity, ra) && length(ra) == length(rb)
         ok, n = true, length(id.list)
         for _ in 1:20
             g, h = prod(rand(gens, 10)), rand(Perm, n)
