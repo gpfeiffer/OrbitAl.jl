@@ -30,7 +30,7 @@ diagram, otherwise a force layout, or a stress layout with
 that a small graph gives a small picture.  `write_d3(g, "g.svg")` writes
 that picture to a file.
 
-## Orbit graphs
+## Action graphs
 
 The edges of an orbit with the generator that gives each, from
 [`orbit_with_images`](@ref OrbitAl.orbits.orbit_with_images) and

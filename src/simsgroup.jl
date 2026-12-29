@@ -50,7 +50,8 @@ Schreier vector with its back pointers: a labelled forest in the sense of
 at `point`.  The transversal element for `y` is the product of the labels
 on the path from `point` to `y`.  A link then stores its generators and
 two integers per point, but each transversal element costs a product along
-its path: long for generators with a long orbit graph, such as involutions.
+its path, a shortest one in the action graph.  Some paths are long if the
+generators are few: up to `n - 1` steps on `n` points for a single cycle.
 
 The elements, of the type of `id`, are permutations, or anything that acts
 on the points (integers) by `^` and has `*`, `/` and `isidentity`.  To
@@ -73,6 +74,17 @@ end
 inOrbit(link::Link, y) =
     link.tree ? haskey(link.parent, y) : haskey(link.reps, y)
 
+# append the new point z = y^gens[i] to the orbit of `link`
+function addPoint!(link::Link, z, y, i)
+    push!(link.orbit, z)
+    if link.tree
+        link.parent[z] = y
+        link.label[z] = i
+    else
+        link.reps[z] = link.reps[y] * link.gens[i]
+    end
+end
+
 # recompute the orbit and the transversal, after a change of `link.gens`;
 # in a Schreier tree, each new point z is a singleton attached below y, by
 # breadth-first search, so the paths need no compression
@@ -92,16 +104,8 @@ end
 function extend!(link::Link, n, k)
     for (j, y) in enumerate(link.orbit)             # grows while we loop
         for i in (j <= n ? k + 1 : 1):length(link.gens)
-            a = link.gens[i]
-            z = y^a
-            inOrbit(link, z) && continue
-            push!(link.orbit, z)
-            if link.tree
-                link.parent[z] = y
-                link.label[z] = i
-            else
-                link.reps[z] = link.reps[y] * a
-            end
+            z = y^link.gens[i]
+            inOrbit(link, z) || addPoint!(link, z, y, i)
         end
     end
     return link
