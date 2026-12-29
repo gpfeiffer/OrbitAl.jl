@@ -31,12 +31,15 @@ Random.seed!(20261205)          # the random tests below are reproducible
         g(s) = s < 0 ? G.invr[-s] : s
         act(x, w) = foldl((y, s) -> y^P[g(s)], w; init = x)
         n = length(P[1].list)
-        @test all(act(x, [l; -reverse(r)]) == x for x in 1:n for (l, r) in G.rels)   # l r^-1 = 1
+        @test all(act(x, [l; -reverse(r)]) == x for x in 1:n
+          for (l, r) in G.rels)   # l r^-1 = 1
         @test all(act(1, w) == 1 for w in G.sbgp)
     end
-    @test coset_table(presentations.A2, [Int[]]).active == 6      # the empty word
-    let G = presentations.G24                                    # a signed letter in a subgroup word
-        @test coset_table(G, [[-1]]).active == coset_table(G, [[G.invr[1]]]).active
+    # the empty word
+    @test coset_table(presentations.A2, [Int[]]).active == 6
+    let G = presentations.G24   # a signed letter in a subgroup word
+        @test coset_table(G, [[-1]]).active ==
+          coset_table(G, [[G.invr[1]]]).active
     end
 end
 
@@ -44,8 +47,8 @@ end
 function isCosetTable(T, G, H)
     P = perms(T)
     act(x, w) = foldl((y, s) -> y^P[s < 0 ? G.invr[-s] : s], w; init = x)
-    return all(act(x, l) == act(x, r) for x in 1:T.active for (l, r) in G.rels) &&
-      all(act(1, w) == 1 for w in H)
+    return all(act(x, l) == act(x, r) for x in 1:T.active
+      for (l, r) in G.rels) && all(act(1, w) == 1 for w in H)
 end
 
 @testset "Collapsing presentations" begin
@@ -53,8 +56,9 @@ end
     G = (gens = 1:3, invr = [1, 2, 3], rels = [[[3], Int[]], [[1, 3], Int[]],
       [[2, 1, 2, 1, 2, 1], Int[]]])             # s3 = s1 = 1, s2^3 = 1
     @test coset_table(G, []).active == 1
-    G = (gens = 1:4, invr = [3, 4, 1, 2], rels = [[repeat([4, 1, 1], 3), Int[]],
-      [[3, 3], Int[]], [fill(4, 5), Int[]], [fill(2, 5), Int[]]])
+    G = (gens = 1:4, invr = [3, 4, 1, 2],
+      rels = [[repeat([4, 1, 1], 3), Int[]], [[3, 3], Int[]],
+        [fill(4, 5), Int[]], [fill(2, 5), Int[]]])
     @test coset_table(G, []).active == 2           # did not stop
     # relators with a letter next to its inverse, and trivial ones
     G = (gens = 1:2, invr = [1, 2], rels = [[[1, 1, 2, 1, 2, 1, 2], [2]],
@@ -63,7 +67,8 @@ end
     # quotients of finite groups by random relators
     for name in (:A2, :A3, :G4, :G8, :G12, :G333, :G24), _ in 1:40
         G = getfield(presentations, name)
-        rels = [G.rels; [[rand(G.gens, rand(1:9)), Int[]] for _ in 1:rand(1:2)]]
+        rels = [G.rels;
+          [[rand(G.gens, rand(1:9)), Int[]] for _ in 1:rand(1:2)]]
         Q = (gens = G.gens, invr = G.invr, rels = rels)
         H = rand(Bool) ? Vector{Int}[] : [[rand(G.gens)]]
         T = coset_table(Q, H)
@@ -78,10 +83,12 @@ end
     @test sizeOfGroup(PermGp(coset_table(G, []))) == 1
     # invr not an involution, incomplete, or with zeros; gens not 1:k
     A2 = presentations.A2
-    for bad in ((invr = [1, 1],), (invr = [1],), (invr = [0, 0],), (gens = [2, 1],))
+    for bad in ((invr = [1, 1],), (invr = [1],), (invr = [0, 0],),
+      (gens = [2, 1],))
         @test_throws ArgumentError coset_table(merge(A2, bad), [])
     end
-    @test_throws ArgumentError coset_table(A2, [1, 2])          # not a list of words
+    # not a list of words
+    @test_throws ArgumentError coset_table(A2, [1, 2])
     # the words are separated by dots, and end without a newline
     str(T) = repr("text/plain", T)
     @test str(coset_table(A2, A2.sbgp)) == """
@@ -93,21 +100,26 @@ end
 end
 
 @testset "Reidemeister-Schreier" begin
-    for (name, counts) in [(:A3, (4, 6, 16)), (:G333, (9, 16, 52)), (:G24, (42, 34, 143))]   # G24: signed letters
+    for (name, counts) in [(:A3, (4, 6, 16)), (:G333, (9, 16, 52)),
+      (:G24, (42, 34, 143))]   # G24: signed letters
         G = getfield(presentations, name)
         rs = reidemeister_schreier(G, G.sbgp)
         @test (rs.index, length(rs.edges), length(rs.rels)) == counts
         @test allunique(rs.rels)
-        # the relators hold for the Schreier generators, in the regular representation
+        # the relators hold for the Schreier generators, in the regular
+        # representation
         Q = perms(coset_table(G, Vector{Int}[]))
         t(x) = prod(Q[rs.word[x]]; init = one(Q[1]))
         val = [t(x) * Q[s] / t(x^rs.perms[s]) for (x, s) in rs.edges]
-        ev(w) = prod((k > 0 ? val[k] : inv(val[-k]) for k in w); init = one(Q[1]))
+        ev(w) = prod((k > 0 ? val[k] : inv(val[-k]) for k in w);
+          init = one(Q[1]))
         @test all(isidentity(ev(w)) for w in rs.rels)
     end
     # Nielsen-Schreier: a subgroup of index n in F_2 is free of rank n + 1
-    F2 = (gens = [1, 2, 3, 4], invr = [3, 4, 1, 2], rels = Vector{Vector{Int}}[])
-    for H in [[[1, 1], [2], [1, 2, 3]], [[1, 1, 1], [2], [1, 2, 3], [1, 1, 2, 3, 3]]]
+    F2 = (gens = [1, 2, 3, 4], invr = [3, 4, 1, 2],
+      rels = Vector{Vector{Int}}[])
+    for H in [[[1, 1], [2], [1, 2, 3]],
+      [[1, 1, 1], [2], [1, 2, 3], [1, 1, 2, 3, 3]]]
         rs = reidemeister_schreier(F2, H)
         @test length(rs.edges) == rs.index + 1 && isempty(rs.rels)
     end

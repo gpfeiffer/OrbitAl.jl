@@ -57,7 +57,8 @@ function altColumn(A, z)
     nm = label(pi)
     j = findfirst(==(nm), A.classnames)
     j === nothing || return j
-    # a split class pi+ or pi-: the sign of h with cycleTypePerm(n, pi)^h == z
+    # a split class pi+ or pi-: the sign of h with
+    # cycleTypePerm(n, pi)^h == z
     cs = sort(collect(cycles(z)), by = length, rev = true)
     fixed = setdiff(1:n, vcat(cs...))
     append!(cs, [[x] for x in fixed])
@@ -93,7 +94,8 @@ function inducedLinear(cents, pw)
             for k in 0:m-1
                 v[pw[i][k+1]] += E(m)^(a * k)
             end
-            push!(chars, [iszero(v[j]) ? v[j] : C(cents[j] ÷ m) * v[j] for j in 1:r])
+            push!(chars,
+              [iszero(v[j]) ? v[j] : C(cents[j] ÷ m) * v[j] for j in 1:r])
         end
     end
     return chars
@@ -112,7 +114,8 @@ of degree at most `D` and the characters induced from the linear characters
 of its cyclic subgroups, as a `CharTable`.
 """
 function chartabM24(; D = 10^6, verbose = true)
-    say(s, t) = verbose && (println(rpad(s, 44), round(t, digits = 2), " s"); flush(stdout))
+    say(s, t) = verbose &&
+      (println(rpad(s, 44), round(t, digits = 2), " s"); flush(stdout))
     G = SimsGp(permgroups.m24, Perm(24))
     N = size(G)
     t = @elapsed (reps, lens, _) = classReps(G)
@@ -122,7 +125,8 @@ function chartabM24(; D = 10^6, verbose = true)
     t = @elapsed begin
         A = charTableAlternating(24)
         fus = [altColumn(A, z) for z in reps]
-        rest = unique([C.(A.irrs[i, fus]) for i in axes(A.irrs, 1) if Integer(A.irrs[i, 1]) <= D])
+        rest = unique([C.(A.irrs[i, fus]) for i in axes(A.irrs, 1)
+          if Integer(A.irrs[i, 1]) <= D])
     end
     say("$(length(rest)) restrictions from A24", t)
 
@@ -138,7 +142,8 @@ function chartabM24(; D = 10^6, verbose = true)
     say("$(length(irr)) irreducibles of norm 1", t)
     t = @elapsed while length(irr) < r && latticeRound!(h, irr, cands) end
     say("$(length(irr)) irreducibles after LLL", t)
-    length(irr) == r || error("chartabM24: only $(length(irr)) irreducibles; try a larger D")
+    length(irr) == r ||
+      error("chartabM24: only $(length(irr)) irreducibles; try a larger D")
 
     sort!(irr, by = chi -> Integer(chi[1]))
     X = Matrix{C}(permutedims(hcat(irr...)))
@@ -151,11 +156,14 @@ function checkM24(t)
     h = ClassHead(N, t.lens, Vector{Int}[])      # no power maps needed
     r = size(t.irrs, 1)
     rows = [t.irrs[i, :] for i in 1:r]
-    @assert all(scalarProduct(h, rows[i], rows[j]) == (i == j) for i in 1:r, j in 1:r)
+    @assert all(scalarProduct(h, rows[i], rows[j]) == (i == j)
+      for i in 1:r, j in 1:r)
     cols = [t.irrs[:, j] for j in 1:r]
-    @assert all(sum(cols[i] .* conj.(cols[j])) == C(i == j ? N ÷ t.lens[i] : 0) for i in 1:r, j in 1:r)
-    @assert Integer.(t.irrs[:, 1]) == [1, 23, 45, 45, 231, 231, 252, 253, 483, 770, 770, 990, 990,
-      1035, 1035, 1035, 1265, 1771, 2024, 2277, 3312, 3520, 5313, 5544, 5796, 10395]
+    @assert all(sum(cols[i] .* conj.(cols[j])) ==
+      C(i == j ? N ÷ t.lens[i] : 0) for i in 1:r, j in 1:r)
+    @assert Integer.(t.irrs[:, 1]) == [1, 23, 45, 45, 231, 231, 252, 253,
+      483, 770, 770, 990, 990, 1035, 1035, 1035, 1265, 1771, 2024, 2277,
+      3312, 3520, 5313, 5544, 5796, 10395]
     return true
 end
 

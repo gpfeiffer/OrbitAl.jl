@@ -26,7 +26,8 @@ end
     ##  an operator with several images: take away one element at a time and
     ##  the orbit of a set is its power set
     down(x) = [setdiff(x, [s]) for s in x]
-    @test all(length(orbit_with_kids(collect(1:n), down)) == 2^n for n in 0:5)
+    @test all(length(orbit_with_kids(collect(1:n), down)) == 2^n
+      for n in 0:5)
 
     ##  an action is the case where every list has one element
     aaa = transpositions(3)
@@ -34,7 +35,8 @@ end
 
     ##  a graph is the case of a single operator whose kids are the
     ##  neighbours of a vertex, and the orbit is the component of the start
-    adj = Dict(1 => [2, 3], 2 => [1, 4], 3 => [1], 4 => [2], 5 => [6], 6 => [5])
+    adj = Dict(1 => [2, 3], 2 => [1, 4], 3 => [1], 4 => [2],
+      5 => [6], 6 => [5])
     @test sort(orbit_with_kids(1, v -> adj[v])) == 1:4
     @test sort(orbit_with_kids(5, v -> adj[v])) == 5:6
 
@@ -52,7 +54,8 @@ end
         out
     end
     lambda = [3, 2, 1]
-    inside(mu) = length(mu) <= length(lambda) && all(mu[i] <= lambda[i] for i in eachindex(mu))
+    inside(mu) = length(mu) <= length(lambda) &&
+      all(mu[i] <= lambda[i] for i in eachindex(mu))
     want = 1 + sum(count(inside, partitions(n)) for n in 1:sum(lambda))
     @test length(orbit_with_kids(lambda, corners)) == want
 end
@@ -65,8 +68,9 @@ end
     # edge is an application of the generator it names
     @test sort(r.list) == 1:4
     @test length(r.tree) == length(r.list)
-    @test r.tree[r.list[1]] == (0 => r.list[1])        # the root: no generator
-    @test all(z == r.tree[z].second^aaa[r.tree[z].first] for z in r.list[2:end])
+    @test r.tree[r.list[1]] == (0 => r.list[1])   # the root: no generator
+    @test all(z == r.tree[z].second^aaa[r.tree[z].first]
+      for z in r.list[2:end])
 
     # the generators are tried in the order given, so the orbit does not
     # depend on that order and the tree does
@@ -104,7 +108,8 @@ end
         end
         return (list = list, images = images)
     end
-    for (aaa, x, under) in [(transpositions(4), 4, onPoints), (transpositions(5), Set([1, 2]), onSets)]
+    for (aaa, x, under) in [(transpositions(4), 4, onPoints),
+      (transpositions(5), Set([1, 2]), onSets)]
         o = orbit_with_schreier(aaa, x, under)
         r = reference(aaa, x, under)
         @test o.list == r.list && o.images == r.images
@@ -123,9 +128,12 @@ end
     @test orbit_with_stabilizer([M], [0 1], onRight).stab == [M]
     @test orbit_and_more([s, t], 1, onPoints).words isa Vector{Vector{Int}}
     @test orbit_and_data([s, t], 1, onPoints).words isa Vector{Vector{Int}}
-    @test all(x -> x.data[:word] isa Vector{Int}, orbit_with_data([s, t], Item(1), onPoints))
-    @test orbitx_with_edges([s, t], [1], onPoints).edges isa Vector{Tuple{Int, Int}}
-    @test eltype(orbit_with_schreier([s, t], 1, onPoints).images[1]).types[2] == Vector{Perm}
+    @test all(x -> x.data[:word] isa Vector{Int},
+      orbit_with_data([s, t], Item(1), onPoints))
+    @test orbitx_with_edges([s, t], [1], onPoints).edges isa
+      Vector{Tuple{Int, Int}}
+    @test eltype(orbit_with_schreier([s, t], 1,
+      onPoints).images[1]).types[2] == Vector{Perm}
 end
 
 @testset "Orbit Variants Agree" begin
@@ -135,11 +143,13 @@ end
     @test length(list) == 55 && orbitl(gens, x, onSets) == list
     act(w) = foldl((y, k) -> onSets(y, gens[k]), w; init = x)
     o = orbit_with_words(gens, x, onSets)
-    @test o.list == list && all(act(w) == y for (y, w) in zip(o.list, o.words))
+    @test o.list == list &&
+      all(act(w) == y for (y, w) in zip(o.list, o.words))
     d = orbit_with_dist(gens, x, onSets)
     @test d.list == list && d.dist == length.(o.words)
     r = orbit_with_transversal(gens, x, onSets)
-    @test r.list == list && all(onSets(x, g) == y for (y, g) in zip(list, r.reps))
+    @test r.list == list &&
+      all(onSets(x, g) == y for (y, g) in zip(list, r.reps))
     m = orbit_and_more(gens, x, onSets)
     @test m.words == o.words && m.reps == r.reps
     @test [x.key for x in orbit_with_data(gens, Item(x), onSets)] == list
@@ -147,7 +157,8 @@ end
     @test allunique(e) && Set(e) == Set((i, j) for (i, j, k) in
       edges_from_images(orbit_with_images(gens, x, onSets).images))
     xxx = [x, Set([3, 4])]
-    @test orbitx_with_dist(gens, xxx, onSets).list == orbitx(gens, xxx, onSets)
+    @test orbitx_with_dist(gens, xxx, onSets).list ==
+      orbitx(gens, xxx, onSets)
 end
 
 @testset "orbitx keeps its input" begin
@@ -159,14 +170,18 @@ end
     s, t = Perm([2, 1, 3, 4]), Perm([1, 3, 2, 4])
     for xxx in ([1, 2], 1:2, (1, 2), [1, 1, 2, 1])       # any collection
         @test orbitx([s, t], xxx, onPoints) == [1, 2, 3]
-        @test orbitx_with_words([s, t], xxx, onPoints) == (list = [1, 2, 3], words = [[1], [2], [2, 2]])
-        @test orbitx_with_dist([s, t], xxx, onPoints) == (list = [1, 2, 3], dist = [0, 0, 1])
+        @test orbitx_with_words([s, t], xxx, onPoints) ==
+          (list = [1, 2, 3], words = [[1], [2], [2, 2]])
+        @test orbitx_with_dist([s, t], xxx, onPoints) ==
+          (list = [1, 2, 3], dist = [0, 0, 1])
         o = orbitx_with_edges([s, t], xxx, onPoints)
-        @test o.list == [1, 2, 3] && sort(o.edges) == [(1, 2), (2, 1), (2, 3), (3, 2)]
+        @test o.list == [1, 2, 3] &&
+          sort(o.edges) == [(1, 2), (2, 1), (2, 3), (3, 2)]
     end
     @test sort(orbitx([s, t], Set([1]), onPoints)) == [1, 2, 3]
     xxx = [1]
-    @test orbitx([s, t], xxx, onPoints) == [1, 2, 3] && xxx == [1]     # a new list
+    # a new list
+    @test orbitx([s, t], xxx, onPoints) == [1, 2, 3] && xxx == [1]
 end
 
 @testset "Induced Permutations" begin
@@ -181,7 +196,8 @@ end
     item = Item(1)
     for _ in 1:2                           # the second time as the first
         o = orbit_with_data([s, t], item, onPoints)
-        @test [[z.key for z in x.next] for x in o] == [[2, 1], [1, 3], [3, 2]]
+        @test [[z.key for z in x.next] for x in o] ==
+          [[2, 1], [1, 3], [3, 2]]
     end
     @test !isequal(Item(0.0), Item(-0.0)) && isequal(Item(1), Item(1.0))
 
@@ -191,9 +207,11 @@ end
     @test G.one == Perm(3)
 
     # the stabilizer of a root of F4 in the reflection representation
-    mats = [Rational.(m) for m in OrbitAl.coxeter.CoxeterGp("F", 4).data[:mats]]
+    mats = [Rational.(m)
+      for m in OrbitAl.coxeter.CoxeterGp("F", 4).data[:mats]]
     x = one(mats[1])[1:1, :]
     o = orbit_with_stabilizer(mats, x, onRight)
-    @test length(o.list) == 24 && all(x * r == y for (r, y) in zip(o.reps, o.list))
+    @test length(o.list) == 24 &&
+      all(x * r == y for (r, y) in zip(o.reps, o.list))
     @test !isempty(o.stab) && all(x * h == x for h in o.stab)
 end

@@ -214,30 +214,37 @@ end
     rubik = SimsGp(permgroups.cube, Perm(48))
     @test size(rubik) == 43252003274489856000
     @test !(Perm(48, [[1, 3]]) in rubik)
-    mathieu = [permgroups.m11, permgroups.m12, permgroups.m22, permgroups.m23, permgroups.m24]
-    @test [size(SimsGp(gens, one(gens[1]))) for gens in mathieu] == [7920, 95040, 443520, 10200960, 244823040]
+    mathieu = [permgroups.m11, permgroups.m12, permgroups.m22,
+      permgroups.m23, permgroups.m24]
+    @test [size(SimsGp(gens, one(gens[1]))) for gens in mathieu] ==
+      [7920, 95040, 443520, 10200960, 244823040]
     a, b = Perm([2, 3, 1, 4]), Perm([2, 1, 4, 3])        # A4
     r, s = Perm([2, 3, 4, 1]), Perm([3, 2, 1, 4])        # D8
     K = SimsGp([a, b], Perm(4)) ∩ SimsGp([r, s], Perm(4))
-    @test size(K) == 4 && all(k -> k in SimsGp([a, b], Perm(4)) && k in SimsGp([r, s], Perm(4)), K.gens)
+    @test size(K) == 4 && all(k -> k in SimsGp([a, b], Perm(4)) &&
+      k in SimsGp([r, s], Perm(4)), K.gens)
     x = Perm(6, [[1, 2], [3, 4]])
     @test length(backtrack(stabChain(G), Perm(6), g -> x^g == x).found) == 16
-    @test size(SimsGp(subgp_gens(stabChain(G), g -> x^g == x), Perm(6))) == 16
+    @test size(SimsGp(subgp_gens(stabChain(G), g -> x^g == x),
+      Perm(6))) == 16
     # against the elements of random subgroups of S5
     for _ in 1:50
         gs, hs = [rand(Perm, 5) for _ in 1:2], [rand(Perm, 5)]
-        E = intersect(Set(elements(PermGp(gs, Perm(5)))), Set(elements(PermGp(hs, Perm(5)))))
+        E = intersect(Set(elements(PermGp(gs, Perm(5)))),
+          Set(elements(PermGp(hs, Perm(5)))))
         @test size(SimsGp(gs, Perm(5)) ∩ SimsGp(hs, Perm(5))) == length(E)
     end
 
     # a SimsGp is an APermGp, with the generic algorithms
     S4 = SimsGp(transpositions(4), Perm(4))
-    @test S4 isa OrbitAl.APermGp && length(elements(S4)) == 24 && length(conjClasses(S4)) == 5
-    @test length(elements(S4 ∩ PermGp([a], Perm(4)))) == 3        # the generic ∩
+    @test S4 isa OrbitAl.APermGp && length(elements(S4)) == 24 &&
+      length(conjClasses(S4)) == 5
+    @test length(elements(S4 ∩ PermGp([a], Perm(4)))) == 3   # the generic ∩
 
     # a Coxeter group is an ASimsGp, with its chain kept in W.data
     W = CoxeterGp(cartanMat("E", 8))
-    @test W isa ASimsGp && sizeOfGroup(W) == 696729600 && haskey(W.data, :chain)
+    @test W isa ASimsGp && sizeOfGroup(W) == 696729600 &&
+      haskey(W.data, :chain)
     @test rand(W) in W && !(Perm(240, [[1, 2]]) in W)
     W = CoxeterGp(cartanMat("A", 3))
     @test size(W ∩ SimsGp(W.gens[1:2], W.one)) == 6
@@ -250,19 +257,23 @@ end
     @test size(image(φ)) == 720 && size(kernel(φ)) == 1
     @test all(g -> preimage(φ, image(φ, g)) == g, [rand(S6) for _ in 1:20])
     @test isnothing(preimage(φ, Perm(15, [[1, 2]])))   # not induced by S6
-    @test_throws ArgumentError preimage(φ, PermGp([Perm(15, [[1, 2]])], Perm(15)))
+    @test_throws ArgumentError preimage(φ, PermGp([Perm(15, [[1, 2]])],
+      Perm(15)))
     # S3 x S3 on the orbit {1, 2, 3}
-    H = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 2, 3]]), Perm(6, [[4, 5]]), Perm(6, [[4, 5, 6]])], Perm(6))
+    H = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 2, 3]]), Perm(6, [[4, 5]]),
+      Perm(6, [[4, 5, 6]])], Perm(6))
     ψ = action_hom(H, [1, 2, 3], onPoints)
     @test size(image(ψ)) == 6 && size(kernel(ψ)) == 6
     @test size(preimage(ψ, PermGp([Perm(3, [[1, 2]])], Perm(3)))) == 12
     y = rand(image(ψ))
     @test image(ψ, preimage(ψ, y)) == y
     # S2 wr S3 on its blocks {1, 2}, {3, 4}, {5, 6}
-    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
+    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]),
+      Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
     χ = action_hom(W, orbit(W.gens, Set([1, 2]), onSets), onSets)
     @test size(W) == 48 && size(image(χ)) == 6 && size(kernel(χ)) == 8
-    @test size(preimage(χ, image(χ))) == 48 && size(preimage(χ, PermGp(Perm(3)))) == 8
+    @test size(preimage(χ, image(χ))) == 48 &&
+      size(preimage(χ, PermGp(Perm(3)))) == 8
 end
 
 @testset "Schreier-Sims: orbits extended by generators" begin
@@ -273,19 +284,24 @@ end
         # each transversal element takes the base point to its point, and all
         # Schreier generators sift, not only those of the last step
         for chain in (schreier_sims(M12, Perm(12); tree),
-          schreier_sims(M12, Perm(12); tree, random = 20, rng = Random.Xoshiro(3)))
+          schreier_sims(M12, Perm(12); tree, random = 20,
+            rng = Random.Xoshiro(3)))
             @test sizeOfGroup(chain) == 95040
             for l in links(chain)
-                @test l.tree == tree && length(l.reps) == (tree ? 1 : length(l.orbit))
+                @test l.tree == tree &&
+                  length(l.reps) == (tree ? 1 : length(l.orbit))
                 @test all(l.point^transversal(l, y) == y for y in l.orbit)
-                @test all(isidentity(sift(l.next, transversal(l, y) * a / transversal(l, y^a)))
+                @test all(isidentity(sift(l.next,
+                    transversal(l, y) * a / transversal(l, y^a)))
                   for y in l.orbit, a in l.gens)
             end
         end
     end
     # random elements give the same chain with and without trees
-    a, b = (schreier_sims(M12, Perm(12); tree, random = 20, rng = Random.Xoshiro(3)) for tree in (false, true))
-    @test all(la.orbit == lb.orbit && la.gens == lb.gens && all(la.reps[y] == transversal(lb, y) for y in la.orbit)
+    a, b = (schreier_sims(M12, Perm(12); tree, random = 20,
+      rng = Random.Xoshiro(3)) for tree in (false, true))
+    @test all(la.orbit == lb.orbit && la.gens == lb.gens &&
+      all(la.reps[y] == transversal(lb, y) for y in la.orbit)
       for (la, lb) in zip(links(a), links(b)))
 end
 
@@ -293,12 +309,15 @@ end
     M24 = SimsGp(permgroups.m24, Perm(24))
     # the same group as by the full algorithm, for any base
     for bs in (Int[], [24, 1, 7], 1:24)
-        chain = OrbitAl.simsgroup.chainOfOrder(M24.gens, M24.one, size(M24); base = bs)
-        @test sizeOfGroup(chain) == size(M24) && base(chain)[1:length(bs)] == bs
+        chain = OrbitAl.simsgroup.chainOfOrder(M24.gens, M24.one, size(M24);
+          base = bs)
+        @test sizeOfGroup(chain) == size(M24) &&
+          base(chain)[1:length(bs)] == bs
         @test all(memberOfGroup(chain, rand(M24)) for _ in 1:20)
         @test !memberOfGroup(chain, Perm(24, [[1, 2]]))
     end
-    @test sizeOfGroup(OrbitAl.simsgroup.chainOfOrder(Perm[], Perm(4), 1)) == 1
+    chain = OrbitAl.simsgroup.chainOfOrder(Perm[], Perm(4), 1)
+    @test sizeOfGroup(chain) == 1
     # the default random numbers are left alone
     z = M24.gens[1]
     Random.seed!(1); a = rand(Int); Random.seed!(1); centralizer(M24, z)
@@ -308,26 +327,33 @@ end
     for G in (S6, SimsGp(permgroups.m11, Perm(11))), _ in 1:10
         z = rand(G)
         C = centralizer(G, z)
-        gens, N = OrbitAl.simsgroup.searchSubgp(stabChain(G), g -> z^g == z, (g, i) -> true)
-        @test size(C) == N == size(SimsGp(C.gens, C.one)) == count(g -> z^g == z, elements(G))
+        gens, N = OrbitAl.simsgroup.searchSubgp(stabChain(G), g -> z^g == z,
+          (g, i) -> true)
+        @test size(C) == N == size(SimsGp(C.gens, C.one)) ==
+          count(g -> z^g == z, elements(G))
         @test gens == subgp_gens(stabChain(G), g -> z^g == z)
     end
-    # intersections, images, kernels and preimages have the order of their generators
+    # intersections, images, kernels and preimages have the order of their
+    # generators
     full(G) = size(SimsGp(G.gens, G.one))
-    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
+    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]),
+      Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
     φ = action_hom(W, orbit(W.gens, Set([1, 2]), onSets), onSets)
-    for G in (image(φ), kernel(φ), preimage(φ, image(φ)), preimage(φ, sylowSubgroup(image(φ), 2)), S6 ∩ W)
+    for G in (image(φ), kernel(φ), preimage(φ, image(φ)),
+      preimage(φ, sylowSubgroup(image(φ), 2)), S6 ∩ W)
         @test size(G) == full(G)
     end
 end
 
 @testset "Sylow Subgroups by Reduction" begin
     pp(N, p) = N % p == 0 ? p * pp(N ÷ p, p) : 1
-    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]), Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
+    W = SimsGp([Perm(6, [[1, 2]]), Perm(6, [[1, 3], [2, 4]]),
+      Perm(6, [[1, 3, 5], [2, 4, 6]])], Perm(6))
     M11 = SimsGp(permgroups.m11, Perm(11))
     for _ in 1:5
         z = rand(M11)
-        @test size(centralizer(M11, z)) == size(SimsGp(subgp_gens(stabChain(M11), g -> z^g == z), M11.one))
+        @test size(centralizer(M11, z)) ==
+          size(SimsGp(subgp_gens(stabChain(M11), g -> z^g == z), M11.one))
     end
     # conjugators: z^h == g for conjugates, nothing for non-conjugates
     for _ in 1:5
@@ -336,31 +362,40 @@ end
         @test !isnothing(h) && h in M11 && z^h == z^x
     end
     A5 = SimsGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])], Perm(5))
-    @test isnothing(conjugator(A5, Perm(5, [[1, 2, 3, 4, 5]]), Perm(5, [[1, 3, 5, 2, 4]])))   # 5a, 5b
+    # the classes 5a and 5b
+    @test isnothing(conjugator(A5, Perm(5, [[1, 2, 3, 4, 5]]),
+      Perm(5, [[1, 3, 5, 2, 4]])))
     # class representatives without the elements, against elementClasses
-    for G in [A5, M11, SimsGp(permgroups.m12, Perm(12)), SimsGp(transpositions(6), Perm(6))]
+    for G in [A5, M11, SimsGp(permgroups.m12, Perm(12)),
+      SimsGp(transpositions(6), Perm(6))]
         c = classReps(G)
         cls, class = OrbitAl.permgroup.elementClasses(G)
         ks = [class[z] for z in c.reps]
-        @test isidentity(c.reps[1]) && allunique(ks) && length(ks) == length(cls)
+        @test isidentity(c.reps[1]) && allunique(ks) &&
+          length(ks) == length(cls)
         @test all(length(cls[k]) == l for (k, l) in zip(ks, c.lens))
-        @test all(size(C) * l == size(G) && z in C for (z, l, C) in zip(c.reps, c.lens, c.cents))
-        @test c.lens isa Vector{Int}           # BigInt only beyond typemax(Int)
+        @test all(size(C) * l == size(G) && z in C
+          for (z, l, C) in zip(c.reps, c.lens, c.cents))
+        @test c.lens isa Vector{Int}   # BigInt only beyond typemax(Int)
     end
     # a Coxeter group: minimal length representatives, the same classes
     for (t, n) in [("A", 4), ("B", 3), ("D", 4), ("F", 4)]
         W = CoxeterGp(cartanMat(t, n))
-        c, d = classReps(W), invoke(classReps, Tuple{OrbitAl.simsgroup.ASimsGp}, W)
+        c = classReps(W)
+        d = invoke(classReps, Tuple{OrbitAl.simsgroup.ASimsGp}, W)
         cls, class = OrbitAl.permgroup.elementClasses(W)
         @test sort([class[w] for w in c.reps]) == 1:length(cls)
         @test sort(c.lens) == sort(d.lens) && sum(c.lens) == size(W)
         # no element of a class is shorter than its representative
-        @test all(minimum(x -> coxeterLength(W, x), cls[class[w]]) == coxeterLength(W, w) for w in c.reps)
+        @test all(minimum(x -> coxeterLength(W, x), cls[class[w]]) ==
+          coxeterLength(W, w) for w in c.reps)
     end
-    groups = [SimsGp(transpositions(8), Perm(8)), M11, SimsGp(permgroups.m24, Perm(24)),
-      SimsGp(permgroups.cube, Perm(48)), CoxeterGp(cartanMat("E", 8))]
+    groups = [SimsGp(transpositions(8), Perm(8)), M11,
+      SimsGp(permgroups.m24, Perm(24)), SimsGp(permgroups.cube, Perm(48)),
+      CoxeterGp(cartanMat("E", 8))]
     for G in groups, p in [2, 3, 5, 7, 11]
         P = sylowSubgroup(G, p)
-        @test P isa SimsGp && size(P) == pp(size(G), p) && all(g -> g in G, P.gens)
+        @test P isa SimsGp && size(P) == pp(size(G), p) &&
+          all(g -> g in G, P.gens)
     end
 end
