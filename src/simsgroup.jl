@@ -305,9 +305,26 @@ end
 ##  The random element is not x_i, but the product of all the new x_i so far,
 ##  kept in an accumulator.  The first steps only scramble the state.
 ##
+##  This is a random walk on the action graph of these moves on the lists of
+##  length n that generate the group.  Spare entries matter: for A_5, this
+##  graph has 44 components if n = 2, but only one if n = 3.
+##
+##  It is linear Union-Find in reverse.  For vectors, the moves are the row
+##  operations x_i + x_j and x_i - x_j, which change the list, but not its
+##  span.  Linear Union-Find chooses its row operations so as to simplify the
+##  list, to a canonical form.  Product replacement chooses them at random,
+##  and complicates the list, until nothing in it recalls the original
+##  generators.
+##
 ##  The elements are only nearly uniformly distributed, and successive ones
 ##  are not independent.  A chain gives uniform ones: see
 ##  `randomGroupElement`.
+##
+##  References: F. Celler, C. R. Leedham-Green, S. H. Murray, A. C. Niemeyer,
+##  E. A. O'Brien, Generating random elements of a finite group, Comm.
+##  Algebra 23 (1995) 4931-4948.
+##  With the accumulator: C. R. Leedham-Green, S. H. Murray, Variants of
+##  product replacement, Contemp. Math. 298 (2002) 97-104.
 ##
 
 # the state, the accumulator and the source of random numbers
