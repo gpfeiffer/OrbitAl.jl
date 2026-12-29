@@ -43,7 +43,7 @@ using OrbitAl
 s, t = Perm([2, 1, 3, 4]), Perm([1, 3, 4, 2])
 o = orbit_with_images([s, t], Set([1, 2]), onSets)
 D3Graph(edges_from_images(o.images); names = ["s", "t"],
-        labels = x -> join(sort(collect(o.list[x])), ","))
+  labels = x -> join(sort(collect(o.list[x])), ","))
 ```
 
 The Cayley graph of ``M_{11}``, 7920 nodes coloured by the order of the
@@ -53,8 +53,8 @@ element, with the cycles of the element as its tooltip:
 G = PermGp(OrbitAl.permgroups.m11, Perm(11))
 c = orbit_with_images(G.gens, Perm(11), onRight)
 g = D3Graph(edges_from_images(c.images); names = ["a", "b"],
-            tips = x -> string(cycles(c.list[x])),
-            groups = x -> order(c.list[x]))
+  tips = x -> string(cycles(c.list[x])),
+  groups = x -> order(c.list[x]))
 write_d3(g, "m11.html")
 ```
 
@@ -67,7 +67,7 @@ using OrbitAl, OrbitAl.syt
 
 Y = OrbitAl.syt.youngLattice([4, 3, 2, 1])
 D3Graph([(x, z.pos) for x in eachindex(Y.list) for z in Y.next[x]];
-        labels = x -> join(Y.list[x], ","), rank = x -> sum(Y.list[x]))
+  labels = x -> join(Y.list[x], ","), rank = x -> sum(Y.list[x]))
 ```
 
 The right weak order of the Coxeter group of type ``A_3``, ranked by
@@ -79,7 +79,7 @@ using OrbitAl, OrbitAl.coxeter
 W = CoxeterGp(cartanMat("A", 3))
 o = prefixes_with_edges(W, longestElt(W, [1, 2, 3]))
 D3Graph(o.edges; labels = x -> join(coxeterWord(W, o.list[x])),
-        rank = x -> coxeterLength(W, o.list[x]))
+  rank = x -> coxeterLength(W, o.list[x]))
 ```
 
 ## GraphPlot

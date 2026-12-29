@@ -454,7 +454,7 @@ julia> sizeOfGroup(chain), base(chain)
 (720, [2, 3, 4, 5, 6])
 
 julia> sizeOfGroup(schreier_sims(transpositions(8), Perm(8); random = 20,
-                                 order = factorial(8)))
+         order = factorial(8)))
 40320
 ```
 """

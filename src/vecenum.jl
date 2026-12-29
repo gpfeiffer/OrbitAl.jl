@@ -430,8 +430,8 @@ julia> using OrbitAl.vecenum
 julia> d = 2//1;
 
 julia> rels = [[(1//1, [1, 1]), (-d, [1])], [(1//1, [2, 2]), (-d, [2])],
-               [(1//1, [1, 2, 1]), (-1//1, [1])],
-               [(1//1, [2, 1, 2]), (-1//1, [2])]];
+         [(1//1, [1, 2, 1]), (-1//1, [1])],
+         [(1//1, [2, 1, 2]), (-1//1, [2])]];
 
 julia> V = vector_enum((gens = [1, 2],), d, [1], [0//1]; relators = rels);
 
@@ -457,11 +457,11 @@ julia> using OrbitAl.vecenum
 julia> d = 2//1;
 
 julia> rels = [[(1//1, [1, 1]), (-d, [1])], [(1//1, [2, 2]), (-d, [2])],
-               [(1//1, [1, 2, 1]), (-1//1, [1])],
-               [(1//1, [2, 1, 2]), (-1//1, [2])]];
+         [(1//1, [1, 2, 1]), (-1//1, [1])],
+         [(1//1, [2, 1, 2]), (-1//1, [2])]];
 
 julia> V = vector_enum((gens = [1, 2],), d, [1], [0//1]; relators = rels,
-                       modrels = [[(1//1, [2, 1]), (-1//1, [2])]]);
+         modrels = [[(1//1, [2, 1]), (-1//1, [2])]]);
 
 julia> print(active_cosets(V))
 [1]
@@ -481,7 +481,7 @@ three points (generators `1 = a`, `2 = b`, `3 =` ``b^{-1}``), the cosets of
 julia> using OrbitAl.vecenum
 
 julia> rels = [[(1//1, [2, 2, 2]), (-1//1, Int[])],
-               [(1//1, [1, 2, 1, 2]), (-1//1, Int[])]];
+         [(1//1, [1, 2, 1, 2]), (-1//1, Int[])]];
 
 julia> fix(j) = [(j, 1//1, [1]), (j, -1//1, Int[])];
 
@@ -490,8 +490,8 @@ julia> sum3(j, c) = [(j, c, w) for w in [Int[], [2], [2, 2]]];
 julia> mods = [fix(1), fix(2), [sum3(1, 1//1); sum3(2, -1//1)]];
 
 julia> V = vector_enum((gens = [1, 2, 3],), 1//1, Int[], Rational{Int}[];
-                       relators = rels, modrels = mods, invr = [1, 3, 2],
-                       ngens = 2);
+         relators = rels, modrels = mods, invr = [1, 3, 2],
+         ngens = 2);
 
 julia> print(V.start, " ", V.words)
 [1, 2, 1, 1, 2] [Int64[], Int64[], [2], [3], [2]]

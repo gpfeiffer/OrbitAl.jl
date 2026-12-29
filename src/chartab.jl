@@ -57,7 +57,7 @@ julia> using OrbitAl, OrbitAl.chartab, OrbitAl.cyclotomics
 julia> s = Perm([2, 3, 1]); w = E(3);
 
 julia> CharTable(PermGp([s], Perm(3)), [s^0, s, s^2], [1, 1, 1], [1, 3, 3],
-                 [Cyc(1) 1 1; 1 w w^2; 1 w^2 w])
+         [Cyc(1) 1 1; 1 w w^2; 1 w^2 w])
      1a  3a  3b
 X.1   1   1   1
 X.2   1   A  /A
@@ -103,7 +103,7 @@ sorted by degree.  For the display, see [`CharTable`](@ref).
 julia> using OrbitAl, OrbitAl.chartab
 
 julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
-                  Perm(5));
+         Perm(5));
 
 julia> charTable(A5)
      1a  3a  5a  5b  2a
@@ -229,7 +229,7 @@ of row numbers.
 julia> using OrbitAl, OrbitAl.chartab
 
 julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
-                  Perm(5));
+         Perm(5));
 
 julia> galoisClasses(charTable(A5))
 4-element Vector{Vector{Int64}}:
@@ -259,7 +259,7 @@ many rational classes as Galois classes of characters (see
 julia> using OrbitAl, OrbitAl.chartab
 
 julia> A5 = PermGp([Perm(5, [[1, 2, 3]]), Perm(5, [[1, 2, 3, 4, 5]])],
-                  Perm(5));
+         Perm(5));
 
 julia> rationalClasses(charTable(A5))
 4-element Vector{Vector{Int64}}:
