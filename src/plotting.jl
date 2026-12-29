@@ -145,8 +145,8 @@ function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
     links = NTuple{4, Int}[]
     for (i, j, k) in arcs
         back = (j, i, k) in has
-        back && i > j && continue          # one link for both directions
-        push!(links, (i, j, k, Int(back)))
+        # one link for both directions
+        back && i > j || push!(links, (i, j, k, Int(back)))
     end
     return D3Graph(labs, tps, grp, rnk, links, string.(nms), directed,
                    width, height, layout)
@@ -494,10 +494,12 @@ function svg(io::IO, g::D3Graph)
                 svgNum(v), "\" r=\"", svgNum(r), "\" fill=\"",
                 nodeColor(group), "\" stroke=\"white\" stroke-width=\"1\"/>")
     end
-    named && for ((u, v), label) in zip(nodes, g.labels)
-        svgText(io, u + r + 2, v - r, "#222", label)
+    if named
+        for ((u, v), label) in zip(nodes, g.labels)
+            svgText(io, u + r + 2, v - r, "#222", label)
+        end
     end
-    legend && begin                             # above the drawing
+    if legend                                   # above the drawing
         u = minimum(first, nodes; init = float(W)) - r
         svgLegend(io, g.names, max(4, min(u, W - legendWidth(g.names))), 14)
     end

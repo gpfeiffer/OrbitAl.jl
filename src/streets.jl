@@ -152,7 +152,7 @@ function streetClasses(n, opp, off, ranges, starts, total)
     foreach_alley(n, ranges, starts) do id, L, l, seq
         oL = opp[L + 1]
         for r in 1:n
-            L & bit(r) != 0 && continue
+            L & bit(r) == 0 || continue
             oM = opp[(L | bit(r)) + 1]
             for i in 1:l
                 img[i] = oM[oL[seq[i]]]
@@ -514,7 +514,7 @@ function spread(X::StreetSystem, L, v)
     while !isempty(todo)
         K = pop!(todo)
         for s in 1:X.n
-            K & bit(s) != 0 && continue
+            K & bit(s) == 0 || continue
             M = K | bit(s);  K2 = conj_set(X.opp, K, M, K, X.n)
             haskey(rows, K2 + 1) && continue
             rows[K2 + 1] = Dict(conj_set(X.opp, K, M, j - 1, X.n) + 1 => x

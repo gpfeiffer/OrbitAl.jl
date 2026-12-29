@@ -147,7 +147,6 @@ function variantsRelators(rels, invr, c)
     vars = [[s, invr[s]] for s in eachindex(invr) if invr[s] > 0]
     for r in filter(grouplike, rels)
         w = cyclicReduce([r[1][2]; inverse(r[2][2])], invr)
-        isempty(w) && continue
         for v in (w, inverse(w)), k in eachindex(v)
             push!(vars, [v[k:end]; v[1:k-1]])
         end

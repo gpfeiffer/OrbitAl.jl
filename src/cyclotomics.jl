@@ -264,7 +264,7 @@ function find!(acc, n)
     for (p, q, w) in pqw(n)
         for k in 0:n-1
             c = acc[k+1]
-            (iszero(c) || !isdead(k, p, q, w)) && continue
+            !iszero(c) && isdead(k, p, q, w) || continue
             acc[k+1] = zero(c)
             for l in parent(n, k, p)
                 acc[l+1] = sub(acc[l+1], c)

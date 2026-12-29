@@ -566,7 +566,7 @@ function completions(h, irr, cands; limit = 30)
         d < 0 && (chi = -chi; d = -d)
         d > 0 && iszero(h.N % d) || continue
         sq = squares(h, chi)
-        isnothing(sq) || !all(x -> decomposes(x, irr), sq) ||
+        !isnothing(sq) && all(x -> decomposes(x, irr), sq) &&
             push!(found, chi)
     end
     orth = [iszero(scalarProduct(h, x, y)) for x in found, y in found]

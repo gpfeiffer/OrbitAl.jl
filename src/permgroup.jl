@@ -457,8 +457,9 @@ function orbit_with_stabilizer_words(aaa, words, x)
                 push!(reps_words, w)
                 length(list)
             end
-            t == reps[l] && continue
-            get!(() -> [w; inverseWord(reps_words[l])], stab, t / reps[l])
+            t == reps[l] || get!(stab, t / reps[l]) do
+                [w; inverseWord(reps_words[l])]
+            end
         end
     end
     return (list = list, index = index, reps = reps, words = reps_words,
