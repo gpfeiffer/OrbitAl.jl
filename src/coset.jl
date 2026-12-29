@@ -81,8 +81,7 @@ isContained(c, d) = all(a -> memberOfGroup(d.chain, a), c.subgp.gens)
 
 hash(c::Coset, h::UInt) = hash(c.element, h)
 
-show(io::IO, c::Coset) =
-  print(io, "Coset(", c.subgp, ", ", c.element, ")")
+show(io::IO, c::Coset) = print(io, "Coset(", c.subgp, ", ", c.element, ")")
 
 """
     cosets(group, subgp)

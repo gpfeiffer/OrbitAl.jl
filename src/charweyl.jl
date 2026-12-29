@@ -295,8 +295,7 @@ function latticeCoordinates(h,
     return xs, [h.lens .* x for x in xs], h.N, back
 end
 
-function latticeCoordinates(h,
-  vs::AbstractVector{<:AbstractVector{<:Cyc}})
+function latticeCoordinates(h, vs::AbstractVector{<:AbstractVector{<:Cyc}})
     r = length(h.lens)
     es = [lcm([conductor(v[k]) for v in vs]) for k in 1:r]
     bases = [zumbroichBase(e) for e in es]

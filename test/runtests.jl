@@ -2,11 +2,10 @@
 ##  named in `test_args`, e.g. `Pkg.test("OrbitAl"; test_args =
 ##  ["simsgroup"])`.  Each file also runs on its own:
 ##  `julia --project test/simsgroup.jl`.
-const FILES = ["permutation", "bfsdfs", "syt", "orbits", "modn",
-  "sparsevec", "unionfind", "linear", "permgroup", "simsgroup",
-  "coset", "enumerator", "plotting", "coxeter", "involution",
-  "hecke", "streets", "forests", "vecenum", "cyclotomics",
-  "chartab", "charsym", "charweyl", "palg"]
+const FILES = ["permutation", "bfsdfs", "syt", "orbits", "modn", "sparsevec",
+  "unionfind", "linear", "permgroup", "simsgroup", "coset", "enumerator",
+  "plotting", "coxeter", "involution", "hecke", "streets", "forests",
+  "vecenum", "cyclotomics", "chartab", "charsym", "charweyl", "palg"]
 
 errName() = ArgumentError("no test file for $(setdiff(ARGS, FILES))")
 all(in(FILES), ARGS) || throw(errName())

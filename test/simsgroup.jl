@@ -37,8 +37,7 @@ OrbitAl.permutation.isidentity(x::OnBlocks) = all(i^x == i for i in 1:3)
 @testset "Schreier-Sims: other elements, residues" begin
     gens = OnPairings.([Perm([2, 1, 3, 4]), Perm([2, 3, 4, 1])])
     residues = OnPairings[]
-    chain = schreier_sims(gens, OnPairings(Perm(4)); base = [1, 2],
-      residues)
+    chain = schreier_sims(gens, OnPairings(Perm(4)); base = [1, 2], residues)
     @test chain isa Link{OnPairings} && sizeOfGroup(chain) == 6
     @test size(PermGp([x.p for x in residues], Perm(4))) == 4
     h, rest = liftBase(chain, [3, 1], OnPairings(Perm(4)))
@@ -69,8 +68,7 @@ end
     W = CoxeterGp("E", 6)
     Random.seed!(11)
     for (gens, id, bs) in [(permgroups.m12, Perm(12), 1:12),
-      (permgroups.m24, Perm(24), Int[]),
-      (W.gens, W.one, Int[])]
+      (permgroups.m24, Perm(24), Int[]), (W.gens, W.one, Int[])]
         ra, rb = Perm[], Perm[]
         a = schreier_sims(gens, id; base = bs, residues = ra)
         b = schreier_sims(gens, id; base = bs, residues = rb, tree = true)
@@ -79,8 +77,7 @@ end
         while !isnothing(la) && !isnothing(lb)
             same &= la.point == lb.point && la.orbit == lb.orbit &&
               la.gens == lb.gens && lb.tree && length(lb.reps) == 1 &&
-              all(transversal(la, y) == transversal(lb, y)
-                for y in la.orbit)
+              all(transversal(la, y) == transversal(lb, y) for y in la.orbit)
             la, lb = la.next, lb.next
         end
         @test same && isnothing(la) && isnothing(lb)
@@ -174,8 +171,7 @@ end
     # randomized Schreier-Sims, against the deterministic chains
     W = CoxeterGp("E", 8)
     for (gens, id, bs) in [(permgroups.m12, Perm(12), 1:12),
-      (permgroups.m24, Perm(24), Int[]),
-      (W.gens, W.one, Int[])]
+      (permgroups.m24, Perm(24), Int[]), (W.gens, W.one, Int[])]
         a = schreier_sims(gens, id; base = bs)
         N = sizeOfGroup(a)
         b = schreier_sims(gens, id; base = bs, random = 10^6, order = N,

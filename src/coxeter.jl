@@ -464,8 +464,7 @@ Like [`prefixes`](@ref), with the edges of the Hasse diagram of the right
 weak order interval below `w` as well: a named tuple `(list, edges)`, with an
 edge `(i, j)` where `list[j]` is `list[i]` without a last letter.
 """
-prefixes_with_edges(W, w) =
-  orbit_with_edges(1:W.data[:rank], w, weakQuo(W))
+prefixes_with_edges(W, w) = orbit_with_edges(1:W.data[:rank], w, weakQuo(W))
 
 longestCosetElt(W, J, L) = longestElt(W, J) * longestElt(W, L)
 
@@ -825,8 +824,7 @@ function parabolicComplement(W, J)
         a = longestCosetElt(W, K, tackOn(K, s))
         l = index[onSortedTuples(K, a)]
         t = reps[i] * a
-        t == reps[l] ||
-          push!(i == l ? gens.ears : gens.eyes, t / reps[l])
+        t == reps[l] || push!(i == l ? gens.ears : gens.eyes, t / reps[l])
     end
     return gens
 end

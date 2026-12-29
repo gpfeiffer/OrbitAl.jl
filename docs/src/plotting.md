@@ -53,8 +53,7 @@ element, with the cycles of the element as its tooltip:
 G = PermGp(OrbitAl.permgroups.m11, Perm(11))
 c = orbit_with_images(G.gens, Perm(11), onRight)
 g = D3Graph(edges_from_images(c.images); names = ["a", "b"],
-  tips = x -> string(cycles(c.list[x])),
-  groups = x -> order(c.list[x]))
+  tips = x -> string(cycles(c.list[x])), groups = x -> order(c.list[x]))
 write_d3(g, "m11.html")
 ```
 

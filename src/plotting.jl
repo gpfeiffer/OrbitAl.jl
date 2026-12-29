@@ -88,9 +88,8 @@ struct D3Graph
 end
 
 function D3Graph(edges; labels = nothing, tips = nothing, groups = nothing,
-  rank = nothing, names = nothing,
-  directed = isnothing(rank), width = 800, height = 600,
-  layout = :force)
+  rank = nothing, names = nothing, directed = isnothing(rank), width = 800,
+  height = 600, layout = :force)
     errLayout() = ArgumentError("layout must be :force or :stress")
     layout in (:force, :stress) || throw(errLayout())
     edges = collect(edges)

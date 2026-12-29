@@ -93,8 +93,7 @@ directSum(A, B) = [A zeros(Int, size(A, 1), size(B, 1));
     # factor at each vertex of the other, and also the relations of each
     # factor; and each pair of arrows, one from each factor, commutes
     for (t, u) in [(("A", 1), ("A", 1)), (("A", 3), ("A", 3)),
-      (("A", 3), ("B", 2)), (("A", 5), ("A", 1)),
-      (("H", 3), ("A", 3))]
+      (("A", 3), ("B", 2)), (("A", 5), ("A", 1)), (("H", 3), ("A", 3))]
         (v1, a1, r1), (v2, a2, r2) = numbers[t], numbers[u]
         @test quiverNumbers(directSum(C[t], C[u])) ==
           (v1 * v2, a1 * v2 + v1 * a2, r1 * v2 + v1 * r2 + a1 * a2)

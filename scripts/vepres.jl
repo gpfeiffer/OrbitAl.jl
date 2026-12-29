@@ -426,8 +426,7 @@ function parsePres(text::AbstractString; commute = false, big = false)
     parser(s) = Parser{C}(tokens(s, names), 1, inv)
     m, sub = parseSubmodule(parser(parts[5]))
     append!(rels, terms.(parseRelations(parser(parts[6]))))
-    mrels = [[(j, c, w) for j in 1:m for (c, w) in terms(x[j])]
-      for x in sub]
+    mrels = [[(j, c, w) for j in 1:m for (c, w) in terms(x[j])] for x in sub]
     return ModulePresentation{C}(p, names, unique!(rels), m, mrels, inv)
 end
 

@@ -608,10 +608,8 @@ julia> print(edges_from_images(o.images))
 ```
 """
 function edges_from_images(images)
-    return [
-      (i, j, k) for (k,img) in enumerate(images)
-      for (i,j) in enumerate(img) if i != j
-    ]
+    return [(i, j, k) for (k,img) in enumerate(images)
+      for (i,j) in enumerate(img) if i != j]
 end
 
 ##  the points of xxx as a new list, each one once

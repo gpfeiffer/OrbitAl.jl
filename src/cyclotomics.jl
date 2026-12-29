@@ -751,8 +751,7 @@ function ER(n::Integer)
     return Cyc(s) * root
 end
 
-ER(n::Rational) =
-  ER(numerator(n)) * ER(denominator(n)) / denominator(n)
+ER(n::Rational) = ER(numerator(n)) * ER(denominator(n)) / denominator(n)
 
 """
     EI(n)

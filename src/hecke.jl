@@ -226,8 +226,7 @@ function Base.show(io::IO, h::HElt)
     paren(str) = occursin(r"^-?\d+$", str) ? str : "($str)"
     prefix(c) = isone(c) ? "" : isone(-c) ? "-" : paren(cf(c))
     sep = length(h.H.W.gens) > 9 ? "," : ""
-    term(word, c) =
-      isempty(word) ? cf(c) : prefix(c) * "T" * join(word, sep)
+    term(word, c) = isempty(word) ? cf(c) : prefix(c) * "T" * join(word, sep)
     print(io, join([term(word, c) for (word, c) in terms], " + "))
 end
 

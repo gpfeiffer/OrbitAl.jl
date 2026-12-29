@@ -104,8 +104,7 @@ end
 
 Return all elements of `group` as a sorted vector.
 """
-elements(group::APermGp) =
-  sort(orbitl(group.gens, copy(group.one), onRight))
+elements(group::APermGp) = sort(orbitl(group.gens, copy(group.one), onRight))
 
 ## equality, comparison
 """

@@ -356,9 +356,8 @@ function finalize!(T::VectorTable, x, s)
 end
 
 """
-    vector_enum(genrel, q, J, Jcoef;
-      defs = [], relators = nothing, modrels = [], invr = nothing,
-      ngens = 1)
+    vector_enum(genrel, q, J, Jcoef; defs = [], relators = nothing,
+      modrels = [], invr = nothing, ngens = 1)
 
 Enumerate a basis of the module ``H \\otimes_{H_J} M`` of the Hecke algebra
 ``H`` with parameter `q` of the presentation `genrel` (with fields `gens` and
@@ -490,16 +489,14 @@ julia> sum3(j, c) = [(j, c, w) for w in [Int[], [2], [2, 2]]];
 julia> mods = [fix(1), fix(2), [sum3(1, 1//1); sum3(2, -1//1)]];
 
 julia> V = vector_enum((gens = [1, 2, 3],), 1//1, Int[], Rational{Int}[];
-         relators = rels, modrels = mods, invr = [1, 3, 2],
-         ngens = 2);
+         relators = rels, modrels = mods, invr = [1, 3, 2], ngens = 2);
 
 julia> print(V.start, " ", V.words)
 [1, 2, 1, 1, 2] [Int64[], Int64[], [2], [3], [2]]
 ```
 """
-function vector_enum(genrel, q, J, Jcoef;
-  defs = Vector{Int}[], relators = nothing, modrels = [],
-  invr = nothing, ngens = 1)
+function vector_enum(genrel, q, J, Jcoef; defs = Vector{Int}[],
+  relators = nothing, modrels = [], invr = nothing, ngens = 1)
     n = length(genrel.gens)
     m = ngens
     errGens() = ArgumentError("ngens must be positive, not $m")
@@ -535,8 +532,7 @@ function vector_enum(genrel, q, J, Jcoef;
       (Int(t[1]), t[2] * c, word(t[3]))
     mrels = [map(mterm, rel) for rel in modrels]
     errMod() = ArgumentError("module generators 1:$m in modrels")
-    all(1 <= j <= m for rel in mrels for (j, _, _) in rel) ||
-      throw(errMod())
+    all(1 <= j <= m for rel in mrels for (j, _, _) in rel) || throw(errMod())
     defs = map(word, defs)
     errWords() = ArgumentError("words in the generators 1:$n (-t: invr[t])")
     all(1 <= s <= n for rel in rels for (_, w) in rel for s in w) &&
