@@ -35,3 +35,4 @@ docs/Manifest.toml
 tmp/
 other/
 lcov.info
+/notes
