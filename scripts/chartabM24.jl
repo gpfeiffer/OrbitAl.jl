@@ -9,7 +9,7 @@
 ##
 ##  M24 has 244823040 elements, too many to list for Dixon-Schneider
 ##  (`charTable`).  Its table is built here from characters instead, as in
-##  `charweyl.jl`, but with irrational values (`Cyc{Int}`):
+##  `charlattice.jl`, but with irrational values (`Cyc{Int}`):
 ##
 ##  1. the classes, by `classReps` on M24 as a `SimsGp` (26 classes);
 ##  2. the fusion into A24: by cycle type, and for a class that splits in
@@ -20,7 +20,7 @@
 ##     share one (7AB, 14AB, 15AB, 21AB, 23AB);
 ##  5. the characters induced from the linear characters of the cyclic
 ##     subgroups <z>, one for each class and each character of <z> (253);
-##  6. reduction, by `sweep!` and `latticeRound!` of `charweyl.jl`, which
+##  6. reduction, by `sweep!` and `latticeRound!` of `charlattice.jl`, which
 ##     take cyclotomic characters: anything of norm 1 is irreducible, up to
 ##     sign, with its Galois conjugates; then a Z-basis of the lattice
 ##     spanned by what is left, LLL, and its vectors of norm 1.
@@ -45,9 +45,8 @@
 ##
 using OrbitAl, OrbitAl.simsgroup, OrbitAl.permgroups, OrbitAl.cyclotomics
 using OrbitAl.charsym: charTableAlternating, label, cycleTypePerm
-using OrbitAl.chartab: CharTable
-using OrbitAl.charweyl: ClassHead, scalarProduct, inducedLinear, sweep!,
-  latticeRound!
+using OrbitAl.chartab
+using OrbitAl.charlattice: sweep!, latticeRound!
 
 const C = Cyc{Int}
 

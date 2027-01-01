@@ -32,7 +32,7 @@
 ##     Fi23 all automorphisms are inner; in Fi22, of index 2 in its
 ##     automorphism group, the stabilizer chain decides.
 ##  4. The characters, as in chartabM24.jl by `sweep!` and `latticeRound!`
-##     of charweyl.jl, from: the eigenvectors of the matrix a_jk with a
+##     of charlattice.jl, from: the eigenvectors of the matrix a_jk with a
 ##     simple eigenvalue |D| chi(d) / chi(1); the characters induced from
 ##     cyclic subgroups; and products of the smallest irreducibles.
 ##  5. The virtual characters found may span a sublattice only, of index 12
@@ -56,10 +56,10 @@
 ##
 using OrbitAl, OrbitAl.permgroup, OrbitAl.simsgroup, OrbitAl.cyclotomics
 using OrbitAl.enumerator: coset_table, perms
-using OrbitAl.chartab: CharTable, charpoly_mod, evalpoly_mod, nullspace_mod
+using OrbitAl.chartab
+using OrbitAl.chartab: charpoly_mod, evalpoly_mod, nullspace_mod
 using OrbitAl.modn: primePowers
-using OrbitAl.charweyl: ClassHead, scalarProduct, inducedLinear, adams,
-  sweep!, latticeRound!, completions
+using OrbitAl.charlattice: sweep!, latticeRound!, completions
 
 const C = Cyc{BigInt}
 const Elt = Vector{UInt16}                    # an element of G, acting on D

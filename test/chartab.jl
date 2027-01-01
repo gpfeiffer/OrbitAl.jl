@@ -149,6 +149,26 @@ Random.seed!(20261205)          # the random tests below are reproducible
     end
 end
 
+@testset "Class Functions" begin
+    h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]])     # S3
+    @test scalarProduct(h, [2, 0, -1], [2, 0, -1]) == 1
+    @test inducedCyclic(h) ==
+      [[6, 0, 0], [3, 1, 0], [3, -1, 0], [2, 0, 2], [4, 0, -2]]
+    @test induced(h, [2, 2], [1, 2], [1, -1]) == [3, -1, 0]
+    @test symmetrizations(h, [2, 0, -1]) == ([3, 1, 0], [1, -1, 1])
+    @test adams(h, [2, 0, -1], 3) == [2, 0, 2]
+    # lengths, integrality, overflow
+    @test_throws ArgumentError induced(h, [2, 2], [1], [1, -1])
+    @test_throws ErrorException symmetrizations(h, [1, 0, 0])
+    @test_throws OverflowError symmetrizations(h, [2^32, 0, 0])
+    @test_throws BoundsError scalarProduct(h, Cyc{Int}.([1, 1]),
+      Cyc{Int}.([1, 1, 1]))
+    # large groups: the 5-cycles of S20, with centralizer order 5 * 15!
+    N, z = factorial(20), 5 * factorial(15)
+    @test [v[1] for v in inducedCyclic(ClassHead(N, [1, N ÷ z],
+      [[1], [1, 2, 2, 2, 2]]))] == [N, N ÷ 5, N ÷ 5 * 4]
+end
+
 @testset "Characters and Subgroups" begin
     using OrbitAl.simsgroup, OrbitAl.permgroups, OrbitAl.charsym
     # a point stabilizer K of G = M11

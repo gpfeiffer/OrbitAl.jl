@@ -9,6 +9,7 @@ using OrbitAl.modn
 using OrbitAl.cyclotomics
 using OrbitAl.chartab
 using OrbitAl.charsym
+using OrbitAl.charlattice
 using OrbitAl.charweyl
 using OrbitAl.sparsevec
 using OrbitAl.unionfind
@@ -22,9 +23,10 @@ makedocs(
   sitename = "OrbitAl.jl",
   modules = [OrbitAl, OrbitAl.coxeter, OrbitAl.simsgroup, OrbitAl.syt,
     OrbitAl.coset, OrbitAl.involution, OrbitAl.modn, OrbitAl.cyclotomics,
-    OrbitAl.chartab, OrbitAl.charsym, OrbitAl.charweyl, OrbitAl.sparsevec,
-    OrbitAl.unionfind, OrbitAl.hecke, OrbitAl.streets, OrbitAl.forests,
-    OrbitAl.palg, OrbitAl.linear, OrbitAl.enumerator, OrbitAl.vecenum],
+    OrbitAl.chartab, OrbitAl.charsym, OrbitAl.charlattice,
+    OrbitAl.charweyl, OrbitAl.sparsevec, OrbitAl.unionfind, OrbitAl.hecke,
+    OrbitAl.streets, OrbitAl.forests, OrbitAl.palg, OrbitAl.linear,
+    OrbitAl.enumerator, OrbitAl.vecenum],
   checkdocs = :none,
   doctest = true,
   format = Documenter.HTML(footer =
@@ -49,7 +51,8 @@ makedocs(
       "Cyclotomic Numbers" => "cyclotomics.md",
       "Character Tables" => "chartab.md",
       "Symmetric Groups, Wreath Products, G(r, p, n)" => "charsym.md",
-      "Tables from Characters" => "charweyl.md",
+      "Irreducibles from Characters" => "charlattice.md",
+      "Weyl Groups of Type E" => "charweyl.md",
       "Sparse Vectors" => "sparsevec.md",
       "Union-Find" => "unionfind.md",
       "Trees: BFS and DFS" => "bfsdfs.md",

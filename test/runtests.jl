@@ -5,7 +5,8 @@
 const FILES = ["permutation", "bfsdfs", "syt", "orbits", "modn", "sparsevec",
   "unionfind", "linear", "permgroup", "simsgroup", "coset", "enumerator",
   "plotting", "coxeter", "involution", "hecke", "streets", "forests",
-  "vecenum", "cyclotomics", "chartab", "charsym", "charweyl", "palg"]
+  "vecenum", "cyclotomics", "chartab", "charsym", "charlattice",
+  "charweyl", "palg"]
 
 errName() = ArgumentError("no test file for $(setdiff(ARGS, FILES))")
 all(in(FILES), ARGS) || throw(errName())
