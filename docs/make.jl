@@ -52,7 +52,7 @@ makedocs(
       "Character Tables" => "chartab.md",
       "Symmetric Groups, Wreath Products, G(r, p, n)" => "charsym.md",
       "Irreducibles from Characters" => "charlattice.md",
-      "Weyl Groups of Type E" => "charweyl.md",
+      "Characters of Coxeter Groups" => "charweyl.md",
       "Sparse Vectors" => "sparsevec.md",
       "Union-Find" => "unionfind.md",
       "Trees: BFS and DFS" => "bfsdfs.md",

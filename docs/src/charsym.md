@@ -69,6 +69,13 @@ and of the smaller groups ``G(r/e, 1, n/e)``; the formula is in the
 docstring below.  For ``D_n = G(2, 2, n)`` it is Theorem 5.1 of Pfeiffer's
 paper.
 
+## Dihedral groups
+
+The dihedral groups are the groups ``G(m, m, 2)``, but
+[`charTableDihedral(m)`](@ref charTableDihedral) writes their tables down at
+once, and names the characters as those of other Coxeter groups (see
+[`charTableCoxeter`](@ref OrbitAl.charweyl.charTableCoxeter)).
+
 ## Functions
 
 ```@docs
@@ -79,4 +86,5 @@ OrbitAl.charsym.charTableAlternating
 OrbitAl.charsym.charTableWreathSymmetric
 OrbitAl.charsym.charTableCyclic
 OrbitAl.charsym.charTableImprimitive
+OrbitAl.charsym.charTableDihedral
 ```

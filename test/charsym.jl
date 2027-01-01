@@ -182,3 +182,27 @@ end
     @test t.charnames == ["11+", "11-", "1.111", ".1111", "11.2", "1.21",
       ".211", "2+", "2-", ".22", "1.3", ".31", ".4"]
 end
+
+@testset "Dihedral Groups" begin
+    using OrbitAl.charweyl, OrbitAl.coxeter, OrbitAl.simsgroup
+    for m in 3:12
+        t = charTableDihedral(m)
+        G = SimsGp(t.group.gens, t.group.one)
+        @test size(G) == sum(t.lens) == 2m && t.ords == order.(t.reps)
+        # all classes and characters, against Dixon
+        d = charTable(G)
+        col = classOf(G, t.reps).(d.reps)
+        @test sort(col) == axes(t.irrs, 2) && t.lens[col] == d.lens
+        @test Set(eachrow(t.irrs[:, col])) == Set(eachrow(d.irrs))
+        # the same names as for the Coxeter group, on the words in s, t
+        u = charTableCoxeter(CoxeterGp(cartanMat("I", 2, m)))
+        W = u.group
+        img(w) = prod(t.group.gens[coxeterWord(W, w)]; init = t.group.one)
+        col = classOf(G, t.reps).(img.(u.reps))
+        @test u.charnames == t.charnames && u.irrs == t.irrs[:, col]
+    end
+    h = ClassHead(400, charTableDihedral(200).lens, Vector{Int}[])
+    X = collect.(eachrow(charTableDihedral(200).irrs))[[1:6; 100:103]]
+    @test all(scalarProduct(h, x, y) == (x == y) for x in X, y in X)
+    @test_throws ArgumentError charTableDihedral(2)
+end

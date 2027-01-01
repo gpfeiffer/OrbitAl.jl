@@ -3,18 +3,19 @@
 #A  charweyl.jl                                                       OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Character tables of Coxeter groups: the Weyl groups E6, E7, E8.
+#C  Character tables of Coxeter groups.
 ##
 #D  This package is developed, documented and tested with Claude Code.
 ##
 ##  The classes of a Coxeter group, with minimal length representatives; the
 ##  exterior powers of its reflection representation; and the tables of the
 ##  Weyl groups of type E, without listing elements, by `irreducibles` of
-##  charlattice.jl from characters induced from reflection subgroups.
+##  charlattice.jl from characters induced from reflection subgroups.  For
+##  any Coxeter group, the characters named by degree and b-invariant.
 ##
 module charweyl
 
-export coxeterClassHead, exteriorPowers, charTableE
+export coxeterClassHead, exteriorPowers, charTableE, charTableCoxeter
 
 using ..permutation
 using ..cyclotomics: Cyc
@@ -22,8 +23,8 @@ using ..chartab
 using ..charlattice
 using ..syt: partitions
 using ..charsym: charTableSymmetric
-using ..coxeter: CoxeterGp, coxeterWord, permCoxeterWord, coxeterMinRep,
-  reflections
+using ..coxeter: CoxeterGp, cartanMat, coxeterWord, permCoxeterWord,
+  coxeterMinRep, reflections
 using ..simsgroup: classReps, powerMaps
 
 """
@@ -191,6 +192,82 @@ function charTableE(n::Int)
     length(irr) == length(reps) || throw(err())
     X = Cyc{Int}.(reduce(vcat, permutedims.(irr)))
     return CharTable(W, reps, h.lens, order.(reps), X)
+end
+
+"""
+    charTableCoxeter(W)
+
+The character table of the finite Coxeter group `W`, with class
+representatives of minimal length, in the order of
+[`classReps`](@ref OrbitAl.simsgroup.classReps), and the characters sorted
+by degree ``d`` and ``b``-invariant and named `φ{d,b}`.  The
+``b``-invariant of ``χ`` is the least ``k`` for which ``χ`` occurs in the
+``k``-th symmetric power of the reflection representation ``V``.  Different
+characters with the same ``d`` and ``b`` are told apart by primes, in the
+order of their values, the larger ones first; this need not be the order
+in the literature.
+
+The table is that of [`charTableE`](@ref) for ``E_7`` and ``E_8``, and of
+[`charTable`](@ref OrbitAl.chartab.charTable) for all other groups, which
+lists the elements of `W`.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.coxeter, OrbitAl.charweyl
+
+julia> print("A3:\\n", charTableCoxeter(CoxeterGp("A", 3)))
+A3:
+        1a  2a  2b  3a  4a
+φ{1,0}   1   1   1   1   1
+φ{1,6}   1  -1   1   1  -1
+φ{2,2}   2   .   2  -1   .
+φ{3,1}   3   1  -1   .  -1
+φ{3,3}   3  -1  -1   .   1
+```
+"""
+function charTableCoxeter(W)
+    n = W.data[:rank]
+    isE = n in (7, 8) && W.data[:C] == cartanMat("E", n)
+    t = isE ? charTableE(n) : minimalTable(W)
+    chars = collect.(eachrow(t.irrs))
+    bs = bInvariants(W, t.reps, t.lens, chars)
+    keys = [(Integer(chi[1]), b) for (chi, b) in zip(chars, bs)]
+    vals = [-real.(ComplexF64.(chi)) for chi in chars]
+    p = sortperm(collect(zip(keys, vals)))
+    names = map(eachindex(p)) do i
+        d, b = keys[p[i]]
+        # the number of the character among those with this name
+        k = count(j -> keys[p[j]] == (d, b), 1:i)
+        "φ{$d,$b}" * (count(==((d, b)), keys) == 1 ? "" : "'"^k)
+    end
+    return CharTable(W, t.reps, t.lens, t.ords, t.irrs[p, :], t.classnames,
+      names)
+end
+
+##  the table by charTable, with the classes of coxeterClassHead
+function minimalTable(W)
+    h, reps, classOf = coxeterClassHead(W)
+    t = charTable(W)
+    return CharTable(W, reps, h.lens, order.(reps),
+      t.irrs[:, sortperm(classOf.(t.reps))])
+end
+
+##  the b-invariants of the characters chars.  The symmetric powers of V are
+##  S^k = sum_(i >= 1) (-1)^(i-1) Λ^i S^(k-i), and the last character to
+##  occur is the sign, for k = N, the number of reflections.
+function bInvariants(W, reps, lens, chars)
+    h = ClassHead(sum(lens), lens, Vector{Int}[])
+    ext = exteriorPowers(W, reps)
+    sym = [ones(Cyc{Int}, length(reps))]
+    bs = fill(-1, length(chars))
+    for k in 0:W.data[:N]
+        k == 0 || push!(sym, sum((-1)^(i - 1) .* ext[i] .* sym[k+1-i]
+          for i in 1:min(k, length(ext))))
+        for (i, chi) in enumerate(chars)
+            bs[i] < 0 && scalarProduct(h, chi, sym[end]) != 0 && (bs[i] = k)
+        end
+    end
+    return bs
 end
 
 end # module charweyl

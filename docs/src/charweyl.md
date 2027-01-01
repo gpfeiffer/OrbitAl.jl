@@ -1,4 +1,11 @@
-# Weyl Groups of Type E
+# Characters of Coxeter Groups
+
+[`charTableCoxeter`](@ref) gives the character table of a finite Coxeter
+group with minimal length representatives of the classes, and with the usual
+names ``φ_{d,b}`` of the characters: ``d`` is the degree, and ``b`` the
+least ``k`` for which the character occurs in the symmetric power ``S^k V``
+of the reflection representation ``V``.  The symmetric powers come from the
+exterior ones, by ``S^k = \sum_{i ≥ 1} (-1)^{i-1} Λ^i S^{k-i}``.
 
 The character tables of the Weyl groups of type ``E`` are built without
 listing elements, from characters (see [Irreducibles from
@@ -19,4 +26,5 @@ This module is loaded on demand, with `using OrbitAl.charweyl`.
 OrbitAl.charweyl.coxeterClassHead
 OrbitAl.charweyl.exteriorPowers
 OrbitAl.charweyl.charTableE
+OrbitAl.charweyl.charTableCoxeter
 ```
