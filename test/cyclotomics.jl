@@ -218,3 +218,12 @@ end
     @test x * inv(x) == 1
     @test eltype(inv(x).cofs) == Rational{BigInt}
 end
+
+@testset "Cyclotomic Numbers in several threads" begin
+    f(ns) = [E(n)^(n - 1) + E(n) for n in ns]
+    f(1:2)                        # compiled: the tasks start together
+    ns = 1:1000
+    ts = [Threads.@spawn f(ns) for _ in 1:16]
+    xs = f(ns)
+    @test all(t -> fetch(t) == xs, ts)
+end

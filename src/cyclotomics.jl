@@ -17,8 +17,8 @@
 ##  prime by prime.  `lower` keeps each cyclotomic in its smallest field, so
 ##  `==` is structural; `collapse` runs a parent step backwards.  The details
 ##  are in the section "The Zumbroich basis by linear Union-Find" of
-##  docs/src/cyclotomics.md.  The tables PQW and FOUND are filled as needed,
-##  without a lock: for use in one thread only.
+##  docs/src/cyclotomics.md.  The tables of primes and of roots found are
+##  filled as needed, by each task for itself (`tables`).
 ##
 ##  Reference: M. Zumbroich, Grundlagen der Kreisteilungskörper und deren
 ##  Implementation in CAS, Diplomarbeit, RWTH Aachen, 1989.
@@ -176,10 +176,18 @@ end
 ##
 ##  Arithmetic of exponents.
 ##
+##  The tables remembered, by n: the triples pqw(n) and the roots found(n).
+##  Each task has its own, so that they need no lock.
+struct Tables
+    pqw::Dict{Int, Vector{NTuple{3, Int}}}
+    found::Dict{Int, Vector{Tuple{Bool, Vector{Int}}}}
+end
+Tables() = Tables(Dict(), Dict())
+tables() = get!(Tables, task_local_storage(), :OrbitAlCyclotomics)::Tables
+
 ##  the primes of n, with their p-parts q and w = (n/q)^-1 mod q, which turns
-##  k mod q into the CRT coordinate b; remembered
-const PQW = Dict{Int, Vector{NTuple{3, Int}}}()
-pqw(n) = get!(PQW, n) do
+##  k mod q into the CRT coordinate b
+pqw(n) = get!(tables().pqw, n) do
     [(p, q, invmod(n ÷ q, q)) for (p, q) in primePowers(n)]
 end
 
@@ -241,9 +249,8 @@ neg(a) = sub(zero(a), a)
 ##  The fully compressed path, remembered in a table per n (found(n)), so
 ##  that a sum or product looks up its field once (a vector: a Dict makes
 ##  products slower).
-const FOUND = Dict{Int, Vector{Tuple{Bool, Vector{Int}}}}()
 const NOTYET = (true, Int[])            # no root finds to the empty sum
-found(n) = get!(() -> fill(NOTYET, n), FOUND, n)
+found(n) = get!(() -> fill(NOTYET, n), tables().found, n)
 function findroot(tbl, n, k)
     r = tbl[k+1]
     isempty(r[2]) || return r

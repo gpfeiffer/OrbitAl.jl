@@ -148,9 +148,10 @@ E(n)^k = (-1)^r \sum E(n)^{k + j_1 n/p_1 + \dots + j_r n/p_r},
 ```
 
 This is what Jean Michel's `Elist` in CyclotomicNumbers.jl does.  The result,
-a sign and a sorted list of positions, is remembered in a table per ``n``
-(`FOUND`), which plays the role of path compression: each root is resolved
-only once.
+a sign and a sorted list of positions, is remembered in a table per ``n``,
+which plays the role of path compression: each root is resolved only once.
+Each task has its own tables (`tables`), so cyclotomics can be used in
+several threads.
 
 **`find!(acc, n)` handles a dense vector over ``0, \dots, n-1``, prime by
 prime.**  For each prime ``p``, it moves the coefficient of every dead
