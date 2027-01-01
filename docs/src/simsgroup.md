@@ -102,5 +102,7 @@ OrbitAl.simsgroup.kernel(::OrbitAl.simsgroup.ActionHom)
 OrbitAl.simsgroup.centralizer
 OrbitAl.simsgroup.conjugator
 OrbitAl.simsgroup.classReps
+OrbitAl.simsgroup.classOf
+OrbitAl.simsgroup.powerMaps
 OrbitAl.simsgroup.sylowSubgroup(::OrbitAl.simsgroup.ASimsGp, ::Int)
 ```

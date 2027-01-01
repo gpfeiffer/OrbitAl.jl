@@ -377,6 +377,12 @@ end
         @test all(size(C) * l == size(G) && z in C
           for (z, l, C) in zip(c.reps, c.lens, c.cents))
         @test c.lens isa Vector{Int}   # BigInt only beyond typemax(Int)
+        # the class of an element, and the power maps
+        cl = classOf(G, c.reps)
+        @test all(ks[cl(x)] == class[x]
+          for x in (randomGroupElement(G) for _ in 1:200))
+        @test powerMaps(G, c.reps) == [[findfirst(==(class[z^k]), ks)
+          for k in 0:order(z)-1] for z in c.reps]
     end
     # a Coxeter group: minimal length representatives, the same classes
     for (t, n) in [("A", 4), ("B", 3), ("D", 4), ("F", 4)]

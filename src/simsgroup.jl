@@ -19,7 +19,7 @@ import Base: intersect, getindex
 import ..permutation: Perm, isidentity, last_moved, degree, domain, order,
   shape, cycles
 import ..orbits: onPoints, onSets
-import ..modn: isprime, ppart, fitInt
+import ..modn: isprime, ppart, primePowers, fitInt
 import ..unionfind: find, unite!, kernel, find_with_labels
 import Random
 import ..permgroup: APermGp, checkDegrees, elementClasses,
@@ -31,7 +31,7 @@ export Link, sift, liftBase, lexMin, add!, schreier_sims, base, strong_gens
 export ChainIndex, chainDigits, chainElement
 export backtrack, subgp_gens
 export ActionHom, action_hom, image, preimage, kernel
-export centralizer, conjugator, classReps
+export centralizer, conjugator, classReps, classOf, powerMaps
 
 #############################################################################
 ##
@@ -1043,6 +1043,81 @@ function classReps(G::ASimsGp)
     lens = fitInt(N, [N ÷ size(cents[i]) for i in p])
     return (reps = reps[p], lens = lens, cents = cents[p])
 end
+
+"""
+    classOf(G::ASimsGp, reps)
+
+A function that takes an element of `G` to the number of its conjugacy
+class, for representatives `reps` of all classes, as from
+[`classReps`](@ref).  It tests for conjugacy, by [`conjugator`](@ref), with
+the representatives of the same cycle shape except the last, so an element
+with a shape of its own needs no test.  Whether an element is in `G` is not
+checked.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> y = Perm(5, [[1, 2, 3]]); z = Perm(5, [[1, 2, 3, 4, 5]]);
+
+julia> A5 = SimsGp([y, z], Perm(5)); t = Perm(5, [[1, 2], [3, 4]]);
+
+julia> cl = classOf(A5, [A5.one, t, y, z, z^2]);
+
+julia> print([cl(z^k) for k in 0:4], " ", cl(z * t))
+[1, 4, 5, 5, 4] 3
+```
+"""
+function classOf(G::ASimsGp, reps)
+    index = Dict{Vector{Int}, Vector{Int}}()          # the classes by shape
+    for (i, z) in enumerate(reps)
+        push!(get!(Vector{Int}, index, shape(z)), i)
+    end
+    bases = Dict(i => cycleBase(G, reps[i])
+      for is in values(index) for i in is[1:end-1])
+    return function (g)
+        is = index[shape(g)]
+        conj(i) = !isnothing(conjugator(G, reps[i], g, bases[i]))
+        return is[something(findfirst(conj, is[1:end-1]), length(is))]
+    end
+end
+
+"""
+    powerMaps(reps, classOf)
+    powerMaps(G::ASimsGp, reps)
+
+The power maps of a group with class representatives `reps`, as in a
+[`ClassHead`](@ref OrbitAl.charweyl.ClassHead): `pw[i][k+1]` is the class of
+the `k`-th power of an element of class `i`, for `k` in `0:order-1`.  The
+function `classOf` takes an element to the number of its class; for a group
+`G` it is that of [`classOf`](@ref).  It is used for the powers by primes
+only, as the others follow.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> S3 = SimsGp([Perm(3, [[1, 2]]), Perm(3, [[1, 2, 3]])], Perm(3));
+
+julia> print(powerMaps(S3, classReps(S3).reps))
+[[1], [1, 2], [1, 3, 3]]
+```
+"""
+function powerMaps(reps, classOf)
+    ords, e = order.(reps), findfirst(isidentity, reps)
+    primes = [Dict(p => classOf(z^p) for p in 2:o-1 if isprime(p))
+      for (z, o) in zip(reps, ords)]
+    # the class of the k-th power: first the p-th power, for a prime p | k
+    function power(i, k)
+        k = mod(k, ords[i])
+        k == 0 && return e
+        k == 1 && return i
+        p = first(first(primePowers(k)))
+        return power(primes[i][p], k ÷ p)
+    end
+    return [[power(i, k) for k in 0:o-1] for (i, o) in enumerate(ords)]
+end
+powerMaps(G::ASimsGp, reps) = powerMaps(reps, classOf(G, reps))
 
 #############################################################################
 ##

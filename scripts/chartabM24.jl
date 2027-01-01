@@ -67,20 +67,6 @@ function altColumn(A, z)
     return findfirst(==(nm * (sign(h) == 1 ? "+" : "-")), A.classnames)
 end
 
-##  power maps: pw[i][k+1] is the class of reps[i]^k, for k in 0:order-1
-function powerMaps(G, reps)
-    shapes = shape.(reps)
-    function classOf(w)
-        js = findall(==(shape(w)), shapes)
-        length(js) == 1 && return js[1]
-        for j in js
-            conjugator(G, reps[j], w) === nothing || return j
-        end
-        error("powerMaps: no class for ", w)
-    end
-    return [[classOf(z^k) for k in 0:order(z)-1] for z in reps]
-end
-
 ##  the characters induced from the linear characters of the cyclic
 ##  subgroups: at class j, |C(x_j)|/m times the sum of lambda(z^k) over the
 ##  z^k in class j (and m divides |C(x_j)| if there are any)

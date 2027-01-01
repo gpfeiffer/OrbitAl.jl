@@ -36,7 +36,7 @@ using ..syt: partitions
 using ..charsym: charTableSymmetric
 using ..coxeter: CoxeterGp, coxeterWord, permCoxeterWord, coxeterMinRep,
   reflections
-using ..simsgroup: classReps
+using ..simsgroup: classReps, powerMaps
 
 const Q = Rational{BigInt}
 
@@ -705,8 +705,7 @@ function coxeterClassHead(W)
     index = Dict(w => i for (i, w) in enumerate(reps))
     cache = Dict{Perm,Perm}()
     classOf(w) = index[coxeterMinRep(W, w, cache)]
-    pw = [[classOf(w^k) for k in 0:order(w)-1] for w in reps]
-    return ClassHead(size(W), lens, pw), reps, classOf
+    return ClassHead(size(W), lens, powerMaps(reps, classOf)), reps, classOf
 end
 
 ##  Faddeev-LeVerrier: the characteristic polynomial
