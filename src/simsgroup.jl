@@ -32,6 +32,7 @@ export ChainIndex, chainDigits, chainElement
 export backtrack, subgp_gens
 export ActionHom, action_hom, image, preimage, kernel
 export centralizer, conjugator, classReps, classOf, powerMaps
+export classRepsWithProgram, ClassProgram
 
 #############################################################################
 ##
@@ -1016,10 +1017,19 @@ julia> c = classReps(S5); print(sort(c.lens))
 ```
 """
 function classReps(G::ASimsGp)
+    c = findClasses(G, _ -> (randomGroupElement(G), 0))
+    return (reps = c.reps, lens = c.lens, cents = c.cents)
+end
+
+# the classes of G, from the elements g of pairs (g, k) = next(found), where
+# `found` tells if the last one gave a new class.  In `powers`, a
+# representative g^e has the pair (k, e); the identity has (1, 0).
+function findClasses(G, next)
     N = size(G)
     reps, shapes, bases, cents = Perm[], Vector{Int}[], [], SimsGp[]
+    powers = Tuple{Int, Int}[]
     total = Ref(big(0))
-    function consider(g)        # a new class?
+    function consider(g, k, e)        # a new class?
         s = shape(g)
         for i in eachindex(reps)
             shapes[i] == s || continue
@@ -1028,20 +1038,120 @@ function classReps(G::ASimsGp)
         cb = cycleBase(G, g)
         C = centralizer(G, g, cb)
         push!(reps, g); push!(shapes, s); push!(bases, cb); push!(cents, C)
+        push!(powers, (k, e))
         total[] += N ÷ size(C)
         return true
     end
-    consider(G.one)
+    found = consider(G.one, 1, 0)
     while total[] < N
-        g = randomGroupElement(G)
-        consider(g) || continue
-        for k in 2:order(g)-1
-            total[] < N && consider(g^k)
+        g, k = next(found)
+        found = consider(g, k, 1)
+        found || continue
+        for e in 2:order(g)-1
+            total[] < N && consider(g^e, k, e)
         end
     end
     p = sortperm(reps, by = order)
     lens = fitInt(N, [N ÷ size(cents[i]) for i in p])
-    return (reps = reps[p], lens = lens, cents = cents[p])
+    return (reps = reps[p], lens = lens, cents = cents[p],
+      powers = powers[p])
+end
+
+"""
+    ClassProgram(n, pairs, powers)
+
+A straight line program for class representatives, as made by
+[`classRepsWithProgram`](@ref).  From `n` generators ``x_1, \\dots, x_n``
+it forms the products ``x_{n+k} = x_i x_j`` for the `k`-th pair `(i, j)` in
+`pairs`, where ``i, j < n + k``.  The results are the powers ``x_k^e`` for
+the pairs `(k, e)` in `powers`.
+
+A program `prog` is applied to `n` elements `xs` of any one type with `*`
+and `^` by `prog(xs)`, which returns the vector of the results.  Products
+that no result needs are left out, and each product is a task of its own, so
+they run in parallel if Julia has several threads.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.simsgroup
+
+julia> prog = ClassProgram(2, [(1, 2), (3, 1)], [(1, 0), (2, 1), (4, 2)]);
+
+julia> print(prog(["a", "b"]))        # words: "a" * "b" == "ab"
+["", "b", "abaaba"]
+```
+"""
+struct ClassProgram
+    n::Int
+    pairs::Vector{Tuple{Int, Int}}
+    powers::Vector{Tuple{Int, Int}}
+end
+
+function (prog::ClassProgram)(xs::AbstractVector{T}) where T
+    n = prog.n
+    err() = ArgumentError("the program needs $n generators")
+    length(xs) == n || throw(err())
+    needed = Set(first.(prog.powers))
+    for k in reverse(eachindex(prog.pairs))
+        n + k in needed && union!(needed, prog.pairs[k])
+    end
+    products = Dict{Int, Task}()
+    x(k) = k <= n ? xs[k] : fetch(products[k])::T
+    for (k, (i, j)) in enumerate(prog.pairs)
+        n + k in needed && (products[n + k] = Threads.@spawn x(i) * x(j))
+    end
+    return T[fetch(t) for t in [Threads.@spawn x(k)^e
+      for (k, e) in prog.powers]]
+end
+
+"""
+    classRepsWithProgram(G::ASimsGp)
+
+The conjugacy classes of `G` as by [`classReps`](@ref), with a
+[`ClassProgram`](@ref) `prog` that computes the representatives from the
+generators: `prog(G.gens) == reps`.  Applied to the images of the generators
+under a homomorphism, it gives the images of the representatives: to words,
+matrices, or elements of a larger group.
+
+Instead of uniform random elements it takes products of two elements of a
+pool, at first the generators.  The pool grows by the products that give new
+classes, and by some others, so the program stays short.
+
+# Examples
+```jldoctest
+julia> using OrbitAl, OrbitAl.simsgroup
+
+julia> S4 = SimsGp([Perm(4, [[1, 2]]), Perm(4, [[1, 2, 3, 4]])], Perm(4));
+
+julia> c = classRepsWithProgram(S4); c.prog(S4.gens) == c.reps
+true
+
+julia> mats = [[0 1 0; 1 0 0; 0 0 1], [0 0 -1; 1 0 -1; 0 1 -1]];
+
+julia> chi = [sum(m[i, i] for i in 1:3) for m in c.prog(mats)];
+
+julia> sum(c.lens .* chi .^ 2)        # an irreducible character of S4
+24
+```
+"""
+function classRepsWithProgram(G::ASimsGp)
+    n, pool, pairs = length(G.gens), copy(G.gens), Tuple{Int, Int}[]
+    count = Ref(0)
+    function next(found)
+        t = count[] += 1
+        t <= n && return pool[t], t
+        # the last product stays if it gave a new class, and the first 50
+        # and every 100th in any case
+        if t > n + 1 && !(found || t <= 50 || t % 100 == 0)
+            pop!(pool); pop!(pairs)
+        end
+        i, j = rand(eachindex(pool), 2)
+        push!(pool, pool[i] * pool[j]); push!(pairs, (i, j))
+        return pool[end], length(pool)
+    end
+    c = findClasses(G, next)
+    return (reps = c.reps, lens = c.lens, cents = c.cents,
+      prog = ClassProgram(n, pairs, c.powers))
 end
 
 """

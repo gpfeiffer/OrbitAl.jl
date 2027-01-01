@@ -377,6 +377,16 @@ end
         @test all(size(C) * l == size(G) && z in C
           for (z, l, C) in zip(c.reps, c.lens, c.cents))
         @test c.lens isa Vector{Int}   # BigInt only beyond typemax(Int)
+        # the same classes, with a program for their representatives
+        d = classRepsWithProgram(G)
+        @test sort([class[z] for z in d.reps]) == 1:length(cls)
+        @test [length(cls[class[z]]) for z in d.reps] == d.lens
+        @test d.prog(G.gens) == d.reps
+        ab = string.('a':'z')[eachindex(G.gens)]
+        @test all(zip(d.prog(ab), d.reps)) do (w, z)
+            prod(G.gens[x - 'a' + 1] for x in w; init = G.one) == z
+        end
+        @test_throws ArgumentError d.prog([G.gens; G.gens])
         # the class of an element, and the power maps
         cl = classOf(G, c.reps)
         @test all(ks[cl(x)] == class[x]
