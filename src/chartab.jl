@@ -3,7 +3,8 @@
 #A  chartab.jl                                                        OrbitAl
 #B    by Götz Pfeiffer <goetz.pfeiffer@universityofgalway.ie>
 ##
-#C  Character tables of permutation groups, by the Dixon-Schneider method.
+#C  Character tables of permutation groups, by the Dixon-Schneider method,
+#C  and class functions.
 ##
 #D  This package is developed, documented and tested with Claude Code.
 ##
@@ -11,6 +12,11 @@
 ##  prime p = 1 mod the exponent, found by splitting the space piece by
 ##  piece, then lifted to cyclotomics.  The method is described on
 ##  docs/src/chartab.md.
+##
+##  The class functions need no list of the elements, only the class lengths
+##  and power maps (`ClassHead`): scalar products, induction along a fusion
+##  of classes, possible fusions, Adams operations, indicators.  Their
+##  values are integers or cyclotomics.
 ##
 ##  References: J. D. Dixon, High speed computation of group characters,
 ##  Numer. Math. 10 (1967) 446-450.
@@ -20,14 +26,18 @@
 module chartab
 
 export CharTable, charTable, galoisClasses, rationalClasses
+export ClassHead, scalarProduct, inducedCyclic, inducedLinear, induced
+export symmetrizations, adams, indicator, passesParity, possibleFusions
 
 using ..permutation
 using ..cyclotomics
 import ..cyclotomics: cyclotomic
 import ..permgroup: elementClasses
-import ..modn: isprime, primitiveRoot
+import ..simsgroup: ASimsGp, SimsGp, powerMaps
+import ..modn: isprime, primitiveRoot, mobius, totient
 
 import Base: show
+import Base.Checked: checked_mul, checked_add
 
 """
     CharTable(group, reps, lens, ords, irrs[, classnames, charnames])
@@ -438,6 +448,394 @@ function show(io::IO, t::CharTable)
         print(io, "\n", letters(i), " = ", x)
         q = quadratic(x)
         q === nothing || print(io, "\n  = ", q.display, " = ", q.atlas)
+    end
+end
+
+#############################################################################
+##
+##  Class functions.
+##
+
+const Q = Rational{BigInt}
+
+"""
+    ClassHead(N, lens, pw)
+    ClassHead(t::CharTable)
+
+What a character table needs to know about the classes of a group of order
+`N`: their lengths `lens`, the centralizer orders `cents`, and the power maps
+`pw`, where `pw[i][k+1]` is the class of the `k`-th power of an element of
+class `i`, for `k` in `0:order-1`.  The first class must be that of the
+identity.  The numbers have the type of the entries of `lens`: `BigInt`, if
+the order of the group exceeds `typemax(Int)`.  For a character table `t`,
+they are found from its group and its class representatives.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> print(h.cents)
+[6, 2, 3]
+
+julia> using OrbitAl.charsym
+
+julia> print(ClassHead(charTableSymmetric(3)).pw)
+[[1], [1, 2], [1, 3, 3]]
+```
+"""
+struct ClassHead{L <: Integer}
+    N::L
+    lens::Vector{L}
+    cents::Vector{L}
+    pw::Vector{Vector{Int}}
+end
+ClassHead(N, lens, pw) =
+  ClassHead{eltype(lens)}(N, lens, [N ÷ l for l in lens], pw)
+ClassHead(t::CharTable) =
+  ClassHead(sum(t.lens), t.lens, powerMaps(simsGroup(t.group), t.reps))
+
+##  the group with a stabilizer chain
+simsGroup(G::ASimsGp) = G
+simsGroup(G) = SimsGp(G.gens, G.one)
+
+"""
+    scalarProduct(h::ClassHead, f, g)
+
+The scalar product ``\\frac{1}{|G|} \\sum_x f(x) \\overline{g(x)}`` of two
+class functions, given by their values on the classes, both integers or both
+cyclotomics (`Cyc`), as a `Rational{BigInt}`.  The arithmetic is
+overflow-checked.  It is an error if the scalar product is not rational; for
+characters it is an integer.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> scalarProduct(h, [2, 0, -1], [2, 0, -1])
+1//1
+```
+"""
+function scalarProduct(h::ClassHead, f, g)
+    s = productSum(h, f, g)
+    return Q(s isa Cyc ? Rational(s) : s) / h.N
+end
+
+##  |G| times the scalar product
+function productSum(h, f::AbstractVector{<:Integer},
+  g::AbstractVector{<:Integer})
+    s = zero(h.N)
+    for k in eachindex(h.lens)
+        s = checked_add(s, checked_mul(checked_mul(h.lens[k], f[k]), g[k]))
+    end
+    return s
+end
+
+productSum(h, f::AbstractVector{<:Cyc}, g::AbstractVector{<:Cyc}) =
+  sum(h.lens[k] * f[k] * conj(g[k]) for k in eachindex(h.lens)
+    if !(iszero(f[k]) || iszero(g[k])); init = zero(eltype(f)))
+
+##  the Ramanujan sum c_d(k)
+function ramanujan(d, k)
+    g = gcd(d, k)
+    return mobius(d ÷ g) * totient(d) ÷ totient(d ÷ g)
+end
+
+"""
+    inducedCyclic(h::ClassHead)
+
+The rational characters induced from the cyclic subgroups ``⟨g⟩``, one for
+each class and each divisor ``d`` of the order of ``g``: the sum of the
+linear characters of order ``d``, whose value at ``g^k`` is the Ramanujan
+sum ``c_d(k)``, induced to the group.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> inducedCyclic(h)
+5-element Vector{Vector{Int64}}:
+ [6, 0, 0]
+ [3, 1, 0]
+ [3, -1, 0]
+ [2, 0, 2]
+ [4, 0, -2]
+```
+"""
+function inducedCyclic(h::ClassHead)
+    r = length(h.lens)
+    chars = Vector{Int}[]
+    for i in 1:r
+        m = length(h.pw[i])
+        for d in 1:m
+            m % d == 0 || continue
+            v = zeros(Int, r)
+            for k in 0:m-1
+                v[h.pw[i][k+1]] += ramanujan(d, k)
+            end
+            # v[j] = 0 unless m divides the centralizer order
+            push!(chars, [h.cents[j] ÷ m * v[j] for j in 1:r])
+        end
+    end
+    return chars
+end
+
+"""
+    inducedLinear(h::ClassHead)
+
+The characters induced from the linear characters of the cyclic subgroups
+``⟨g⟩``, one ``g`` for each class, without repetitions, as vectors of
+cyclotomics.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> foreach(chi -> println(join(chi, ", ")), inducedLinear(h))
+6, 0, 0
+3, 1, 0
+3, -1, 0
+2, 0, 2
+2, 0, -1
+```
+"""
+function inducedLinear(h::ClassHead{L}) where L
+    chars = Vector{Cyc{L}}[]
+    for pw in h.pw, a in eachindex(pw)
+        m = length(pw)
+        v = zeros(Cyc{L}, length(h.lens))
+        for (k, j) in enumerate(pw)
+            v[j] += E(m)^((a - 1) * (k - 1))
+        end
+        # v[j] = 0 unless m divides the centralizer order
+        push!(chars, [(c ÷ m) * x for (c, x) in zip(h.cents, v)])
+    end
+    return unique(chars)
+end
+
+"""
+    induced(h::ClassHead, hcents, fusion, chi)
+
+The character induced from a subgroup ``H``, whose classes have the
+centralizer orders `hcents` in ``H`` and lie in the classes `fusion` of the
+group, of the class function `chi` of ``H``, with values integers or
+cyclotomics:
+``χ^G(x) = \\sum χ(y) |C_G(x)|/|C_H(y)|``, over the classes of ``H`` in
+that of ``x``.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> print(induced(h, [2, 2], [1, 2], [1, -1]))   # the sign of <(1,2)>
+[3, -1, 0]
+```
+"""
+function induced(h::ClassHead{L}, hcents, fusion, chi) where L
+    err() = ArgumentError("hcents, fusion and chi differ in length")
+    length(hcents) == length(fusion) == length(chi) || throw(err())
+    errFus() = ArgumentError("the centralizer orders do not fit the fusion")
+    all(h.cents[j] % c == 0 for (c, j) in zip(hcents, fusion)) ||
+      throw(errFus())
+    T = eltype(chi) <: Cyc ? Cyc{BigInt} : BigInt
+    v = zeros(T, length(h.lens))
+    for (x, c, j) in zip(chi, hcents, fusion)
+        v[j] += (h.cents[j] ÷ c) * x
+    end
+    return Vector{promote_type(L, eltype(chi))}(v)
+end
+
+"""
+    symmetrizations(h::ClassHead, chi)
+
+The symmetric and the antisymmetric square of the character `chi`:
+``\\frac12 (χ(g)^2 ± χ(g^2))``.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> symmetrizations(h, [2, 0, -1])
+([3, 1, 0], [1, -1, 1])
+```
+"""
+function symmetrizations(h::ClassHead, chi)
+    p2 = [pw[mod(2, length(pw)) + 1] for pw in h.pw]
+    # the pairs chi(g)^2, chi(g^2)
+    vals = [(checked_mul(x, x), chi[k]) for (x, k) in zip(chi, p2)]
+    all(iseven(s + t) for (s, t) in vals) ||
+      error("symmetrizations: not a character")
+    return [(s + t) ÷ 2 for (s, t) in vals], [(s - t) ÷ 2 for (s, t) in vals]
+end
+
+"""
+    adams(h::ClassHead, chi, k)
+
+The Adams operation ``ψ^k``: the class function ``g ↦ χ(g^k)``.  For a
+character ``χ`` it is a virtual character: ``ψ^2 χ`` is the symmetric
+minus the antisymmetric square.  Its values are those of `chi`, permuted
+by the power maps.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> print(adams(h, [2, 0, -1], 2))
+[2, 2, -1]
+```
+"""
+adams(h, chi, k) = [chi[pw[mod(k, length(pw)) + 1]] for pw in h.pw]
+
+"""
+    indicator(h::ClassHead, chi)
+
+The Frobenius-Schur indicator ``ν(χ) = \\frac{1}{|G|} \\sum_x χ(x^2)`` of
+the class function `chi`, as a `Rational{BigInt}`.  For an irreducible
+character it is ``1`` or ``-1`` if the character is real, and ``0``
+otherwise; it is ``1`` if and only if the character is that of a real
+representation.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(8, [1, 1, 2, 2, 2],
+         [[1], [1, 2], [1, 3, 2, 3], [1, 4, 2, 4], [1, 5, 2, 5]]);   # Q8
+
+julia> indicator(h, [2, -2, 0, 0, 0])
+-1//1
+```
+"""
+indicator(h::ClassHead, chi) =
+  scalarProduct(h, adams(h, chi, 2), fill(one(eltype(chi)), length(chi)))
+
+"""
+    passesParity(h::ClassHead, chi)
+
+Does the class function `chi`, with real values, pass the parity test for
+virtual characters: are ``(χ, χ)`` and its [`indicator`](@ref) ``ν(χ)``
+integers of the same parity?  This needs no irreducible characters.  A
+virtual character ``χ = \\sum a_i χ_i`` with real values passes: in both
+numbers, the two characters of a complex conjugate pair, which have the same
+coefficient, contribute an even number, and a real ``χ_i`` contributes
+``a_i^2`` and ``±a_i``.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(4, [1, 1, 1, 1], [[1], [1, 2], [1, 3], [1, 4]]);
+
+julia> chi = [2, 0, 0, 0];         # half the regular character of 2^2
+
+julia> scalarProduct(h, chi, chi), indicator(h, chi), passesParity(h, chi)
+(1//1, 2//1, false)
+```
+"""
+function passesParity(h::ClassHead, chi)
+    err() = ArgumentError("the values of chi are not real")
+    all(x -> conj(x) == x, chi) || throw(err())
+    a, b = productSum(h, chi, chi), productSum(h, adams(h, chi, 2),
+      fill(one(eltype(chi)), length(chi)))
+    all(isrational, (a, b)) || return false
+    d = Q(Rational(a)) / h.N, Q(Rational(b)) / h.N
+    return all(isinteger, d) && iseven(Int(d[1] - d[2]))
+end
+
+"""
+    possibleFusions(s::ClassHead, h::ClassHead; allowed = (c, j) -> true,
+      chars = [], irr = nothing, limit = 10^5)
+
+The possible class fusions of a subgroup ``H`` with the classes `s` into the
+group ``G`` with the classes `h`: the maps `f`, where class `c` of ``H``
+lies in class `f[c]` of ``G``, that keep the element orders, commute with
+the power maps, and for which the centralizer orders of ``H`` divide those
+of ``G``.
+
+With `allowed(c, j)` false, `f[c] == j` is excluded, for instance by the
+value of a character known on both groups.  For characters `chars` of ``G``,
+the multiplicities in their restrictions ``χ ∘ f`` of the irreducible
+characters `irr` of ``H``, by default the trivial one only, must be integers
+``≥ 0``.  The characters are either all integral or all vectors of
+cyclotomics.
+
+The true fusion is among the maps returned; often there are others, for
+instance its images under automorphisms of the tables.  It is an error if
+there are more than `limit` maps before the characters are used.
+
+# Examples
+```jldoctest
+julia> using OrbitAl.chartab
+
+julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
+
+julia> C3 = ClassHead(3, [1, 1, 1], [[1], [1, 2, 3], [1, 3, 2]]);
+
+julia> possibleFusions(C3, h)
+1-element Vector{Vector{Int64}}:
+ [1, 3, 3]
+```
+"""
+function possibleFusions(s::ClassHead, h::ClassHead;
+  allowed = (c, j) -> true, chars = [], irr = nothing, limit = 10^5)
+    fits(c, j) = length(s.pw[c]) == length(h.pw[j]) &&
+      h.cents[j] % s.cents[c] == 0 && allowed(c, j)
+    cands = [[j for j in eachindex(h.pw) if fits(c, j)]
+      for c in eachindex(s.pw)]
+    # elements of large order first: they determine their powers
+    cs = sort(eachindex(s.pw),
+      by = c -> (-length(s.pw[c]), length(cands[c])))
+    fusions, f = Vector{Int}[], zeros(Int, length(s.pw))
+    errLimit() = ErrorException("possibleFusions: more than $limit maps")
+    function extend(i)
+        if i > length(cs)
+            length(fusions) < limit || throw(errLimit())
+            push!(fusions, copy(f))
+            return
+        end
+        c = cs[i]
+        f[c] == 0 || return extend(i + 1)
+        for j in cands[c]
+            new = Int[]
+            ok = all(zip(s.pw[c], h.pw[j])) do (d, k)
+                f[d] == 0 || return f[d] == k
+                k in cands[d] || return false
+                f[d] = k
+                push!(new, d)
+                return true
+            end
+            ok && extend(i + 1)
+            f[new] .= 0
+        end
+    end
+    extend(1)
+    return filter!(fusions) do f
+        all(chi -> restricts(s, chi[f], irr), chars)
+    end
+end
+
+##  are the multiplicities in chi of the characters irr (the trivial one, if
+##  not given) integers >= 0?
+function restricts(s, chi, irr)
+    psis = isnothing(irr) ? [fill(one(eltype(chi)), length(chi))] : irr
+    return all(psis) do psi
+        x = productSum(s, chi, psi)
+        isrational(x) || return false
+        m = Q(Rational(x)) / s.N
+        return isinteger(m) && m >= 0
     end
 end
 

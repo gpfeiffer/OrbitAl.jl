@@ -58,8 +58,8 @@ using OrbitAl, OrbitAl.permgroup, OrbitAl.simsgroup, OrbitAl.cyclotomics
 using OrbitAl.enumerator: coset_table, perms
 using OrbitAl.chartab: CharTable, charpoly_mod, evalpoly_mod, nullspace_mod
 using OrbitAl.modn: primePowers
-using OrbitAl.charweyl: sweep!, latticeRound!, adams, completions
-import OrbitAl.charweyl: scalarProduct
+using OrbitAl.charweyl: ClassHead, scalarProduct, inducedLinear, adams,
+  sweep!, latticeRound!, completions
 
 const C = Cyc{BigInt}
 const Elt = Vector{UInt16}                    # an element of G, acting on D
@@ -364,23 +364,6 @@ end
 ##  4. The characters.
 ##
 
-##  class lengths, centralizer orders and power maps, as `ClassHead`, but
-##  with big integers
-struct BigHead
-    N::BigInt
-    lens::Vector{BigInt}
-    cents::Vector{BigInt}
-    pw::Vector{Vector{Int}}
-end
-
-function scalarProduct(h::BigHead, f::Vector{C}, g::Vector{C})
-    s = zero(C)
-    for k in eachindex(f)
-        iszero(f[k]) || iszero(g[k]) || (s += h.lens[k] * f[k] * conj(g[k]))
-    end
-    return Rational{BigInt}(Rational(s)) // h.N
-end
-
 ##  chi / q, or nothing if the values are not integral
 function divided(chi, q)
     all(iszero(mod(c, q)) for x in chi for c in x.cofs) || return nothing
@@ -408,20 +391,6 @@ function eigenCharacters(h, a, lens, part)
         end
     end
     return chars
-end
-
-##  the characters induced from the linear characters of the subgroups <g>
-function inducedLinear(h)
-    chars = Vector{C}[]
-    for pw in h.pw, a in eachindex(pw)
-        m = length(pw)
-        v = zeros(C, length(h.lens))
-        for (k, j) in enumerate(pw)
-            v[j] += C(E(m)^((a - 1) * (k - 1)))
-        end
-        push!(chars, divided(h.cents .* v, m))
-    end
-    return unique(chars)
 end
 
 ##  the symmetric and the exterior square of chi; nothing in place of
@@ -476,7 +445,7 @@ function chartabFi((name, arms, N, allInner); verbose = true)
     pw = [classOf.(powers(g, o)) for (g, o) in zip(reps, ords)]
     say("power maps")
 
-    h = BigHead(N, N .÷ cents, cents, pw)
+    h = ClassHead(N, N .÷ cents, pw)
     irr = Vector{C}[]
     sweep!(h, irr, eigenCharacters(h, a, lens, part))
     say("$(length(irr)) irreducibles from eigenvectors")
@@ -505,7 +474,7 @@ end
 function checkTable(t)
     N, X = sum(t.lens), C.(t.irrs)
     r = size(X, 1)
-    h = BigHead(N, t.lens, N .÷ t.lens, Vector{Int}[])
+    h = ClassHead(N, t.lens, N .÷ t.lens, Vector{Int}[])
     rows = [X[i, :] for i in 1:r]
     @assert all(scalarProduct(h, rows[i], rows[j]) == (i == j)
       for i in 1:r for j in 1:i)

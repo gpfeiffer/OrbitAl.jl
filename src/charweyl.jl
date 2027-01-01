@@ -21,208 +21,24 @@
 ##
 module charweyl
 
-export ClassHead, scalarProduct, inducedCyclic, induced, symmetrizations
-export adams, irreducibles, completions
+export irreducibles, completions
 export coxeterClassHead, exteriorPowers, charTableE
+# the class functions of chartab
+export ClassHead, scalarProduct, inducedCyclic, inducedLinear, induced
+export symmetrizations, adams, indicator, passesParity, possibleFusions
 
-import Base.Checked: checked_mul, checked_add
 using Base.GMP: MPZ
 using ..permutation
 using ..cyclotomics: Cyc, E, conductor, coefficients, galoisOrbit,
   zumbroichBase
-using ..modn: mobius, totient, primePowers
-using ..chartab: CharTable
+using ..modn: totient, primePowers
+using ..chartab
+using ..chartab: Q, ramanujan
 using ..syt: partitions
 using ..charsym: charTableSymmetric
 using ..coxeter: CoxeterGp, coxeterWord, permCoxeterWord, coxeterMinRep,
   reflections
 using ..simsgroup: classReps, powerMaps
-
-const Q = Rational{BigInt}
-
-"""
-    ClassHead(N, lens, pw)
-
-What a character table needs to know about the classes of a group of order
-`N`: their lengths `lens`, the centralizer orders `cents`, and the power maps
-`pw`, where `pw[i][k+1]` is the class of the `k`-th power of an element of
-class `i`, for `k` in `0:order-1`.  The first class must be that of the
-identity.
-
-# Examples
-```jldoctest
-julia> using OrbitAl.charweyl
-
-julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
-
-julia> print(h.cents)
-[6, 2, 3]
-```
-"""
-struct ClassHead
-    N::Int
-    lens::Vector{Int}
-    cents::Vector{Int}
-    pw::Vector{Vector{Int}}
-end
-ClassHead(N, lens, pw) = ClassHead(N, lens, [N ÷ l for l in lens], pw)
-
-"""
-    scalarProduct(h::ClassHead, f, g)
-
-The scalar product ``\\frac{1}{|G|} \\sum_x f(x) \\overline{g(x)}`` of two
-class functions, given by their values on the classes, both integers or both
-cyclotomics (`Cyc`), as a `Rational{BigInt}`.  The arithmetic is
-overflow-checked.  It is an error if the scalar product is not rational; for
-characters it is an integer.
-
-# Examples
-```jldoctest
-julia> using OrbitAl.charweyl
-
-julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
-
-julia> scalarProduct(h, [2, 0, -1], [2, 0, -1])
-1//1
-```
-"""
-function scalarProduct(h::ClassHead, f::AbstractVector{<:Integer},
-  g::AbstractVector{<:Integer})
-    s = 0
-    for k in eachindex(h.lens)
-        s = checked_add(s, checked_mul(checked_mul(h.lens[k], f[k]), g[k]))
-    end
-    return Q(s, h.N)
-end
-
-function scalarProduct(h::ClassHead, f::AbstractVector{<:Cyc},
-  g::AbstractVector{<:Cyc})
-    s = sum(h.lens[k] * f[k] * conj(g[k]) for k in eachindex(h.lens))
-    return Q(Rational(s)) / h.N
-end
-
-##  the Ramanujan sum c_d(k)
-function ramanujan(d, k)
-    g = gcd(d, k)
-    return mobius(d ÷ g) * totient(d) ÷ totient(d ÷ g)
-end
-
-"""
-    inducedCyclic(h::ClassHead)
-
-The rational characters induced from the cyclic subgroups ``⟨g⟩``, one for
-each class and each divisor ``d`` of the order of ``g``: the sum of the
-linear characters of order ``d``, whose value at ``g^k`` is the Ramanujan
-sum ``c_d(k)``, induced to the group.
-
-# Examples
-```jldoctest
-julia> using OrbitAl.charweyl
-
-julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
-
-julia> inducedCyclic(h)
-5-element Vector{Vector{Int64}}:
- [6, 0, 0]
- [3, 1, 0]
- [3, -1, 0]
- [2, 0, 2]
- [4, 0, -2]
-```
-"""
-function inducedCyclic(h::ClassHead)
-    r = length(h.lens)
-    chars = Vector{Int}[]
-    for i in 1:r
-        m = length(h.pw[i])
-        for d in 1:m
-            m % d == 0 || continue
-            v = zeros(Int, r)
-            for k in 0:m-1
-                v[h.pw[i][k+1]] += ramanujan(d, k)
-            end
-            # v[j] = 0 unless m divides the centralizer order
-            push!(chars, [h.cents[j] ÷ m * v[j] for j in 1:r])
-        end
-    end
-    return chars
-end
-
-"""
-    induced(h::ClassHead, hcents, fusion, chi)
-
-The character induced from a subgroup ``H``, whose classes have the
-centralizer orders `hcents` in ``H`` and lie in the classes `fusion` of the
-group, of the class function `chi` of ``H``:
-``χ^G(x) = |C_G(x)| \\sum χ(y)/|C_H(y)|``, over the classes of ``H`` in that
-of ``x``.
-
-# Examples
-```jldoctest
-julia> using OrbitAl.charweyl
-
-julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
-
-julia> print(induced(h, [2, 2], [1, 2], [1, -1]))   # the sign of <(1,2)>
-[3, -1, 0]
-```
-"""
-function induced(h::ClassHead, hcents, fusion, chi)
-    err() = ArgumentError("hcents, fusion and chi differ in length")
-    length(hcents) == length(fusion) == length(chi) || throw(err())
-    v = zeros(Q, length(h.lens))
-    for (c, j) in enumerate(fusion)
-        v[j] += Q(chi[c], hcents[c])
-    end
-    w = [h.cents[j] * v[j] for j in eachindex(v)]
-    all(isinteger, w) || error("induced: not a character")
-    return Int.(w)
-end
-
-"""
-    symmetrizations(h::ClassHead, chi)
-
-The symmetric and the antisymmetric square of the character `chi`:
-``\\frac12 (χ(g)^2 ± χ(g^2))``.
-
-# Examples
-```jldoctest
-julia> using OrbitAl.charweyl
-
-julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
-
-julia> symmetrizations(h, [2, 0, -1])
-([3, 1, 0], [1, -1, 1])
-```
-"""
-function symmetrizations(h::ClassHead, chi)
-    p2 = [pw[mod(2, length(pw)) + 1] for pw in h.pw]
-    # the pairs chi(g)^2, chi(g^2)
-    vals = [(checked_mul(x, x), chi[k]) for (x, k) in zip(chi, p2)]
-    all(iseven(s + t) for (s, t) in vals) ||
-      error("symmetrizations: not a character")
-    return [(s + t) ÷ 2 for (s, t) in vals], [(s - t) ÷ 2 for (s, t) in vals]
-end
-
-"""
-    adams(h::ClassHead, chi, k)
-
-The Adams operation ``ψ^k``: the class function ``g ↦ χ(g^k)``.  For a
-character ``χ`` it is a virtual character: ``ψ^2 χ`` is the symmetric
-minus the antisymmetric square.  Its values are those of `chi`, permuted
-by the power maps.
-
-# Examples
-```jldoctest
-julia> using OrbitAl.charweyl
-
-julia> h = ClassHead(6, [1, 3, 2], [[1], [1, 2], [1, 3, 3]]);   # S3
-
-julia> print(adams(h, [2, 0, -1], 2))
-[2, 2, -1]
-```
-"""
-adams(h, chi, k) = [chi[pw[mod(k, length(pw)) + 1]] for pw in h.pw]
 
 #############################################################################
 ##

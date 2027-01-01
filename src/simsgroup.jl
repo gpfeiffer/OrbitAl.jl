@@ -1197,7 +1197,7 @@ end
     powerMaps(G::ASimsGp, reps)
 
 The power maps of a group with class representatives `reps`, as in a
-[`ClassHead`](@ref OrbitAl.charweyl.ClassHead): `pw[i][k+1]` is the class of
+[`ClassHead`](@ref OrbitAl.chartab.ClassHead): `pw[i][k+1]` is the class of
 the `k`-th power of an element of class `i`, for `k` in `0:order-1`.  The
 function `classOf` takes an element to the number of its class; for a group
 `G` it is that of [`classOf`](@ref).  It is used for the powers by primes

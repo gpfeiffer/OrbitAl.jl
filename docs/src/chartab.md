@@ -61,3 +61,30 @@ OrbitAl.chartab.charTable
 OrbitAl.chartab.galoisClasses
 OrbitAl.chartab.rationalClasses
 ```
+
+## Class Functions
+
+Many computations with characters need no elements of the group, only the
+lengths and the power maps of its classes, a [`ClassHead`](@ref).  A class
+function is then the vector of its values on the classes, integers or
+cyclotomics.
+
+To induce from a subgroup, one needs the fusion of its classes into those of
+the group.  [`possibleFusions`](@ref) lists the maps that agree with the
+element orders, the centralizer orders, the power maps and the restrictions
+of known characters.  Candidates for virtual characters with real values are
+tested without any irreducibles by [`passesParity`](@ref), which compares
+the norm with the Frobenius-Schur [`indicator`](@ref) mod 2.
+
+```@docs
+OrbitAl.chartab.ClassHead
+OrbitAl.chartab.scalarProduct
+OrbitAl.chartab.inducedCyclic
+OrbitAl.chartab.inducedLinear
+OrbitAl.chartab.induced
+OrbitAl.chartab.symmetrizations
+OrbitAl.chartab.adams
+OrbitAl.chartab.indicator
+OrbitAl.chartab.passesParity
+OrbitAl.chartab.possibleFusions
+```

@@ -148,3 +148,76 @@ Random.seed!(20261205)          # the random tests below are reproducible
           sort([sort(string.(u.irrs[i, :])) for i in axes(u.irrs, 1)])
     end
 end
+
+@testset "Characters and Subgroups" begin
+    using OrbitAl.simsgroup, OrbitAl.permgroups, OrbitAl.charsym
+    # a point stabilizer K of G = M11
+    G = SimsGp(permgroups.m11, Perm(11))
+    K = SimsGp(strong_gens(schreier_sims(G.gens, G.one; base = [1]).next),
+      G.one)
+    t, u = charTable(G), charTable(K)
+    h, s = ClassHead(t), ClassHead(u)
+    X, Y = collect.(eachrow(t.irrs)), collect.(eachrow(u.irrs))
+    f = classOf(G, t.reps).(u.reps)                    # the true fusion
+    fs = possibleFusions(s, h)
+    gs = possibleFusions(s, h; chars = X, irr = Y)
+    @test f in gs && gs ⊆ fs
+    @test isempty(possibleFusions(s, h; allowed = (c, j) -> j != f[end]))
+    @test_throws ErrorException possibleFusions(s, h; limit = 0)
+    @test all(fs) do g
+        all(g[s.pw[c]] == h.pw[g[c]] for c in eachindex(g))
+    end
+    # the permutation character; Frobenius reciprocity
+    pi = induced(h, s.cents, f, ones(Int, length(f)))
+    @test pi == [count(i -> i^z == i, 1:11) for z in t.reps]
+    @test pi isa Vector{Int}
+    ind = [induced(h, s.cents, f, y) for y in Y]
+    @test ind isa Vector{Vector{Cyc{Int}}}
+    @test all(scalarProduct(h, x, z) == scalarProduct(s, x[f], y)
+      for x in X, (y, z) in zip(Y, ind))
+    @test_throws ArgumentError induced(h, 7 .* s.cents, f, pi[f])
+
+    # big integers give the same
+    b = ClassHead(big(h.N), big.(h.lens), h.pw)
+    @test b isa ClassHead{BigInt} && b.cents == h.cents
+    @test inducedLinear(b) == inducedLinear(h)
+    @test inducedCyclic(b) == inducedCyclic(h)
+    @test induced(b, s.cents, f, ones(Int, length(f))) == pi
+    @test all(scalarProduct(b, x, y) == (x == y) for x in X, y in X)
+
+    # characters, not only virtual ones
+    lin = inducedLinear(h)
+    @test allunique(lin)
+    @test all(c -> isinteger(c) && c >= 0,
+      scalarProduct(h, v, x) for v in lin, x in X)
+
+    # indicators count the involutions; the parity test
+    nu = [indicator(h, x) for x in X]
+    @test all(in((0, 1, -1)), nu)
+    @test all((n == 0) == (conj.(x) != x) for (n, x) in zip(nu, X))
+    @test sum(n * Integer(x[1]) for (n, x) in zip(nu, X)) ==
+      1 + sum(l for (l, o) in zip(t.lens, t.ords) if o == 2)
+    @test all(1:50) do _
+        w = sum(rand(-2:2) * x for x in X)
+        passesParity(h, w + conj.(w)) && passesParity(h, w .* conj.(w))
+    end
+    real = [x for (n, x) in zip(nu, X) if n != 0]
+    @test all(passesParity(h, x + y) for x in real, y in real)
+    @test_throws ArgumentError passesParity(h, X[findfirst(==(0), nu)])
+    V4 = ClassHead(4, [1, 1, 1, 1], [[1], [1, 2], [1, 3], [1, 4]])
+    @test !passesParity(V4, [2, 0, 0, 0]) && passesParity(V4, [4, 0, 0, 0])
+    @test !passesParity(V4, [1, 0, 0, 0])               # norm 1/4
+
+    # the classes of tables made without listing the group: squares are
+    # virtual characters only with the right power maps
+    for t in (charTableSymmetric(6), charTableAlternating(6),
+      charTableWreathSymmetric(charTableSymmetric(3), 3),
+      charTable(PermGp(G.gens, G.one)))
+        h = ClassHead(t)
+        @test length.(h.pw) == t.ords
+        rows = [t.irrs[i, :] for i in axes(t.irrs, 1)]
+        @test all(in((0, 1, -1)), indicator(h, x) for x in rows)
+        @test all(isinteger(scalarProduct(h, adams(h, x, p), y))
+          for x in rows, y in rows, p in (2, 3, 5))
+    end
+end

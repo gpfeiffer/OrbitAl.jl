@@ -3,7 +3,8 @@
 A character table can be built without listing the elements of the group,
 from its classes (their lengths and power maps, a [`ClassHead`](@ref)) and
 some characters: induced from subgroups with known tables
-([`induced`](@ref), [`inducedCyclic`](@ref)), tensor products and
+([`induced`](@ref), [`inducedCyclic`](@ref), [`inducedLinear`](@ref)),
+tensor products and
 [`symmetrizations`](@ref).  [`irreducibles`](@ref) reduces them by the
 irreducibles found so far, anything of norm 1 being one up to sign, and
 when that stalls, it reduces the lattice they span by LLL, whose vectors of
@@ -44,15 +45,10 @@ Dynkin diagram: ``S_6 × S_2`` for ``E_6``, ``S_8`` for ``E_7``, and
 [`charTableSymmetric`](@ref OrbitAl.charsym.charTableSymmetric) and of
 ``E_7``.
 
-This module is loaded on demand, with `using OrbitAl.charweyl`.
+This module is loaded on demand, with `using OrbitAl.charweyl`.  It also
+exports the class functions of [Character Tables](chartab.md).
 
 ```@docs
-OrbitAl.charweyl.ClassHead
-OrbitAl.charweyl.scalarProduct
-OrbitAl.charweyl.inducedCyclic
-OrbitAl.charweyl.induced
-OrbitAl.charweyl.symmetrizations
-OrbitAl.charweyl.adams
 OrbitAl.charweyl.irreducibles
 OrbitAl.charweyl.completions
 OrbitAl.charweyl.coxeterClassHead

@@ -46,7 +46,8 @@
 using OrbitAl, OrbitAl.simsgroup, OrbitAl.permgroups, OrbitAl.cyclotomics
 using OrbitAl.charsym: charTableAlternating, label, cycleTypePerm
 using OrbitAl.chartab: CharTable
-using OrbitAl.charweyl: ClassHead, scalarProduct, sweep!, latticeRound!
+using OrbitAl.charweyl: ClassHead, scalarProduct, inducedLinear, sweep!,
+  latticeRound!
 
 const C = Cyc{Int}
 
@@ -65,26 +66,6 @@ function altColumn(A, z)
     h = Perm(vcat(cs...))
     @assert cycleTypePerm(n, pi)^h == z
     return findfirst(==(nm * (sign(h) == 1 ? "+" : "-")), A.classnames)
-end
-
-##  the characters induced from the linear characters of the cyclic
-##  subgroups: at class j, |C(x_j)|/m times the sum of lambda(z^k) over the
-##  z^k in class j (and m divides |C(x_j)| if there are any)
-function inducedLinear(cents, pw)
-    r = length(pw)
-    chars = Vector{C}[]
-    for i in 1:r
-        m = length(pw[i])
-        for a in 0:m-1
-            v = [zero(C) for _ in 1:r]
-            for k in 0:m-1
-                v[pw[i][k+1]] += E(m)^(a * k)
-            end
-            push!(chars,
-              [iszero(v[j]) ? v[j] : C(cents[j] ÷ m) * v[j] for j in 1:r])
-        end
-    end
-    return chars
 end
 
 #############################################################################
@@ -118,11 +99,10 @@ function chartabM24(; D = 10^6, verbose = true)
 
     t = @elapsed pw = powerMaps(G, reps)
     say("power maps", t)
-    cents = [N ÷ l for l in lens]
-    ind = inducedLinear(cents, pw)
+    h = ClassHead(N, lens, pw)
+    ind = inducedLinear(h)
     say("$(length(ind)) induced characters", 0.0)
 
-    h = ClassHead(N, lens, pw)
     irr = Vector{C}[]
     t = @elapsed cands = sweep!(h, irr, vcat(rest, ind))
     say("$(length(irr)) irreducibles of norm 1", t)
